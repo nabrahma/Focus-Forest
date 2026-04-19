@@ -16,7 +16,7 @@ const router = (0, express_1.Router)();
 const sessionSchema = zod_1.z.object({
     variant: zod_1.z.enum(["sprint", "classic", "deep_work", "flow", "custom"]),
     focusMinutes: zod_1.z.number().int().min(1).max(240),
-    taskText: zod_1.z.string().max(200).optional(),
+    taskText: zod_1.z.string().max(200).nullish(),
     taskStatus: zod_1.z.enum(["completed", "carried", "none"]).default("none"),
     clientSessionId: zod_1.z.string().uuid(),
 });
@@ -26,7 +26,7 @@ const sessionSchema = zod_1.z.object({
 const startSessionSchema = zod_1.z.object({
     variant: zod_1.z.enum(["sprint", "classic", "deep_work", "flow", "custom"]),
     focusMinutes: zod_1.z.number().int().min(1).max(240),
-    taskText: zod_1.z.string().max(200).optional(),
+    taskText: zod_1.z.string().max(200).nullish(),
     clientSessionId: zod_1.z.string().uuid(),
 });
 const completeSessionSchema = zod_1.z.object({
@@ -271,44 +271,50 @@ const sessionQuerySchema = zod_1.z.object({
     offset: zod_1.z.coerce.number().int().min(0).default(0),
 });
 router.get("/", auth_1.requireAuth, async (req, res) => {
-    const query = sessionQuerySchema.safeParse(req.query);
-    if (!query.success) {
-        res.status(400).json((0, apiError_1.apiError)("VALIDATION_ERROR", "Invalid query parameters."));
-        return;
-    }
-    const { startDate, endDate, limit, offset } = query.data;
-    const where = {
-        userId: req.userId,
-        ...(startDate || endDate
-            ? {
-                createdAt: {
-                    ...(startDate ? { gte: new Date(startDate) } : {}),
-                    ...(endDate
-                        ? { lt: new Date(new Date(endDate).getTime() + 86400000) }
-                        : {}),
+    try {
+        const query = sessionQuerySchema.safeParse(req.query);
+        if (!query.success) {
+            res.status(400).json((0, apiError_1.apiError)("VALIDATION_ERROR", "Invalid query parameters."));
+            return;
+        }
+        const { startDate, endDate, limit, offset } = query.data;
+        const where = {
+            userId: req.userId,
+            ...(startDate || endDate
+                ? {
+                    createdAt: {
+                        ...(startDate ? { gte: new Date(startDate) } : {}),
+                        ...(endDate
+                            ? { lt: new Date(new Date(endDate).getTime() + 86400000) }
+                            : {}),
+                    },
+                }
+                : {}),
+        };
+        const [sessions, total] = await Promise.all([
+            prisma_1.prisma.session.findMany({
+                where,
+                orderBy: { createdAt: "desc" },
+                take: limit,
+                skip: offset,
+                select: {
+                    id: true,
+                    variant: true,
+                    focusMinutes: true,
+                    taskText: true,
+                    taskStatus: true,
+                    stageProgress: true,
+                    createdAt: true,
                 },
-            }
-            : {}),
-    };
-    const [sessions, total] = await Promise.all([
-        prisma_1.prisma.session.findMany({
-            where,
-            orderBy: { createdAt: "desc" },
-            take: limit,
-            skip: offset,
-            select: {
-                id: true,
-                variant: true,
-                focusMinutes: true,
-                taskText: true,
-                taskStatus: true,
-                stageProgress: true,
-                createdAt: true,
-            },
-        }),
-        prisma_1.prisma.session.count({ where }),
-    ]);
-    res.status(200).json({ sessions, total });
+            }),
+            prisma_1.prisma.session.count({ where }),
+        ]);
+        res.status(200).json({ sessions, total });
+    }
+    catch (err) {
+        console.error("Sessions list error:", err);
+        res.status(500).json((0, apiError_1.apiError)("INTERNAL_ERROR", "Failed to fetch sessions."));
+    }
 });
 exports.default = router;
 //# sourceMappingURL=sessions.js.map

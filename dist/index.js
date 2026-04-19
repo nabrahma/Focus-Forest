@@ -40,6 +40,9 @@ require("dotenv/config");
 const express_1 = __importDefault(require("express"));
 const cors_1 = __importDefault(require("cors"));
 const cookie_parser_1 = __importDefault(require("cookie-parser"));
+const date_fns_1 = require("date-fns");
+const path_1 = __importDefault(require("path"));
+require("./jobs/leaderboardWorker");
 const sessions_1 = __importDefault(require("./routes/sessions"));
 const auth_1 = __importDefault(require("./routes/auth"));
 const stats_1 = __importDefault(require("./routes/stats"));
@@ -49,93 +52,87 @@ const leaderboard_1 = __importDefault(require("./routes/leaderboard"));
 const timer_1 = __importDefault(require("./routes/timer"));
 const userPreferences_1 = __importDefault(require("./routes/userPreferences"));
 const midnightReset_1 = require("./jobs/midnightReset");
+const apiError_1 = require("./lib/apiError");
 const app = (0, express_1.default)();
+// Required: Render runs behind a reverse proxy.
+// Without this, express-rate-limit throws ERR_ERL_UNEXPECTED_X_FORWARDED_FOR.
+app.set('trust proxy', 1);
 const PORT = process.env.PORT ?? 3000;
-// ---------------------------------------------------------------------------
-// Middleware
-// ---------------------------------------------------------------------------
-// Support comma-separated origins in APP_URL, e.g. "https://myapp.com,http://localhost:5173"
 const allowedOrigins = process.env.APP_URL
     ? process.env.APP_URL.split(",").map((o) => o.trim())
-    : ["http://localhost:5173", "http://localhost:5174"];
+    : [];
+if (process.env.NODE_ENV !== "production") {
+    allowedOrigins.push("http://localhost:5173", "http://localhost:5174");
+}
 app.use((0, cors_1.default)({
     origin: (origin, callback) => {
-        // Allow requests with no origin (mobile apps, curl, Postman)
-        if (!origin)
-            return callback(null, true);
-        if (allowedOrigins.includes(origin))
-            return callback(null, true);
-        // In development, allow any localhost port
-        if (process.env.NODE_ENV !== "production" && /^http:\/\/localhost:\d+$/.test(origin)) {
+        if (!origin || allowedOrigins.includes(origin)) {
             return callback(null, true);
         }
         callback(new Error(`CORS: origin '${origin}' not allowed`));
     },
-    credentials: true, // required for httpOnly cookies
+    credentials: true,
 }));
 app.use(express_1.default.json());
 app.use((0, cookie_parser_1.default)(process.env.COOKIE_SECRET));
-// ---------------------------------------------------------------------------
-// Routes
-// ---------------------------------------------------------------------------
 app.get("/health", (_req, res) => {
     res.json({ status: "ok", timestamp: new Date().toISOString() });
 });
-// ---------------------------------------------------------------------------
-// Dev-only routes (disabled in production)
-// ---------------------------------------------------------------------------
-if (process.env.NODE_ENV !== "production") {
-    app.post("/dev/midnight-reset", async (_req, res) => {
-        try {
-            await (0, midnightReset_1.runMidnightReset)();
-            res.json({ ok: true, message: "Midnight reset ran successfully. Check server logs." });
+const requireAdminOrDev = (req, res, next) => {
+    if (process.env.NODE_ENV === "production") {
+        res.status(403).json((0, apiError_1.apiError)("FORBIDDEN", "Endpoint strictly disabled in production."));
+        return;
+    }
+    const devToken = req.headers.authorization?.replace("Bearer ", "");
+    if (!devToken || devToken !== process.env.DEV_SECRET_TOKEN) {
+        res.status(403).json((0, apiError_1.apiError)("FORBIDDEN", "Invalid or missing dev token."));
+        return;
+    }
+    next();
+};
+app.post("/dev/midnight-reset", requireAdminOrDev, async (_req, res) => {
+    try {
+        await (0, midnightReset_1.runMidnightReset)();
+        res.json({ ok: true, message: "Midnight reset ran successfully. Check server logs." });
+    }
+    catch (err) {
+        res.status(500).json({ ok: false, error: String(err) });
+    }
+});
+app.post("/dev/reset-tree", requireAdminOrDev, async (req, res) => {
+    try {
+        const { email } = req.body;
+        if (!email) {
+            res.status(400).json({ ok: false, error: "email is required" });
+            return;
         }
-        catch (err) {
-            res.status(500).json({ ok: false, error: String(err) });
+        const { prisma } = await Promise.resolve().then(() => __importStar(require("./lib/prisma")));
+        const user = await prisma.user.findUnique({ where: { email } });
+        if (!user) {
+            res.status(404).json({ ok: false, error: "User not found" });
+            return;
         }
-    });
-    app.post("/dev/reset-tree", async (req, res) => {
-        try {
-            const { email } = req.body;
-            if (!email) {
-                return res.status(400).json({ ok: false, error: "email is required" });
-            }
-            const { prisma } = await Promise.resolve().then(() => __importStar(require("./lib/prisma")));
-            // Find user
-            const user = await prisma.user.findUnique({ where: { email } });
-            if (!user) {
-                return res.status(404).json({ ok: false, error: "User not found" });
-            }
-            // Calculate today's date in user's timezone
-            const now = new Date();
-            const offsetMinutes = user.utcOffset;
-            const localDate = new Date(now.getTime() + offsetMinutes * 60 * 1000);
-            const dateStr = localDate.toISOString().split("T")[0];
-            // Delete today's tree and all sessions for today
-            await prisma.dailyTree.deleteMany({
-                where: { userId: user.id, date: dateStr }
-            });
-            await prisma.session.deleteMany({
-                where: {
-                    userId: user.id,
-                    createdAt: {
-                        gte: new Date(dateStr + "T00:00:00.000Z"),
-                        lt: new Date(new Date(dateStr).getTime() + 24 * 60 * 60 * 1000)
-                    }
+        const userLocalTime = (0, date_fns_1.addMinutes)(new Date(), user.utcOffset);
+        const currentLocalDay = (0, date_fns_1.startOfDay)(userLocalTime);
+        const dateStr = currentLocalDay.toISOString().split("T")[0];
+        await prisma.dailyTree.deleteMany({
+            where: { userId: user.id, date: currentLocalDay }
+        });
+        await prisma.session.deleteMany({
+            where: {
+                userId: user.id,
+                createdAt: {
+                    gte: (0, date_fns_1.addMinutes)(currentLocalDay, -user.utcOffset),
+                    lt: (0, date_fns_1.addMinutes)(currentLocalDay, 24 * 60 - user.utcOffset)
                 }
-            });
-            res.json({
-                ok: true,
-                message: `Reset tree and sessions for ${email} on ${dateStr}`
-            });
-        }
-        catch (err) {
-            res.status(500).json({ ok: false, error: String(err) });
-        }
-    });
-    console.log("[dev] POST /dev/midnight-reset enabled (development mode).");
-    console.log("[dev] POST /dev/reset-tree enabled (development mode).");
-}
+            }
+        });
+        res.json({ ok: true, message: `Reset tree and sessions for ${email} on ${dateStr}` });
+    }
+    catch (err) {
+        res.status(500).json({ ok: false, error: String(err) });
+    }
+});
 app.use("/api/v1/auth", auth_1.default);
 app.use("/api/v1/sessions", sessions_1.default);
 app.use("/api/v1/stats", stats_1.default);
@@ -144,17 +141,18 @@ app.use("/api/v1/groups", groups_1.default);
 app.use("/api/v1/leaderboard", leaderboard_1.default);
 app.use("/api/v1/timer", timer_1.default);
 app.use("/api/v1/user", userPreferences_1.default);
-// ---------------------------------------------------------------------------
-// 404 handler
-// ---------------------------------------------------------------------------
+// Express Monolith: Serve frontend React app
+if (process.env.NODE_ENV === "production" || process.env.SERVE_STATIC === "true") {
+    app.use(express_1.default.static(path_1.default.join(__dirname, "../../client/dist")));
+    app.get("*", (req, res) => {
+        res.sendFile(path_1.default.join(__dirname, "../../client/dist/index.html"));
+    });
+}
 app.use((_req, res) => {
     res.status(404).json({
         error: { code: "NOT_FOUND", message: "Route not found." },
     });
 });
-// ---------------------------------------------------------------------------
-// Start
-// ---------------------------------------------------------------------------
 app.listen(PORT, () => {
     console.log(`FocusForest API running on http://localhost:${PORT}`);
     console.log(`Environment: ${process.env.NODE_ENV ?? "development"}`);
