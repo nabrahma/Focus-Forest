@@ -3,6 +3,7 @@ import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { addMinutes, startOfDay } from "date-fns";
+import path from "path";
 
 import "./jobs/leaderboardWorker";
 
@@ -118,6 +119,14 @@ app.use("/api/v1/groups", groupsRouter);
 app.use("/api/v1/leaderboard", leaderboardRouter);
 app.use("/api/v1/timer", timerRouter);
 app.use("/api/v1/user", userPreferencesRouter);
+
+// Express Monolith: Serve frontend React app
+if (process.env.NODE_ENV === "production" || process.env.SERVE_STATIC === "true") {
+  app.use(express.static(path.join(__dirname, "../../client/dist")));
+  app.get("*", (req, res) => {
+    res.sendFile(path.join(__dirname, "../../client/dist/index.html"));
+  });
+}
 
 app.use((_req, res) => {
   res.status(404).json({
