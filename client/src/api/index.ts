@@ -4,195 +4,102 @@ import type {
   DailyTree,
   WeekData,
   Session,
-  CreateSessionBody,
-  CreateSessionResponse,
+  CompleteSessionResponse,
   Group,
   GroupDetails,
   GroupStats,
   GroupMemberStatus,
+  GroupCalendarDay,
   LeaderboardEntry,
   GroupLeaderboardEntry,
+  LeaderboardScope,
+  Paged,
   StatsSummary,
+  StreakData,
+  WeekStats,
+  UserPreferences,
   SessionVariant,
 } from '../types';
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
-
 export const authApi = {
-  /** Get currently authenticated user. Returns null on 401. */
   me: () => apiClient.get<User>('/auth/me').then(r => r.data),
-
-  /** Log in with email + password */
   login: (email: string, password: string) =>
-    apiClient.post<{ user: User; accessToken: string }>('/auth/login', { email, password }).then(r => r.data),
-
-  /** Sign up — utcOffset auto-detected from browser */
+    apiClient.post<{ user: User }>('/auth/login', { email, password }).then(r => r.data),
   signup: (payload: { name: string; email: string; password: string; utcOffset: number }) =>
-    apiClient.post<{ user: User; accessToken: string }>('/auth/signup', payload).then(r => r.data),
-
-  /** Log out — clears httpOnly cookie on backend */
+    apiClient.post<{ user: User }>('/auth/signup', payload).then(r => r.data),
   logout: () => apiClient.post('/auth/logout'),
-
-  /** Update user profile (name, isPrivate, utcOffset, default_variant) */
-  updateProfile: (data: { name?: string; isPrivate?: boolean; utcOffset?: number; default_variant?: string }) =>
+  refresh: () => apiClient.post<{ user: User }>('/auth/refresh').then(r => r.data),
+  updateProfile: (data: { name?: string; isPrivate?: boolean; utcOffset?: number; default_variant?: SessionVariant; avatarUrl?: string | null }) =>
     apiClient.patch<User>('/auth/profile', data).then(r => r.data),
-
-  /** Upload user avatar */
-  uploadAvatar: async (formData: FormData) => {
-    const response = await apiClient.post('/auth/avatar', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
-    return response.data;
+  uploadAvatar: (file: File) => {
+    const form = new FormData();
+    form.append('avatar', file);
+    return apiClient
+      .post<{ status: string; data: { avatar_url: string } }>('/auth/avatar', form)
+      .then(r => r.data.data.avatar_url);
   },
 };
 
-// ── User Preferences ──────────────────────────────────────────────────────────
-
-export interface UserPreferences {
-  selectedVariant: string;
-  lastTaskText: string | null;
-}
-
+// ── Preferences ───────────────────────────────────────────────────────────────
 export const preferencesApi = {
-  /** Get user timer preferences */
-  get: () =>
-    apiClient.get<UserPreferences>('/user/preferences').then(r => r.data),
-
-  /** Update timer preference (selectedVariant, etc.) */
-  update: (data: Partial<UserPreferences>) =>
-    apiClient.patch<UserPreferences>('/user/preferences', data).then(r => r.data),
+  get: () => apiClient.get<UserPreferences>('/user/preferences').then(r => r.data),
+  update: (data: Partial<Pick<UserPreferences, 'selectedVariant' | 'alwaysUseVariant' | 'lastTaskText'>>) =>
+    apiClient.patch<{ ok: boolean }>('/user/preferences', data).then(r => r.data),
 };
 
-export const timerApi = {
-  /** Get available timer variants */
-  variants: () => apiClient.get<SessionVariant[]>('/timer/variants').then(r => r.data),
-};
-
-// ── Trees & Calendar ──────────────────────────────────────────────────────────
-
+// ── Trees & calendar ─────────────────────────────────────────────────────────
 export const treeApi = {
-  /** Get today's live tree state */
   today: () => apiClient.get<DailyTree>('/trees/today').then(r => r.data),
-
-  /** Get calendar data for a given month */
   calendar: (month?: number, year?: number) =>
     apiClient
-      .get<{ trees: DailyTree[] }>('/trees/calendar', { params: month && year ? { month, year } : {} })
-      .then(r => r.data),
-
-  /** Get all 7 days of a specific week by weekId */
-  week: (weekId: string) =>
-    apiClient.get<WeekData>(`/trees/week/${weekId}`).then(r => r.data),
+      .get<{ trees: DailyTree[] }>('/trees/calendar', { params: month && year ? { month, year } : year ? { year } : {} })
+      .then(r => r.data.trees),
+  week: (weekId: string) => apiClient.get<WeekData>(`/trees/week/${weekId}`).then(r => r.data),
 };
 
 // ── Sessions ──────────────────────────────────────────────────────────────────
-
 export const sessionApi = {
-  /** Start an immersive session with live tracking */
-  start: (body: { variant: string; focusMinutes: number; taskText?: string | null; clientSessionId: string }) =>
+  start: (body: { variant: SessionVariant; focusMinutes: number; taskText?: string | null; clientSessionId: string }) =>
     apiClient.post<{ sessionId: string; expectedEndAt: string }>('/sessions/start', body).then(r => r.data),
-
-  /** Complete an active session */
   complete: (sessionId: string, taskStatus: 'completed' | 'carried' | 'none') =>
-    apiClient.post<CreateSessionResponse>(`/sessions/${sessionId}/complete`, { taskStatus }).then(r => r.data),
-
-  /** Abandon an active session — POST /sessions/:id/abandon */
+    apiClient.post<CompleteSessionResponse>(`/sessions/${sessionId}/complete`, { taskStatus }).then(r => r.data),
   abandon: (sessionId: string) =>
     apiClient.post<{ message: string }>(`/sessions/${sessionId}/abandon`).then(r => r.data),
-
-  /** Submit a completed Pomodoro session (legacy instant submit) */
-  create: (body: CreateSessionBody) =>
-    apiClient.post<CreateSessionResponse>('/sessions', body).then(r => r.data),
-
-  /** Get session history (optional date filter + limit) */
-  list: (startDate?: string, endDate?: string, limit?: number) =>
-    apiClient
-      .get<{ sessions: Session[]; total: number }>('/sessions', {
-        params: { ...(startDate && { startDate }), ...(endDate && { endDate }), ...(limit && { limit }) },
-      })
-      .then(r => r.data),
-};
-
-// ── Groups ────────────────────────────────────────────────────────────────────
-
-export const groupApi = {
-  /** Get all groups for the current user */
-  list: () =>
-    apiClient.get<{ groups: Group[] }>('/groups').then(r => r.data),
-
-  /** Create a new group */
-  create: (name: string) =>
-    apiClient.post<Group>('/groups', { name }).then(r => r.data),
-
-  /** Join a group by invite code */
-  join: (inviteCode: string) =>
-    apiClient.post<Group>('/groups/join', { inviteCode }).then(r => r.data),
-
-  /** Get group details + members + stats */
-  get: (groupId: string) =>
-    apiClient.get<GroupDetails>(`/groups/${groupId}`).then(r => r.data),
-
-  /** Get group stats */
-  stats: (groupId: string) =>
-    apiClient.get<GroupStats>(`/groups/${groupId}/stats`).then(r => r.data),
-
-  /** Get group member status */
-  memberStatus: (groupId: string) =>
-    apiClient.get<{ members: GroupMemberStatus[] }>(`/groups/${groupId}/members/status`).then(r => r.data),
-
-  /** Get group calendar */
-  calendar: (groupId: string, month?: number, year?: number) =>
-    apiClient
-      .get<{ days: any[] }>(`/groups/${groupId}/calendar`, { params: month && year ? { month, year } : {} })
-      .then(r => r.data),
-
-  /** Delete a group (admin only) */
-  delete: (groupId: string) =>
-    apiClient.delete(`/groups/${groupId}`),
-
-  /** Leave or remove a member from a group */
-  removeMember: (groupId: string, userId: string) =>
-    apiClient.delete(`/groups/${groupId}/members/${userId}`),
-};
-
-// ── Leaderboard ───────────────────────────────────────────────────────────────
-
-export const leaderboardApi = {
-  /** Solo leaderboard */
-  solo: (scope: 'global' | 'none' = 'global', page = 1) =>
-    apiClient
-      .get<{ scope: string; page: number; total: number; entries: LeaderboardEntry[] }>(
-        '/leaderboard/solo',
-        { params: { scope, page, limit: 20 } }
-      )
-      .then(r => r.data),
-
-  /** Groups leaderboard */
-  groups: (scope: 'global' | 'none' = 'global', page = 1) =>
-    apiClient
-      .get<{ scope: string; page: number; total: number; entries: GroupLeaderboardEntry[] }>(
-        '/leaderboard/groups',
-        { params: { scope, page, limit: 20 } }
-      )
-      .then(r => r.data),
+  /** startDate / endDate are local calendar days ("YYYY-MM-DD"). */
+  list: (params: { startDate?: string; endDate?: string; limit?: number; offset?: number } = {}) =>
+    apiClient.get<{ sessions: Session[]; total: number }>('/sessions', { params }).then(r => r.data),
 };
 
 // ── Stats ─────────────────────────────────────────────────────────────────────
-
-export interface StreakData {
-  currentStreak: number;
-  longestStreak: number;
-  lastActiveDate: string | null;
-}
-
 export const statsApi = {
-  /** Get user stats summary */
-  summary: () =>
-    apiClient.get<StatsSummary>('/stats/summary').then(r => r.data),
+  summary: () => apiClient.get<StatsSummary>('/stats/summary').then(r => r.data),
+  streak: () => apiClient.get<StreakData>('/stats/streak').then(r => r.data),
+  week: () => apiClient.get<WeekStats>('/stats/week').then(r => r.data),
+};
 
-  /** Get current streak data — always fresh, not from auth store */
-  streak: () =>
-    apiClient.get<StreakData>('/stats/streak').then(r => r.data),
+// ── Groups ────────────────────────────────────────────────────────────────────
+export const groupApi = {
+  list: () => apiClient.get<{ groups: Group[] }>('/groups').then(r => r.data.groups),
+  create: (name: string) => apiClient.post<Group>('/groups', { name }).then(r => r.data),
+  join: (inviteCode: string) =>
+    apiClient.post<{ id: string; name: string; memberCount: number }>('/groups/join', { inviteCode }).then(r => r.data),
+  get: (groupId: string) => apiClient.get<GroupDetails>(`/groups/${groupId}`).then(r => r.data),
+  stats: (groupId: string) => apiClient.get<GroupStats>(`/groups/${groupId}/stats`).then(r => r.data),
+  memberStatus: (groupId: string) =>
+    apiClient.get<{ members: GroupMemberStatus[] }>(`/groups/${groupId}/members/status`).then(r => r.data.members),
+  calendar: (groupId: string, month?: number, year?: number) =>
+    apiClient
+      .get<{ days: GroupCalendarDay[] }>(`/groups/${groupId}/calendar`, { params: month && year ? { month, year } : {} })
+      .then(r => r.data.days),
+  delete: (groupId: string) => apiClient.delete(`/groups/${groupId}`),
+  removeMember: (groupId: string, userId: string) => apiClient.delete(`/groups/${groupId}/members/${userId}`),
+};
+
+// ── Leaderboard ───────────────────────────────────────────────────────────────
+export const leaderboardApi = {
+  solo: (scope: LeaderboardScope, page = 1) =>
+    apiClient.get<Paged<LeaderboardEntry>>('/leaderboard/solo', { params: { scope, page, limit: 20 } }).then(r => r.data),
+  groups: (scope: LeaderboardScope, page = 1) =>
+    apiClient.get<Paged<GroupLeaderboardEntry>>('/leaderboard/groups', { params: { scope, page, limit: 20 } }).then(r => r.data),
 };

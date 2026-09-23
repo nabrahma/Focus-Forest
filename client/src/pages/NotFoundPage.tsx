@@ -1,104 +1,28 @@
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import Tree from '../components/forest/Tree';
+import { Button } from '../components/ui';
+import { DesktopScreen, Landscape, Window } from '../components/retro';
 
-// ─── Design tokens ─────────────────────────────────────────────────────────────
-const BG         = '#F2F2F2';
-const WHITE      = '#FFFFFF';
-const GREEN      = '#006D37';
-const DARK       = '#1A1A1A';
-const SHADOW     = '4px 4px 0px 0px rgba(26,26,26,1)';
-const BORDER     = '2px solid rgba(26,26,26,1)';
-
-// ─── NotFoundPage ──────────────────────────────────────────────────────────────
 export default function NotFoundPage() {
-  const navigate = useNavigate();
-
   return (
-    <div style={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: '100vh',
-      background: BG,
-      padding: '20px',
-    }}>
-      <div style={{
-        background: WHITE,
-        border: BORDER,
-        boxShadow: SHADOW,
-        borderRadius: '8px',
-        padding: '64px 48px',
-        maxWidth: '500px',
-        width: '100%',
-        textAlign: 'center',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '32px',
-        alignItems: 'center',
-      }}>
-        {/* 404 Number */}
-        <div style={{
-          fontFamily: "'Space Grotesk', sans-serif",
-          fontWeight: 700,
-          fontSize: '96px',
-          lineHeight: '1em',
-          color: DARK,
-          letterSpacing: '-0.02em',
-        }}>
-          404
+    <DesktopScreen>
+      <Window title="Page not found" className="w-full max-w-[520px]" bodyClassName="rounded-b-[11px] overflow-hidden">
+        <Landscape className="h-[230px] border-b-[2.5px] border-ink">
+          <div className="absolute inset-x-0 bottom-1 flex justify-center">
+            <Tree stage={0} bare size={190} animated={false} />
+          </div>
+          <div className="absolute left-4 top-3 ff-display font-bold text-[64px] leading-none text-cream" style={{ WebkitTextStroke: '2.5px #1E1E1C' }}>
+            404
+          </div>
+        </Landscape>
+        <div className="p-6 text-center">
+          <h1 className="ff-display font-bold text-[22px]">Nothing grows here</h1>
+          <p className="text-[13px] text-ink/60 mt-2">This patch of the forest doesn’t exist. Let’s get you back to your tree.</p>
+          <Link to="/dashboard" className="inline-block mt-5">
+            <Button size="lg">Back to my tree</Button>
+          </Link>
         </div>
-
-        {/* Message */}
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px',
-        }}>
-          <h1 style={{
-            fontFamily: "'Space Grotesk', sans-serif",
-            fontWeight: 700,
-            fontSize: '24px',
-            color: DARK,
-            margin: 0,
-            textTransform: 'uppercase',
-            letterSpacing: '-0.01em',
-          }}>
-            Page Not Found
-          </h1>
-          <p style={{
-            fontFamily: "'Inter', sans-serif",
-            fontSize: '16px',
-            color: 'rgba(26,26,26,0.6)',
-            margin: 0,
-            lineHeight: '1.5em',
-          }}>
-            The page you're looking for doesn't exist or has been moved.
-          </p>
-        </div>
-
-        {/* Go Home Button */}
-        <button
-          onClick={() => navigate('/')}
-          className="transition-all duration-200 ease-out active:scale-[0.97] hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-          style={{
-            width: '100%',
-            maxWidth: '280px',
-            padding: '16px 32px',
-            background: GREEN,
-            color: WHITE,
-            border: BORDER,
-            boxShadow: SHADOW,
-            borderRadius: '4px',
-            fontFamily: "'Space Grotesk', sans-serif",
-            fontSize: '16px',
-            fontWeight: 700,
-            textTransform: 'uppercase',
-            letterSpacing: '0.05em',
-            cursor: 'pointer',
-          }}
-        >
-          Go Home
-        </button>
-      </div>
-    </div>
+      </Window>
+    </DesktopScreen>
   );
 }

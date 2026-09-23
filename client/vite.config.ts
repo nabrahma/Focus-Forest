@@ -6,7 +6,8 @@ export default defineConfig({
   server: {
     proxy: {
       '/api/v1': {
-        target: 'http://localhost:3000',
+        // Override with API_PROXY_TARGET to point the dev client at another API.
+        target: process.env.API_PROXY_TARGET || 'http://localhost:3000',
         changeOrigin: true,
         secure: false,
       }
@@ -17,8 +18,16 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
-        manualChunks: undefined
-      }
-    }
+        // Libraries change far less often than app code; separate chunks let
+        // browsers keep them cached across deploys.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (/[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) return 'react';
+          if (/framer-motion|motion-dom|motion-utils/.test(id)) return 'motion';
+          if (id.includes('gsap')) return 'gsap';
+          if (/@tanstack|axios|zustand/.test(id)) return 'data';
+        },
+      },
+    },
   }
 });

@@ -12,18 +12,24 @@ const prisma_1 = require("../lib/prisma");
 const SOLO_KEY = "leaderboard:solo";
 const GROUPS_KEY = "leaderboard:groups";
 // ---------------------------------------------------------------------------
+// Reads are served from PostgreSQL, which is the source of truth.
+//
+// Redis sorted sets are still written through (PRD 5.2 / 5.3) and remain the
+// intended cache, but they are only refreshed by the midnight job — serving
+// reads from them meant a tree completed today did not appear until tomorrow,
+// and an unconfigured Upstash instance made the leaderboard 500 outright.
+// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 // updateSoloLeaderboard
 // Recomputes a single user's all-time completed tree count (stage=4) and
 // writes it to the leaderboard:solo sorted set via ZADD.
 //
-// Called from midnightReset after streak update so the leaderboard reflects
-// the freshly-finalised tree.
-//
-// Privacy handling: If user has isPrivate=true, removes them from leaderboard.
-// If isPrivate=false, adds/updates their score.
+// Privacy handling: if the user has isPrivate=true they are removed from the
+// sorted set instead.
 // ---------------------------------------------------------------------------
 async function updateSoloLeaderboard(userId) {
-    // Fetch user's privacy setting
+    if (!redis_1.redis)
+        return;
     const user = await prisma_1.prisma.user.findUnique({
         where: { id: userId },
         select: { isPrivate: true },
@@ -31,135 +37,136 @@ async function updateSoloLeaderboard(userId) {
     if (!user) {
         throw new Error(`User ${userId} not found`);
     }
-    // If user is private, remove from leaderboard and return early
     if (user.isPrivate) {
         await redis_1.redis.zrem(SOLO_KEY, userId);
         return;
     }
-    // User is public — count completed trees and add/update their score
     const count = await prisma_1.prisma.dailyTree.count({
         where: { userId, stage: 4 },
     });
-    // ZADD with NX would skip existing, so we always overwrite with the latest count
     await redis_1.redis.zadd(SOLO_KEY, { score: count, member: userId });
 }
 // ---------------------------------------------------------------------------
 // updateGroupsLeaderboard
 // Recomputes all group forest sizes and rewrites them in one pass.
-// This is called once per midnight batch (not per user) because group
-// membership can change at any time and a full recompute is simplest.
 // ---------------------------------------------------------------------------
 async function updateGroupsLeaderboard() {
-    const groups = await prisma_1.prisma.group.findMany({
-        select: { id: true },
-    });
-    if (groups.length === 0)
+    const client = redis_1.redis;
+    if (!client)
         return;
-    // For each group, count completed trees across all current members
-    const zaddArgs = [];
-    for (const group of groups) {
-        const members = await prisma_1.prisma.groupMember.findMany({
-            where: { groupId: group.id },
-            select: { userId: true },
-        });
-        const memberIds = members.map((m) => m.userId);
-        const count = memberIds.length > 0
-            ? await prisma_1.prisma.dailyTree.count({
-                where: { userId: { in: memberIds }, stage: 4 },
-            })
-            : 0;
-        zaddArgs.push({ score: count, member: group.id });
-    }
-    // ZADD each group — using Promise.all for parallel writes
-    if (zaddArgs.length > 0) {
-        await Promise.all(zaddArgs.map((arg) => redis_1.redis.zadd(GROUPS_KEY, { score: arg.score, member: arg.member })));
-    }
+    const rows = await getGroupRanking();
+    if (rows.length === 0)
+        return;
+    await Promise.all(rows.map((row) => client.zadd(GROUPS_KEY, { score: row.totalTrees, member: row.groupId })));
 }
-async function getSoloLeaderboard(page, limit, scope) {
-    // Handle "none" scope
-    if (scope === "none") {
-        return [];
-    }
-    const start = (page - 1) * limit;
-    const end = start + limit - 1;
-    // ZRANGE in reverse order (highest score first) with scores
-    const raw = await redis_1.redis.zrange(SOLO_KEY, start, end, {
-        rev: true,
-        withScores: true,
-    });
-    if (!raw || raw.length === 0)
-        return [];
-    // raw is an array alternating: [member, score, member, score, ...]
-    // when withScores:true in @upstash/redis it returns tuples OR a flat array
-    // The @upstash/redis client returns an array of { member, score } objects
-    // when withScores is true.
-    const entries = raw;
-    // Filter out any invalid entries (undefined member or score)
-    const validEntries = entries.filter((e) => e && e.member !== undefined && e.member !== null && typeof e.score === 'number');
-    if (validEntries.length === 0)
-        return [];
-    const userIds = validEntries.map((e) => e.member);
-    // Batch-fetch user profile + streak, filtering out private users
-    const users = await prisma_1.prisma.user.findMany({
+// ---------------------------------------------------------------------------
+// Ranking helpers (PostgreSQL)
+// ---------------------------------------------------------------------------
+/**
+ * Completed-tree counts (stage 4) keyed by userId. Users with zero completed
+ * trees are absent from the map.
+ */
+async function getCompletedTreeCounts(userIds) {
+    const grouped = await prisma_1.prisma.dailyTree.groupBy({
+        by: ["userId"],
         where: {
-            id: { in: userIds },
-            isPrivate: false
+            stage: 4,
+            ...(userIds ? { userId: { in: userIds } } : {}),
         },
+        _count: { _all: true },
+    });
+    return new Map(grouped.map((g) => [g.userId, g._count._all]));
+}
+/**
+ * PRD 3.11 "Friends" = everyone who shares at least one group with the
+ * requester, plus the requester themselves.
+ */
+async function getFriendIds(userId) {
+    const memberships = await prisma_1.prisma.groupMember.findMany({
+        where: { group: { members: { some: { userId } } } },
+        select: { userId: true },
+    });
+    return [...new Set([userId, ...memberships.map((m) => m.userId)])];
+}
+async function getSoloLeaderboard(page, limit, scope, requesterId) {
+    if (scope === "none") {
+        return { entries: [], total: 0 };
+    }
+    // Private users opted out of rankings — except that you always see yourself
+    // among your friends.
+    const where = scope === "friends"
+        ? {
+            id: { in: await getFriendIds(requesterId) },
+            OR: [{ isPrivate: false }, { id: requesterId }],
+        }
+        : { isPrivate: false };
+    const users = await prisma_1.prisma.user.findMany({
+        where,
         select: {
             id: true,
             name: true,
+            avatarUrl: true,
             streak: { select: { currentStreak: true } },
         },
     });
-    const userMap = new Map(users.map((u) => [u.id, u]));
-    // Only include users that passed the privacy filter and recalculate ranks
-    const filtered = validEntries
-        .filter(entry => userMap.has(entry.member))
-        .map((entry, idx) => {
-        const user = userMap.get(entry.member);
-        return {
-            rank: start + idx + 1,
-            userId: entry.member,
-            name: user.name,
-            totalTrees: entry.score,
-            currentStreak: user.streak?.currentStreak ?? 0,
-        };
-    });
-    return filtered;
-}
-async function getGroupsLeaderboard(page, limit) {
+    if (users.length === 0)
+        return { entries: [], total: 0 };
+    const treeCounts = await getCompletedTreeCounts(users.map((u) => u.id));
+    const ranked = users
+        .map((u) => ({
+        userId: u.id,
+        name: u.name,
+        avatarUrl: u.avatarUrl,
+        totalTrees: treeCounts.get(u.id) ?? 0,
+        currentStreak: u.streak?.currentStreak ?? 0,
+        isCurrentUser: u.id === requesterId,
+    }))
+        // Trees first, then streak, then name — a stable order so pagination
+        // does not shuffle rows between pages.
+        .sort((a, b) => b.totalTrees - a.totalTrees ||
+        b.currentStreak - a.currentStreak ||
+        a.name.localeCompare(b.name));
     const start = (page - 1) * limit;
-    const end = start + limit - 1;
-    const raw = await redis_1.redis.zrange(GROUPS_KEY, start, end, {
-        rev: true,
-        withScores: true,
-    });
-    if (!raw || raw.length === 0)
-        return [];
-    const entries = raw;
-    // Filter out any invalid entries (undefined member or score)
-    const validEntries = entries.filter((e) => e && e.member !== undefined && e.member !== null && typeof e.score === 'number');
-    if (validEntries.length === 0)
-        return [];
-    const groupIds = validEntries.map((e) => e.member);
+    const entries = ranked
+        .slice(start, start + limit)
+        .map((entry, idx) => ({ rank: start + idx + 1, ...entry }));
+    return { entries, total: ranked.length };
+}
+async function getGroupRanking(requesterId, onlyMine = false) {
     const groups = await prisma_1.prisma.group.findMany({
-        where: { id: { in: groupIds } },
+        where: onlyMine && requesterId ? { members: { some: { userId: requesterId } } } : {},
         select: {
             id: true,
             name: true,
             memberCount: true,
+            members: { select: { userId: true } },
         },
     });
-    const groupMap = new Map(groups.map((g) => [g.id, g]));
-    return validEntries.map((entry, idx) => {
-        const group = groupMap.get(entry.member);
-        return {
-            rank: start + idx + 1,
-            groupId: entry.member,
-            name: group?.name ?? "Unknown",
-            totalTrees: entry.score,
-            memberCount: group?.memberCount ?? 0,
-        };
-    });
+    if (groups.length === 0)
+        return [];
+    // One grouped count for every member across every group, instead of a query
+    // per group.
+    const allMemberIds = [...new Set(groups.flatMap((g) => g.members.map((m) => m.userId)))];
+    const treeCounts = await getCompletedTreeCounts(allMemberIds);
+    return groups
+        .map((g) => ({
+        groupId: g.id,
+        name: g.name,
+        totalTrees: g.members.reduce((sum, m) => sum + (treeCounts.get(m.userId) ?? 0), 0),
+        memberCount: g.memberCount,
+        isMember: requesterId ? g.members.some((m) => m.userId === requesterId) : false,
+    }))
+        .sort((a, b) => b.totalTrees - a.totalTrees || a.name.localeCompare(b.name));
+}
+async function getGroupsLeaderboard(page, limit, scope, requesterId) {
+    if (scope === "none")
+        return { entries: [], total: 0 };
+    // Friends scope for groups = the groups you belong to.
+    const ranked = await getGroupRanking(requesterId, scope === "friends");
+    const start = (page - 1) * limit;
+    const entries = ranked
+        .slice(start, start + limit)
+        .map((entry, idx) => ({ rank: start + idx + 1, ...entry }));
+    return { entries, total: ranked.length };
 }
 //# sourceMappingURL=leaderboardService.js.map

@@ -12,7 +12,7 @@
 import { Router, Request, Response } from "express";
 import { requireAuth } from "../middleware/auth";
 import { apiError } from "../lib/apiError";
-import { getSummaryStats, getStreakStats } from "../services/statsService";
+import { getSummaryStats, getStreakStats, getWeekStats } from "../services/statsService";
 
 const router = Router();
 
@@ -54,6 +54,25 @@ router.get(
       res
         .status(500)
         .json(apiError("INTERNAL_ERROR", "Failed to fetch streak data. Please try again."));
+    }
+  }
+);
+
+// ---------------------------------------------------------------------------
+// GET /api/v1/stats/week
+// Weekly summary for the user's current local week (PRD 3.12).
+// ---------------------------------------------------------------------------
+router.get(
+  "/week",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      res.status(200).json(await getWeekStats(req.userId));
+    } catch (error) {
+      console.error("Stats week error:", error);
+      res
+        .status(500)
+        .json(apiError("INTERNAL_ERROR", "Failed to fetch weekly summary. Please try again."));
     }
   }
 );

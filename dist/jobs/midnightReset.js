@@ -3,6 +3,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.CRON_INTERVAL_MINUTES = void 0;
+exports.isLocalMidnight = isLocalMidnight;
 exports.runMidnightReset = runMidnightReset;
 exports.startMidnightCron = startMidnightCron;
 const node_cron_1 = __importDefault(require("node-cron"));
@@ -12,41 +14,33 @@ const leaderboardService_1 = require("../services/leaderboardService");
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+/** How often the cron fires, in minutes. Also the width of the midnight window. */
+exports.CRON_INTERVAL_MINUTES = 15;
 /**
- * Given the current UTC time, return the set of utc_offset values (in minutes)
- * for users whose local time is currently 00:00 (midnight).
+ * Returns true when `utcOffsetMinutes` puts the user inside the local-midnight
+ * window at `utcDate` — i.e. their local clock reads between 00:00 and 00:14.
  *
- * A user's local time is midnight when:
- *   UTC hour == 0 and UTC minute == 0 → user offset == 0   (UTC+0)
- *   UTC hour == 1 and UTC minute == 0 → user offset == -60  (UTC-1)
- *   UTC hour == 23 and UTC minute == 0 → user offset == +60 (UTC+1)
- *
- * In general:  local_midnight when utcHour * 60 + utcOffset ≡ 0 (mod 1440)
- *   ⟹ utcOffset = -(utcHour * 60) mod 1440, expressed in canonical range.
- *
- * We target exactly the offset that maps the current UTC hour to local 00:00.
- * Since we fire at :00 of every hour, minute is always 0.
- *
- * Returns an array of offset values (in practice one value, but we return an array
- * to future-proof for half-hour offsets like IST +330, NST -210, etc.).
+ * IMPORTANT: offsets are NOT all whole hours. India is +330, Nepal +345,
+ * Newfoundland -210, Chatham +765. An hourly cron that only targets offsets
+ * divisible by 60 silently skips every one of those users — their trees are
+ * never finalised and their streaks never move. We therefore fire every 15
+ * minutes and test each offset against the real local time.
  */
-function getMidnightOffsets(utcDate) {
-    const utcHour = utcDate.getUTCHours();
-    const utcMinute = utcDate.getUTCMinutes();
-    // We process users where local time is 00:00 — so utcHour*60 + offset ≡ 0 mod 1440
-    // offset = -(utcHour * 60 + utcMinute) normalised to (-720, +720]
-    const rawOffset = -(utcHour * 60 + utcMinute);
-    // Express in range (-720, +720] to match how utc_offset is stored
-    const offsets = new Set();
-    // Primary offset
-    const primary = ((rawOffset + 720) % 1440) - 720;
-    offsets.add(primary);
-    // Handle ±720 equivalence (UTC+12 and UTC-12 are the same moment)
-    if (primary === -720)
-        offsets.add(720);
-    if (primary === 720)
-        offsets.add(-720);
-    return Array.from(offsets);
+function isLocalMidnight(utcDate, utcOffsetMinutes, windowMinutes = exports.CRON_INTERVAL_MINUTES) {
+    const utcMinutesOfDay = utcDate.getUTCHours() * 60 + utcDate.getUTCMinutes();
+    // Normalise into [0, 1440) — handles negative offsets and day wrap-around.
+    const localMinutesOfDay = (((utcMinutesOfDay + utcOffsetMinutes) % 1440) + 1440) % 1440;
+    return localMinutesOfDay < windowMinutes;
+}
+/**
+ * Returns the distinct utc_offset values currently stored on users whose local
+ * time is inside the midnight window.
+ */
+async function getMidnightOffsets(utcDate) {
+    const distinct = await prisma_1.prisma.user.groupBy({ by: ["utcOffset"] });
+    return distinct
+        .map((row) => row.utcOffset)
+        .filter((offset) => isLocalMidnight(utcDate, offset));
 }
 /**
  * Get YYYY-MM-DD string for a user's local "yesterday" relative to their
@@ -142,15 +136,27 @@ function getISOWeekLabel(monday) {
  * Exported separately from the cron schedule so it can be called directly
  * in tests or via the dev trigger route without waiting for :00.
  */
-async function runMidnightReset() {
+async function runMidnightReset(options = {}) {
     const utcNow = new Date();
-    const targetOffsets = getMidnightOffsets(utcNow);
-    console.log(`[midnightReset] Running at ${utcNow.toISOString()} — targeting UTC offsets: ${targetOffsets.join(", ")} min`);
-    // Find all users whose utc_offset matches the current midnight batch
-    const users = await prisma_1.prisma.user.findMany({
-        where: { utcOffset: { in: targetOffsets } },
-        select: { id: true, utcOffset: true },
-    });
+    let users;
+    if (options.forceAllUsers) {
+        // Dev-only escape hatch (POST /dev/midnight-reset) — process everyone
+        // regardless of their local clock.
+        console.log(`[midnightReset] FORCED run at ${utcNow.toISOString()} — all users.`);
+        users = await prisma_1.prisma.user.findMany({ select: { id: true, utcOffset: true, createdAt: true } });
+    }
+    else {
+        const targetOffsets = await getMidnightOffsets(utcNow);
+        console.log(`[midnightReset] Running at ${utcNow.toISOString()} — targeting UTC offsets: ${targetOffsets.length ? targetOffsets.join(", ") : "none"} min`);
+        if (targetOffsets.length === 0) {
+            console.log(`[midnightReset] No users at local midnight this run.`);
+            return;
+        }
+        users = await prisma_1.prisma.user.findMany({
+            where: { utcOffset: { in: targetOffsets } },
+            select: { id: true, utcOffset: true, createdAt: true },
+        });
+    }
     if (users.length === 0) {
         console.log(`[midnightReset] No users to process this hour.`);
         return;
@@ -167,7 +173,7 @@ async function runMidnightReset() {
     // For large user bases this should be batched/parallelised with a job queue.
     for (const user of users) {
         try {
-            await processUserMidnight(user.id, user.utcOffset, utcNow);
+            await processUserMidnight(user.id, user.utcOffset, user.createdAt, utcNow);
         }
         catch (err) {
             // Log and continue — one user's failure shouldn't block others
@@ -224,82 +230,108 @@ async function autoAbandonStaleSessions() {
         }
     }
 }
-async function processUserMidnight(userId, utcOffset, utcNow) {
+/** Maximum number of past local days a single run will backfill. */
+const MAX_CATCHUP_DAYS = 30;
+/** "YYYY-MM-DD" + n days, as a local date string. */
+function addDaysToDateStr(dateStr, days) {
+    const d = new Date(`${dateStr}T00:00:00.000Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+}
+/**
+ * Builds the ascending list of local dates that still need finalising for this
+ * user: everything from the later of (signup day, today − MAX_CATCHUP_DAYS) up
+ * to and including yesterday.
+ *
+ * Normally this is a single day. It is a list so that a server restart, a
+ * deploy, or an outage spanning the user's midnight window does not leave days
+ * permanently unfinalised (which would freeze their streak and leaderboard
+ * score).
+ */
+function buildPendingDays(todayStr, yesterdayStr, createdAt, utcOffset) {
+    const signupStr = new Date(createdAt.getTime() + utcOffset * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
+    const oldestAllowed = addDaysToDateStr(todayStr, -MAX_CATCHUP_DAYS);
+    let cursor = signupStr > oldestAllowed ? signupStr : oldestAllowed;
+    const days = [];
+    while (cursor <= yesterdayStr) {
+        days.push(cursor);
+        cursor = addDaysToDateStr(cursor, 1);
+    }
+    return days;
+}
+async function processUserMidnight(userId, utcOffset, createdAt, utcNow) {
     const yesterdayStr = getLocalYesterday(utcNow, utcOffset);
     const todayStr = getLocalToday(utcNow, utcOffset);
-    const yesterdayDate = (0, streakService_1.toUtcMidnight)(yesterdayStr);
     const todayDate = (0, streakService_1.toUtcMidnight)(todayStr);
+    const pendingDays = buildPendingDays(todayStr, yesterdayStr, createdAt, utcOffset);
     // ------------------------------------------------------------------
-    // Step 1: Finalise yesterday's tree
+    // Step 1+2: finalise each unfinalised past day, oldest first, and move the
+    // streak along with it. Order matters — upsertStreak only increments when the
+    // new active date is exactly one day after the last one.
     // ------------------------------------------------------------------
-    const existingTree = await prisma_1.prisma.dailyTree.findUnique({
-        where: { userId_date: { userId, date: yesterdayDate } },
-    });
-    let hadSessions = false;
-    if (existingTree && existingTree.finalisedAt) {
-        // Already finalised (e.g., double-fire due to server restart) — idempotent
-        console.log(`[midnightReset] User ${userId}: yesterday (${yesterdayStr}) already finalised. Skipping.`);
-        hadSessions = existingTree.totalSessions > 0;
-    }
-    else if (existingTree) {
-        // Tree exists — lock it in
-        hadSessions = existingTree.totalSessions > 0;
-        const isBare = !hadSessions;
-        await prisma_1.prisma.dailyTree.update({
-            where: { userId_date: { userId, date: yesterdayDate } },
-            data: {
-                isBare,
-                finalisedAt: utcNow,
-            },
+    for (const dayStr of pendingDays) {
+        const dayDate = (0, streakService_1.toUtcMidnight)(dayStr);
+        const existingTree = await prisma_1.prisma.dailyTree.findUnique({
+            where: { userId_date: { userId, date: dayDate } },
         });
-        console.log(`[midnightReset] User ${userId}: finalised ${yesterdayStr} — stage=${existingTree.stage}, sessions=${existingTree.totalSessions}, isBare=${isBare}`);
-    }
-    else {
-        // No tree at all for yesterday — it was a missed day (bare soil)
-        hadSessions = false;
-        await prisma_1.prisma.dailyTree.create({
-            data: {
-                userId,
-                date: yesterdayDate,
-                stage: 0,
-                glowLevel: 0,
-                totalSessions: 0,
-                sessionsWithTask: 0,
-                isBare: true,
-                finalisedAt: utcNow,
-            },
-        });
-        console.log(`[midnightReset] User ${userId}: no tree for ${yesterdayStr} — created bare soil record.`);
-    }
-    // ------------------------------------------------------------------
-    // Step 2: Update or reset streak
-    // ------------------------------------------------------------------
-    if (hadSessions) {
-        await (0, streakService_1.upsertStreak)(userId, yesterdayDate);
-        console.log(`[midnightReset] User ${userId}: streak incremented for ${yesterdayStr}.`);
-    }
-    else {
-        await (0, streakService_1.resetStreak)(userId);
-        console.log(`[midnightReset] User ${userId}: streak reset (missed day ${yesterdayStr}).`);
+        if (existingTree?.finalisedAt) {
+            // Already finalised (double-fire, or an earlier catch-up run) — skip.
+            continue;
+        }
+        let hadSessions;
+        if (existingTree) {
+            hadSessions = existingTree.totalSessions > 0;
+            await prisma_1.prisma.dailyTree.update({
+                where: { userId_date: { userId, date: dayDate } },
+                data: { isBare: !hadSessions, finalisedAt: utcNow },
+            });
+            console.log(`[midnightReset] User ${userId}: finalised ${dayStr} — stage=${existingTree.stage}, sessions=${existingTree.totalSessions}, isBare=${!hadSessions}`);
+        }
+        else {
+            // No tree row at all — the day was missed entirely (bare soil).
+            hadSessions = false;
+            await prisma_1.prisma.dailyTree.create({
+                data: {
+                    userId,
+                    date: dayDate,
+                    stage: 0,
+                    glowLevel: 0,
+                    totalSessions: 0,
+                    sessionsWithTask: 0,
+                    isBare: true,
+                    finalisedAt: utcNow,
+                },
+            });
+            console.log(`[midnightReset] User ${userId}: no tree for ${dayStr} — created bare soil record.`);
+        }
+        if (hadSessions) {
+            await (0, streakService_1.upsertStreak)(userId, dayDate);
+            console.log(`[midnightReset] User ${userId}: streak advanced for ${dayStr}.`);
+        }
+        else {
+            await (0, streakService_1.resetStreak)(userId);
+            console.log(`[midnightReset] User ${userId}: streak reset (missed day ${dayStr}).`);
+        }
     }
     // ------------------------------------------------------------------
     // Step 3: Update solo leaderboard score
     // ------------------------------------------------------------------
     try {
         await (0, leaderboardService_1.updateSoloLeaderboard)(userId);
-        console.log(`[midnightReset] User ${userId}: solo leaderboard updated.`);
     }
     catch (err) {
         // Non-fatal — Redis down should not fail the whole pipeline
         console.error(`[midnightReset] User ${userId}: failed to update solo leaderboard:`, err);
     }
     // ------------------------------------------------------------------
-    // Step 4: Seed next day's tree (idempotent — skip if already exists)
+    // Step 4: Seed today's tree (idempotent — skip if a session already created it)
     // ------------------------------------------------------------------
-    const nextDayExists = await prisma_1.prisma.dailyTree.findUnique({
+    const todayExists = await prisma_1.prisma.dailyTree.findUnique({
         where: { userId_date: { userId, date: todayDate } },
     });
-    if (!nextDayExists) {
+    if (!todayExists) {
         await prisma_1.prisma.dailyTree.create({
             data: {
                 userId,
@@ -313,9 +345,6 @@ async function processUserMidnight(userId, utcOffset, utcNow) {
             },
         });
         console.log(`[midnightReset] User ${userId}: seeded new tree for ${todayStr}.`);
-    }
-    else {
-        console.log(`[midnightReset] User ${userId}: tree for ${todayStr} already exists (first session came in before cron). Skipping seed.`);
     }
     // ------------------------------------------------------------------
     // Step 5: Weekly forest completion check
@@ -333,8 +362,9 @@ async function processUserMidnight(userId, utcOffset, utcNow) {
  * Called once during server startup from src/index.ts.
  */
 function startMidnightCron() {
-    // "0 * * * *" = at minute 0 of every hour, every day
-    node_cron_1.default.schedule("0 * * * *", async () => {
+    // Every 15 minutes — half-hour and quarter-hour timezones (IST +330,
+    // Nepal +345, Chatham +765) never see local midnight on an hourly tick.
+    node_cron_1.default.schedule(`*/${exports.CRON_INTERVAL_MINUTES} * * * *`, async () => {
         try {
             await runMidnightReset();
         }
@@ -342,6 +372,6 @@ function startMidnightCron() {
             console.error("[midnightReset] Unhandled error in cron:", err);
         }
     });
-    console.log("[midnightCron] Midnight reset cron scheduled (fires every hour at :00).");
+    console.log(`[midnightCron] Midnight reset cron scheduled (fires every ${exports.CRON_INTERVAL_MINUTES} minutes).`);
 }
 //# sourceMappingURL=midnightReset.js.map

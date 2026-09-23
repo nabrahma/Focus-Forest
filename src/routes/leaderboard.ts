@@ -7,10 +7,10 @@ import { getSoloLeaderboard, getGroupsLeaderboard } from "../services/leaderboar
 const router = Router();
 
 // ---------------------------------------------------------------------------
-// Shared query schema — ?scope=global|none&page=1&limit=20
+// Shared query schema — ?scope=global|friends|none&page=1&limit=20
 // ---------------------------------------------------------------------------
 const leaderboardQuerySchema = z.object({
-  scope: z.enum(["global", "none"]).default("global"),
+  scope: z.enum(["global", "friends", "none"]).default("global"),
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
@@ -31,8 +31,8 @@ router.get(
     }
 
     const { scope, page, limit } = query.data;
-    const entries = await getSoloLeaderboard(page, limit, scope);
-    res.json({ entries, page, limit });
+    const { entries, total } = await getSoloLeaderboard(page, limit, scope, req.userId);
+    res.json({ scope, entries, total, page, limit });
   }
 );
 
@@ -51,9 +51,9 @@ router.get(
       return;
     }
 
-    const { page, limit } = query.data;
-    const entries = await getGroupsLeaderboard(page, limit);
-    res.json({ entries, page, limit });
+    const { scope, page, limit } = query.data;
+    const { entries, total } = await getGroupsLeaderboard(page, limit, scope, req.userId);
+    res.json({ scope, entries, total, page, limit });
   }
 );
 

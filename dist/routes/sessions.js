@@ -8,6 +8,7 @@ const apiError_1 = require("../lib/apiError");
 const prisma_1 = require("../lib/prisma");
 const scoreEngine_1 = require("../services/scoreEngine");
 const treeService_1 = require("../services/treeService");
+const streakService_1 = require("../services/streakService");
 const router = (0, express_1.Router)();
 // ---------------------------------------------------------------------------
 // Zod schema for POST /sessions
@@ -64,7 +65,7 @@ router.post("/", auth_1.requireAuth, (0, validate_1.validate)(sessionSchema), as
         taskStatus: body.taskStatus,
     });
     // 4. Write session row to DB
-    await prisma_1.prisma.session.create({
+    const created = await prisma_1.prisma.session.create({
         data: {
             userId,
             variant: body.variant,
@@ -79,12 +80,11 @@ router.post("/", auth_1.requireAuth, (0, validate_1.validate)(sessionSchema), as
         },
     });
     // 5. Update daily tree (upsert)
-    const tree = await (0, treeService_1.upsertDailyTree)(userId, stageProgress, body.taskStatus);
-    // 6. Get current streak
-    const streak = await prisma_1.prisma.streak.findUnique({
-        where: { userId },
-        select: { currentStreak: true },
-    });
+    const tree = await (0, treeService_1.upsertDailyTree)(userId, created.createdAt);
+    // 6. Advance the streak for today. PRD 3.10: the streak counts every
+    //    calendar day with at least one session — it must be visible
+    //    immediately, not only after the midnight job runs.
+    const streak = await (0, streakService_1.upsertStreak)(userId, tree.date);
     // 7. Return response — exactly per docs/API.md
     res.status(200).json({
         tree: {
@@ -95,7 +95,8 @@ router.post("/", auth_1.requireAuth, (0, validate_1.validate)(sessionSchema), as
             sessionsWithTask: tree.sessionsWithTask,
         },
         streak: {
-            currentStreak: streak?.currentStreak ?? 0,
+            currentStreak: streak.currentStreak,
+            longestStreak: streak.longestStreak,
         },
     });
 });
@@ -194,7 +195,7 @@ router.post("/:id/complete", auth_1.requireAuth, (0, validate_1.validate)(comple
         taskStatus: body.taskStatus,
     });
     // 4. Update session to completed
-    await prisma_1.prisma.session.update({
+    const completed = await prisma_1.prisma.session.update({
         where: { id },
         data: {
             state: "completed",
@@ -202,13 +203,10 @@ router.post("/:id/complete", auth_1.requireAuth, (0, validate_1.validate)(comple
             stageProgress,
         },
     });
-    // 5. Update daily tree
-    const tree = await (0, treeService_1.upsertDailyTree)(userId, stageProgress, body.taskStatus);
-    // 6. Get current streak
-    const streak = await prisma_1.prisma.streak.findUnique({
-        where: { userId },
-        select: { currentStreak: true },
-    });
+    // 5. Update daily tree — keyed on the local day the session *started*
+    const tree = await (0, treeService_1.upsertDailyTree)(userId, completed.createdAt);
+    // 6. Advance the streak for that day (see note in POST / above)
+    const streak = await (0, streakService_1.upsertStreak)(userId, tree.date);
     // 7. Return response
     res.status(200).json({
         tree: {
@@ -219,7 +217,8 @@ router.post("/:id/complete", auth_1.requireAuth, (0, validate_1.validate)(comple
             sessionsWithTask: tree.sessionsWithTask,
         },
         streak: {
-            currentStreak: streak?.currentStreak ?? 0,
+            currentStreak: streak.currentStreak,
+            longestStreak: streak.longestStreak,
         },
     });
 });
@@ -278,14 +277,25 @@ router.get("/", auth_1.requireAuth, async (req, res) => {
             return;
         }
         const { startDate, endDate, limit, offset } = query.data;
+        // startDate / endDate are the user's *local* calendar days. Shift them by
+        // the stored UTC offset so "sessions on 2026-09-22" means that day in the
+        // user's timezone — for IST that window starts at 18:30 UTC the day before.
+        const user = await prisma_1.prisma.user.findUnique({
+            where: { id: req.userId },
+            select: { utcOffset: true },
+        });
+        const offsetMs = (user?.utcOffset ?? 0) * 60 * 1000;
+        const localDayStart = (d) => new Date(new Date(`${d}T00:00:00.000Z`).getTime() - offsetMs);
         const where = {
             userId: req.userId,
+            // Active sessions are in-flight timers, not history.
+            state: { not: "active" },
             ...(startDate || endDate
                 ? {
                     createdAt: {
-                        ...(startDate ? { gte: new Date(startDate) } : {}),
+                        ...(startDate ? { gte: localDayStart(startDate) } : {}),
                         ...(endDate
-                            ? { lt: new Date(new Date(endDate).getTime() + 86400000) }
+                            ? { lt: new Date(localDayStart(endDate).getTime() + 86400000) }
                             : {}),
                     },
                 }
@@ -304,6 +314,7 @@ router.get("/", auth_1.requireAuth, async (req, res) => {
                     taskText: true,
                     taskStatus: true,
                     stageProgress: true,
+                    state: true,
                     createdAt: true,
                 },
             }),

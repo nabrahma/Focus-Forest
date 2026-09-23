@@ -14,37 +14,26 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <ErrorBoundary>
         <BrowserRouter>
           <App />
-          <Toaster 
-          position="top-right"
-          toastOptions={{
-            duration: 3000,
-            style: {
-              fontFamily: "'Space Grotesk', sans-serif",
-              fontWeight: 600,
-              fontSize: '14px',
-            },
-            success: {
+          <Toaster
+            position="top-center"
+            toastOptions={{
+              duration: 3200,
+              // Retro-window toasts to match the rest of the UI.
               style: {
-                background: '#006D37',
-                color: '#FAFAFA',
+                fontFamily: "'Space Mono', monospace",
+                fontWeight: 700,
+                fontSize: '13px',
+                background: '#FCF8F0',
+                color: '#1E1E1C',
+                border: '2.5px solid #1E1E1C',
+                borderRadius: 10,
+                boxShadow: '4px 4px 0 0 #1E1E1C',
+                padding: '8px 12px',
               },
-              iconTheme: {
-                primary: '#FAFAFA',
-                secondary: '#006D37',
-              },
-            },
-            error: {
-              style: {
-                background: '#DC2626',
-                color: '#FAFAFA',
-              },
-              iconTheme: {
-                primary: '#FAFAFA',
-                secondary: '#DC2626',
-              },
-            },
-          }}
-        />
+              success: { iconTheme: { primary: '#4E7F3E', secondary: '#FCF8F0' } },
+              error: { iconTheme: { primary: '#D9543A', secondary: '#FCF8F0' } },
+            }}
+          />
         </BrowserRouter>
       </ErrorBoundary>
     </QueryClientProvider>

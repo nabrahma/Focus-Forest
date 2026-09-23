@@ -9,8 +9,46 @@ import { apiError } from "../lib/apiError";
 import rateLimit from "express-rate-limit";
 import { leaderboardQueue } from "../lib/queue";
 import { revokeToken } from "../lib/tokenBlocklist";
+import { updateSoloLeaderboard } from "../services/leaderboardService";
 
 const router = Router();
+
+// ---------------------------------------------------------------------------
+// Session cookies — PRD 3.1: JWTs live in httpOnly cookies, never localStorage.
+//
+// One definition for every route so login, OAuth and logout cannot drift apart.
+// sameSite is "lax" rather than "strict": the client always reaches the API
+// same-origin (Vite proxy in dev, the Express monolith / Vercel rewrite in
+// production), and "strict" would drop the cookie on the OAuth redirect back
+// from Google. clearCookie must be given the *same* attributes or the browser
+// keeps the original cookie.
+// ---------------------------------------------------------------------------
+const ACCESS_TOKEN_MAX_AGE = 60 * 60 * 1000; // 1 hour — matches Supabase
+const REFRESH_TOKEN_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+const cookieBaseOptions = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  path: "/",
+});
+
+function setSessionCookies(res: Response, accessToken: string, refreshToken: string): void {
+  res.cookie("sb-access-token", accessToken, {
+    ...cookieBaseOptions(),
+    maxAge: ACCESS_TOKEN_MAX_AGE,
+  });
+  res.cookie("sb-refresh-token", refreshToken, {
+    ...cookieBaseOptions(),
+    maxAge: REFRESH_TOKEN_MAX_AGE,
+  });
+}
+
+function clearSessionCookies(res: Response): void {
+  res.clearCookie("sb-access-token", cookieBaseOptions());
+  res.clearCookie("sb-refresh-token", cookieBaseOptions());
+}
+
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -161,14 +199,10 @@ router.post(
           },
         });
 
-        await prisma.streak.create({
-          data: {
-            userId: user.id,
-            currentStreak: 0,
-            longestStreak: 0,
-            lastActiveDate: new Date(),
-          },
-        });
+        // NOTE: no streak row is seeded here. upsertStreak() creates it on the
+        // user's first completed session — seeding one with lastActiveDate =
+        // today made that first day look "already counted" and pinned the
+        // streak at 0.
       } else {
         if (!user.avatarUrl && supabaseUser.user_metadata?.avatar_url) {
           await prisma.user.update({
@@ -178,24 +212,7 @@ router.post(
         }
       }
 
-      // Use 'lax' so cookies survive the OAuth cross-site redirect in dev
-      const sameSite = process.env.NODE_ENV === "production" ? "none" : "lax";
-      const secure = process.env.NODE_ENV === "production";
-
-      res.cookie("sb-access-token", session.access_token, {
-        httpOnly: true,
-        secure,
-        sameSite,
-        maxAge: 3600 * 1000,
-        path: "/",
-      });
-      res.cookie("sb-refresh-token", session.refresh_token, {
-        httpOnly: true,
-        secure,
-        sameSite,
-        maxAge: 7 * 24 * 3600 * 1000,
-        path: "/",
-      });
+      setSessionCookies(res, session.access_token, session.refresh_token);
 
       res.status(200).json({
         status: "success",
@@ -277,14 +294,10 @@ router.post(
         console.log("🔑 Step 4 done — user created:", user.id);
 
         console.log("🔑 Step 4b: creating initial streak...");
-        await prisma.streak.create({
-          data: {
-            userId: user.id,
-            currentStreak: 0,
-            longestStreak: 0,
-            lastActiveDate: new Date(),
-          },
-        });
+        // NOTE: no streak row is seeded here. upsertStreak() creates it on the
+        // user's first completed session — seeding one with lastActiveDate =
+        // today made that first day look "already counted" and pinned the
+        // streak at 0.
         console.log("🔑 Step 4b done");
       } else {
         // Update avatar from Google if user doesn't have one yet
@@ -300,23 +313,7 @@ router.post(
 
       // Step 5: Set httpOnly cookies
       console.log("🔑 Step 5: setting cookies...");
-      const sameSite = process.env.NODE_ENV === "production" ? "none" : "lax";
-      const secure = process.env.NODE_ENV === "production";
-
-      res.cookie("sb-access-token", access_token, {
-        httpOnly: true,
-        secure,
-        sameSite,
-        maxAge: 3600 * 1000,
-        path: "/",
-      });
-      res.cookie("sb-refresh-token", refresh_token, {
-        httpOnly: true,
-        secure,
-        sameSite,
-        maxAge: 7 * 24 * 3600 * 1000,
-        path: "/",
-      });
+      setSessionCookies(res, access_token, refresh_token);
 
       console.log("🔑 Step 6: sending 200 response for user:", user.email);
 
@@ -447,28 +444,13 @@ router.post(
           },
         });
 
-        await prisma.streak.create({
-          data: {
-            userId: user.id,
-            currentStreak: 0,
-            longestStreak: 0,
-            lastActiveDate: new Date(),
-          },
-        });
+        // NOTE: no streak row is seeded here. upsertStreak() creates it on the
+        // user's first completed session — seeding one with lastActiveDate =
+        // today made that first day look "already counted" and pinned the
+        // streak at 0.
       }
 
-      res.cookie("sb-access-token", session.access_token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        maxAge: 3600 * 1000,
-      });
-      res.cookie("sb-refresh-token", session.refresh_token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        maxAge: 7 * 24 * 3600 * 1000,
-      });
+      setSessionCookies(res, session.access_token, session.refresh_token);
 
       res.status(200).json({
         status: "success",
@@ -542,18 +524,7 @@ router.post(
         return;
       }
 
-      res.cookie("sb-access-token", session.session.access_token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        maxAge: 3600 * 1000,
-      });
-      res.cookie("sb-refresh-token", session.session.refresh_token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        maxAge: 7 * 24 * 3600 * 1000,
-      });
+      setSessionCookies(res, session.session.access_token, session.session.refresh_token);
 
       res.status(201).json({
         user: {
@@ -563,7 +534,6 @@ router.post(
           avatarUrl: user.avatarUrl,
           utcOffset: user.utcOffset,
         },
-        accessToken: session.session.access_token,
       });
     } catch (err: any) {
       console.error("Signup Error:", err);
@@ -608,18 +578,7 @@ router.post(
         return;
       }
 
-      res.cookie("sb-access-token", data.session.access_token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        maxAge: 3600 * 1000,
-      });
-      res.cookie("sb-refresh-token", data.session.refresh_token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        maxAge: 7 * 24 * 3600 * 1000,
-      });
+      setSessionCookies(res, data.session.access_token, data.session.refresh_token);
 
       res.status(200).json({
         user: {
@@ -628,7 +587,6 @@ router.post(
           name: user.name,
           avatarUrl: user.avatarUrl,
         },
-        accessToken: data.session.access_token,
       });
     } catch (err: any) {
       console.error("Login Error:", err);
@@ -641,6 +599,61 @@ router.post(
   }
 );
 
+// ---------------------------------------------------------------------------
+// POST /auth/refresh
+// Exchanges the sb-refresh-token cookie for a fresh access token.
+//
+// Supabase access tokens expire after an hour. Without this the cookie simply
+// went stale and the user was bounced to the login screen mid-session, with a
+// perfectly valid refresh token sitting unused in a second cookie.
+// ---------------------------------------------------------------------------
+router.post(
+  "/refresh",
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const refreshToken = req.cookies?.["sb-refresh-token"];
+
+      if (!refreshToken) {
+        res.status(401).json(apiError("UNAUTHORIZED", "No refresh token."));
+        return;
+      }
+
+      const { data, error } = await supabaseAnon.auth.refreshSession({
+        refresh_token: refreshToken,
+      });
+
+      if (error || !data.session || !data.user) {
+        clearSessionCookies(res);
+        res.status(401).json(apiError("UNAUTHORIZED", "Session expired. Please log in again."));
+        return;
+      }
+
+      setSessionCookies(res, data.session.access_token, data.session.refresh_token);
+
+      const user = await prisma.user.findUnique({ where: { id: data.user.id } });
+
+      if (!user) {
+        clearSessionCookies(res);
+        res.status(401).json(apiError("UNAUTHORIZED", "User profile not found."));
+        return;
+      }
+
+      res.status(200).json({
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          avatarUrl: user.avatarUrl,
+          utcOffset: user.utcOffset,
+        },
+      });
+    } catch (err) {
+      console.error("Refresh Error:", err);
+      res.status(500).json(apiError("INTERNAL_ERROR", "An unexpected error occurred."));
+    }
+  }
+);
+
 router.post(
   "/logout",
   requireAuth,
@@ -649,8 +662,7 @@ router.post(
       const token = req.cookies["sb-access-token"] || req.headers.authorization?.slice(7);
       if (token) await revokeToken(token);
       
-      res.clearCookie("sb-access-token");
-      res.clearCookie("sb-refresh-token");
+      clearSessionCookies(res);
 
       res.status(200).json({ message: "Logged out" });
     } catch (err: any) {
@@ -705,7 +717,11 @@ const updateProfileSchema = z.object({
   name: z.string().min(1).max(50).optional(),
   avatarUrl: z.string().nullable().optional(),
   isPrivate: z.boolean().optional(),
-  default_variant: z.enum(['sprint', 'classic', 'deep_work', 'flow']).optional(),
+  // Minutes east of UTC (IST = 330). Zod strips unknown keys, so leaving this
+  // out meant every utcOffset update was silently discarded — OAuth and phone
+  // sign-ups are created at 0 and would reset their tree at the wrong hour.
+  utcOffset: z.number().int().min(-720).max(840).optional(),
+  default_variant: z.enum(['sprint', 'classic', 'deep_work', 'flow', 'custom']).optional(),
 });
 
 router.patch(
@@ -736,10 +752,18 @@ router.patch(
       });
 
       if (willBePublic) {
-        await leaderboardQueue.add("sync-user", { userId }, {
-          attempts: 3,
-          backoff: { type: "exponential", delay: 1000 }
-        });
+        // Queue the leaderboard sync when Redis is available; fall back to an
+        // inline update so going public still takes effect without it.
+        if (leaderboardQueue) {
+          await leaderboardQueue.add("sync-user", { userId }, {
+            attempts: 3,
+            backoff: { type: "exponential", delay: 1000 }
+          });
+        } else {
+          await updateSoloLeaderboard(userId).catch((e) =>
+            console.error("Inline leaderboard sync failed:", e)
+          );
+        }
       }
 
       res.status(200).json({
@@ -747,6 +771,8 @@ router.patch(
         email: user.email,
         name: user.name,
         avatarUrl: user.avatarUrl,
+        phone: user.phone,
+        authProvider: user.auth_provider,
         utcOffset: user.utcOffset,
         isPrivate: user.isPrivate,
         default_variant: user.default_variant,

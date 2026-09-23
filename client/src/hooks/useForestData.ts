@@ -1,162 +1,121 @@
-import { useQuery } from '@tanstack/react-query';
-import { treeApi, sessionApi, leaderboardApi, statsApi, groupApi, preferencesApi, timerApi } from '../api';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { groupApi, leaderboardApi, preferencesApi, sessionApi, statsApi, treeApi } from '../api';
+import type { LeaderboardScope } from '../types';
 
-export function usePreferences() {
-  return useQuery({
-    queryKey: ['user', 'preferences'],
-    queryFn: preferencesApi.get,
-    staleTime: Infinity,
-  });
-}
+// Query keys are grouped by resource so a completed session can invalidate
+// ['trees'], ['stats'] and ['sessions'] in one go.
 
-export function useTimerVariants() {
-  return useQuery({
-    queryKey: ['timer', 'variants'],
-    queryFn: timerApi.variants,
-    staleTime: Infinity,
-  });
-}
-
-/** Fetch today's live tree — auto-refreshes every 30 seconds during timer */
 export function useTreeToday() {
-  return useQuery({
-    queryKey: ['trees', 'today'],
-    queryFn: treeApi.today,
-    staleTime: 30_000,
-    refetchInterval: 60_000,
-  });
+  return useQuery({ queryKey: ['trees', 'today'], queryFn: treeApi.today, staleTime: 30_000, refetchInterval: 60_000 });
 }
 
-/** Fetch calendar data for a given month */
 export function useTreeCalendar(month?: number, year?: number) {
   return useQuery({
-    queryKey: ['trees', 'calendar', year, month],
+    queryKey: ['trees', 'calendar', year ?? 'all', month ?? 'all'],
     queryFn: () => treeApi.calendar(month, year),
     staleTime: 5 * 60_000,
   });
 }
 
-/** Fetch week data for a given weekId (YYYY-Www format) */
-export function useWeekData(weekId: string) {
+export function useWeek(weekId: string | null) {
   return useQuery({
     queryKey: ['trees', 'week', weekId],
-    queryFn: () => treeApi.week(weekId),
-    enabled: !!weekId, // Don't fire if weekId is empty
+    queryFn: () => treeApi.week(weekId!),
+    enabled: !!weekId,
     staleTime: 60_000,
   });
 }
 
-/** Fetch session history — optionally filtered by date range and limit */
-export function useSessions(filters?: { startDate?: string; endDate?: string; limit?: number }) {
+export function useSessions(params: { startDate?: string; endDate?: string; limit?: number } = {}, enabled = true) {
   return useQuery({
-    queryKey: ['sessions', filters],
-    queryFn: () => sessionApi.list(filters?.startDate, filters?.endDate, filters?.limit),
+    queryKey: ['sessions', params],
+    queryFn: () => sessionApi.list(params),
+    staleTime: 60_000,
+    enabled,
+  });
+}
+
+/** Paged session history for the log table. */
+export function useSessionHistory(pageSize = 15) {
+  return useInfiniteQuery({
+    queryKey: ['sessions', 'history', pageSize],
+    queryFn: ({ pageParam }) => sessionApi.list({ limit: pageSize, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((n, p) => n + p.sessions.length, 0);
+      return loaded < last.total ? loaded : undefined;
+    },
     staleTime: 60_000,
   });
 }
 
-/** Fetch solo leaderboard */
-export function useLeaderboardSolo(scope: 'global' | 'none' = 'global', page = 1) {
-  return useQuery({
-    queryKey: ['leaderboard', 'solo', scope, page],
-    queryFn: () => leaderboardApi.solo(scope, page),
-    staleTime: 60_000,
-  });
-}
-
-/** Fetch groups leaderboard */
-export function useLeaderboardGroups(scope: 'global' | 'none' = 'global', page = 1) {
-  return useQuery({
-    queryKey: ['leaderboard', 'groups', scope, page],
-    queryFn: () => leaderboardApi.groups(scope, page),
-    staleTime: 60_000,
-  });
-}
-
-/** Generic leaderboard hook for both types */
-export function useLeaderboard(
-  type: 'solo' | 'groups',
-  scope: 'global' | 'none' = 'global',
-  page = 1
-) {
-  return useQuery({
-    queryKey: ['leaderboard', type, scope, page],
-    queryFn: () =>
-      type === 'solo'
-        ? leaderboardApi.solo(scope, page)
-        : leaderboardApi.groups(scope, page) as any,
-    staleTime: 60_000,
-  });
-}
-
-/** Fetch user stats summary */
 export function useStatsSummary() {
-  return useQuery({
-    queryKey: ['stats', 'summary'],
-    queryFn: statsApi.summary,
+  return useQuery({ queryKey: ['stats', 'summary'], queryFn: statsApi.summary, staleTime: 60_000 });
+}
+
+export function useStreak() {
+  return useQuery({ queryKey: ['stats', 'streak'], queryFn: statsApi.streak, staleTime: 30_000 });
+}
+
+export function useWeekStats() {
+  return useQuery({ queryKey: ['stats', 'week'], queryFn: statsApi.week, staleTime: 60_000 });
+}
+
+export function useUserPreferences() {
+  return useQuery({ queryKey: ['user', 'preferences'], queryFn: preferencesApi.get, staleTime: 5 * 60_000 });
+}
+
+// ── Leaderboard ───────────────────────────────────────────────────────────────
+export function useSoloLeaderboard(scope: LeaderboardScope) {
+  return useInfiniteQuery({
+    queryKey: ['leaderboard', 'solo', scope],
+    queryFn: ({ pageParam }) => leaderboardApi.solo(scope, pageParam),
+    placeholderData: keepPreviousData,
+    initialPageParam: 1,
+    getNextPageParam: (last, pages) => (pages.length * last.limit < last.total ? pages.length + 1 : undefined),
     staleTime: 60_000,
   });
 }
 
-/**
- * Fetch current streak — always fresh from /stats/streak.
- * Do NOT read streak from user.currentStreak in auth store — it is stale.
- */
-export function useStreak() {
-  return useQuery({
-    queryKey: ['stats', 'streak'],
-    queryFn: statsApi.streak,
-    staleTime: 30_000,  // refresh more frequently — streak matters
-  });
-}
-
-/** Fetch user timer preferences (selectedVariant, lastTaskText) */
-export function useUserPreferences() {
-  return useQuery({
-    queryKey: ['user', 'preferences'],
-    queryFn: preferencesApi.get,
-    staleTime: 5 * 60_000,
+export function useGroupLeaderboard(scope: LeaderboardScope) {
+  return useInfiniteQuery({
+    queryKey: ['leaderboard', 'groups', scope],
+    queryFn: ({ pageParam }) => leaderboardApi.groups(scope, pageParam),
+    placeholderData: keepPreviousData,
+    initialPageParam: 1,
+    getNextPageParam: (last, pages) => (pages.length * last.limit < last.total ? pages.length + 1 : undefined),
+    staleTime: 60_000,
   });
 }
 
 // ── Groups ────────────────────────────────────────────────────────────────────
-
-/** Fetch all groups for the current user */
 export function useGroups() {
-  return useQuery({
-    queryKey: ['groups'],
-    queryFn: groupApi.list,
-    staleTime: 30_000,
-  });
+  return useQuery({ queryKey: ['groups'], queryFn: groupApi.list, staleTime: 30_000 });
 }
 
-/** Fetch group details */
 export function useGroupDetails(groupId: string | null) {
-  return useQuery({
-    queryKey: ['group', groupId],
-    queryFn: () => groupApi.get(groupId!),
-    enabled: !!groupId,
-    staleTime: 30_000,
-  });
+  return useQuery({ queryKey: ['group', groupId], queryFn: () => groupApi.get(groupId!), enabled: !!groupId, staleTime: 30_000 });
 }
 
-/** Fetch group stats */
 export function useGroupStats(groupId: string | null) {
-  return useQuery({
-    queryKey: ['group', groupId, 'stats'],
-    queryFn: () => groupApi.stats(groupId!),
-    enabled: !!groupId,
-    staleTime: 60_000,
-  });
+  return useQuery({ queryKey: ['group', groupId, 'stats'], queryFn: () => groupApi.stats(groupId!), enabled: !!groupId, staleTime: 60_000 });
 }
 
-/** Fetch group member status */
 export function useGroupMemberStatus(groupId: string | null) {
   return useQuery({
     queryKey: ['group', groupId, 'status'],
     queryFn: () => groupApi.memberStatus(groupId!),
     enabled: !!groupId,
-    staleTime: 30_000,
-    refetchInterval: 30_000, // refresh every 30s for live member status
+    staleTime: 20_000,
+    refetchInterval: 30_000, // live "in a focus session" indicators
+  });
+}
+
+export function useGroupCalendar(groupId: string | null, month?: number, year?: number) {
+  return useQuery({
+    queryKey: ['group', groupId, 'calendar', year, month],
+    queryFn: () => groupApi.calendar(groupId!, month, year),
+    enabled: !!groupId,
+    staleTime: 60_000,
   });
 }

@@ -1,28 +1,30 @@
 import { create } from 'zustand';
 import toast from 'react-hot-toast';
-import apiClient from '../api/client';
+import apiClient, { installDevAdapter } from '../api/client';
+import { isDevMode, setDevModeFlag } from '../dev/devMode';
+import { queryClient } from '../lib/queryClient';
+import { useSessionStore } from './sessionStore';
 import type { User } from '../types';
-
-const TOKEN_KEY = 'ff_access_token';
 
 interface AuthState {
   user: User | null;
   isLoading: boolean;
   isInitialized: boolean;
-  accessToken: string | null;
   checkAuth: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   signup: (email: string, password: string, name: string) => Promise<void>;
-  updateProfile: (data: { name?: string; avatarUrl?: string | null; isPrivate?: boolean; default_variant?: string }) => Promise<void>;
+  updateProfile: (data: { name?: string; avatarUrl?: string | null; isPrivate?: boolean; utcOffset?: number; default_variant?: string }) => Promise<void>;
   uploadAvatar: (file: File) => Promise<string>;
+  /** Dev mode: sign in as the demo user against the in-browser mock API. */
+  enterDevMode: () => Promise<void>;
+  exitDevMode: () => void;
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   isLoading: true,
   isInitialized: false,
-  accessToken: localStorage.getItem(TOKEN_KEY),
 
   checkAuth: async () => {
     const { isInitialized, user } = get();
@@ -37,6 +39,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isLoading: false,
         isInitialized: true 
       });
+
+      // Keep the stored UTC offset in step with the browser. The daily tree
+      // rolls over at the user's local midnight, so a stale offset (OAuth and
+      // phone sign-ups are created at 0, and people travel or cross a DST
+      // boundary) resets their tree at the wrong hour.
+      const browserOffset = new Date().getTimezoneOffset() * -1;
+      if (response.data.utcOffset !== browserOffset) {
+        try {
+          const updated = await apiClient.patch<User>('/auth/profile', {
+            utcOffset: browserOffset,
+          });
+          set({ user: updated.data });
+        } catch (err) {
+          console.error('Could not sync timezone offset', err);
+        }
+      }
     } catch (error: any) {
       // 401 is normal — just means not logged in
       set({ 
@@ -49,21 +67,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   login: async (email: string, password: string) => {
     try {
-      const response = await apiClient.post<{ user: User; accessToken: string }>('/auth/login', {
+      // The API sets httpOnly session cookies — nothing is persisted here.
+      const response = await apiClient.post<{ user: User }>('/auth/login', {
         email,
         password,
       });
-      
-      const { user, accessToken } = response.data;
-
-      // Persist token so the Bearer header is sent on subsequent calls
-      if (accessToken) {
-        localStorage.setItem(TOKEN_KEY, accessToken);
-      }
 
       set({ 
-        user,
-        accessToken: accessToken || null,
+        user: response.data.user,
         isLoading: false,
         isInitialized: true 
       });
@@ -80,38 +91,41 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       console.error('❌ Logout request failed, clearing local state anyway');
     }
     
-    // Always clear local state, even if API call fails
-    localStorage.removeItem(TOKEN_KEY);
+    const wasLoggedIn = !!get().user;
+
+    // Always clear local state, even if API call fails — including the cached
+    // forest and any in-flight timer, so the next person on this browser
+    // doesn't see the previous user's data.
+    queryClient.clear();
+    useSessionStore.getState().resetLoop();
+    useSessionStore.getState().set({ carryForwardTask: null, lastResult: null });
     set({ 
       user: null, 
-      accessToken: null,
       isLoading: false,
       isInitialized: true
     });
     
-    toast('Logged out');
+    if (isDevMode()) {
+      // Leaving dev mode: reload so requests go to the real API again.
+      setDevModeFlag(false);
+      window.location.assign('/login');
+      return;
+    }
+    if (wasLoggedIn) toast('Logged out');
   },
 
   signup: async (email: string, password: string, name: string) => {
     try {
       const utcOffset = new Date().getTimezoneOffset() * -1;
-      const response = await apiClient.post<{ user: User; accessToken: string }>('/auth/signup', {
+      const response = await apiClient.post<{ user: User }>('/auth/signup', {
         email,
         password,
         name,
         utcOffset,
       });
-      
-      const { user, accessToken } = response.data;
-
-      // Persist token so the Bearer header is sent on subsequent calls
-      if (accessToken) {
-        localStorage.setItem(TOKEN_KEY, accessToken);
-      }
 
       set({ 
-        user,
-        accessToken: accessToken || null,
+        user: response.data.user,
         isLoading: false,
         isInitialized: true 
       });
@@ -122,7 +136,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  updateProfile: async (data: { name?: string; avatarUrl?: string | null; isPrivate?: boolean; default_variant?: string }) => {
+  updateProfile: async (data: { name?: string; avatarUrl?: string | null; isPrivate?: boolean; utcOffset?: number; default_variant?: string }) => {
     const response = await apiClient.patch<User>('/auth/profile', data);
     set({ user: response.data });
     toast.success('Profile updated');
@@ -141,4 +155,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     return response.data.data.avatar_url;
   },
 
+  enterDevMode: async () => {
+    setDevModeFlag(true);
+    installDevAdapter();
+    const { setDevAuthed } = await import('../dev/mockBackend');
+    setDevAuthed(true);
+    queryClient.clear();
+    set({ user: null, isInitialized: false, isLoading: true });
+    await get().checkAuth();
+  },
+
+  exitDevMode: () => {
+    setDevModeFlag(false);
+    queryClient.clear();
+    useSessionStore.getState().resetLoop();
+    useSessionStore.getState().set({ carryForwardTask: null, lastResult: null });
+    // A full reload drops the mock adapter and returns to the real API.
+    window.location.assign('/login');
+  },
 }));

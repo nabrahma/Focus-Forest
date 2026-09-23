@@ -6,6 +6,7 @@ import { apiError } from "../lib/apiError";
 import { prisma } from "../lib/prisma";
 import { computeStageProgress } from "../services/scoreEngine";
 import { upsertDailyTree } from "../services/treeService";
+import { upsertStreak } from "../services/streakService";
 
 const router = Router();
 
@@ -78,7 +79,7 @@ router.post(
     });
 
     // 4. Write session row to DB
-    await prisma.session.create({
+    const created = await prisma.session.create({
       data: {
         userId,
         variant: body.variant,
@@ -94,13 +95,12 @@ router.post(
     });
 
     // 5. Update daily tree (upsert)
-    const tree = await upsertDailyTree(userId, stageProgress, body.taskStatus);
+    const tree = await upsertDailyTree(userId, created.createdAt);
 
-    // 6. Get current streak
-    const streak = await prisma.streak.findUnique({
-      where: { userId },
-      select: { currentStreak: true },
-    });
+    // 6. Advance the streak for today. PRD 3.10: the streak counts every
+    //    calendar day with at least one session — it must be visible
+    //    immediately, not only after the midnight job runs.
+    const streak = await upsertStreak(userId, tree.date);
 
     // 7. Return response — exactly per docs/API.md
     res.status(200).json({
@@ -112,7 +112,8 @@ router.post(
         sessionsWithTask: tree.sessionsWithTask,
       },
       streak: {
-        currentStreak: streak?.currentStreak ?? 0,
+        currentStreak: streak.currentStreak,
+        longestStreak: streak.longestStreak,
       },
     });
   }
@@ -248,7 +249,7 @@ router.post(
     });
 
     // 4. Update session to completed
-    await prisma.session.update({
+    const completed = await prisma.session.update({
       where: { id },
       data: {
         state: "completed",
@@ -257,14 +258,11 @@ router.post(
       },
     });
 
-    // 5. Update daily tree
-    const tree = await upsertDailyTree(userId, stageProgress, body.taskStatus);
+    // 5. Update daily tree — keyed on the local day the session *started*
+    const tree = await upsertDailyTree(userId, completed.createdAt);
 
-    // 6. Get current streak
-    const streak = await prisma.streak.findUnique({
-      where: { userId },
-      select: { currentStreak: true },
-    });
+    // 6. Advance the streak for that day (see note in POST / above)
+    const streak = await upsertStreak(userId, tree.date);
 
     // 7. Return response
     res.status(200).json({
@@ -276,7 +274,8 @@ router.post(
         sessionsWithTask: tree.sessionsWithTask,
       },
       streak: {
-        currentStreak: streak?.currentStreak ?? 0,
+        currentStreak: streak.currentStreak,
+        longestStreak: streak.longestStreak,
       },
     });
   }
@@ -359,14 +358,26 @@ router.get(
 
       const { startDate, endDate, limit, offset } = query.data;
 
+      // startDate / endDate are the user's *local* calendar days. Shift them by
+      // the stored UTC offset so "sessions on 2026-09-22" means that day in the
+      // user's timezone — for IST that window starts at 18:30 UTC the day before.
+      const user = await prisma.user.findUnique({
+        where: { id: req.userId },
+        select: { utcOffset: true },
+      });
+      const offsetMs = (user?.utcOffset ?? 0) * 60 * 1000;
+      const localDayStart = (d: string) => new Date(new Date(`${d}T00:00:00.000Z`).getTime() - offsetMs);
+
       const where = {
         userId: req.userId,
+        // Active sessions are in-flight timers, not history.
+        state: { not: "active" as const },
         ...(startDate || endDate
           ? {
               createdAt: {
-                ...(startDate ? { gte: new Date(startDate) } : {}),
+                ...(startDate ? { gte: localDayStart(startDate) } : {}),
                 ...(endDate
-                  ? { lt: new Date(new Date(endDate).getTime() + 86400000) }
+                  ? { lt: new Date(localDayStart(endDate).getTime() + 86400000) }
                   : {}),
               },
             }
@@ -386,6 +397,7 @@ router.get(
             taskText: true,
             taskStatus: true,
             stageProgress: true,
+            state: true,
             createdAt: true,
           },
         }),
