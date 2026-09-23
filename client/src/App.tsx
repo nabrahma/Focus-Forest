@@ -1,97 +1,79 @@
-import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
-import { useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useAuthStore } from './stores/authStore';
 import ProtectedRoute from './components/ProtectedRoute';
+import PageLoader from './components/PageLoader';
+import AppShell from './components/layout/AppShell';
+import { Button } from './components/ui';
+import Tree from './components/forest/Tree';
+import { DesktopScreen, Window } from './components/retro';
+import { Pages, preloadRoute } from './routes';
 
-// ── Pages ─────────────────────────────────────────────────────────────────────
-import LoginPage          from './pages/LoginPage';
-import SignupPage         from './pages/SignupPage';
-import DashboardPage      from './pages/DashboardPage';
-import CalendarPage       from './pages/CalendarPage';
-import StatsDashboardPage from './pages/StatsDashboardPage';
-import GroupsPage         from './pages/GroupsPage';
-import LeaderboardPage    from './pages/LeaderboardPage';
-import ZenModePage        from './pages/ZenModePage';
-import ProfilePage        from './pages/ProfilePage';
-import NotFoundPage       from './pages/NotFoundPage';
-import AuthCallbackPage   from './pages/AuthCallbackPage';
-import {
-  SessionPage,
-} from './pages/StubPages';
+const { Login, Signup, AuthCallback, Home, Overview, Calendar, Groups, Join, Leaderboard, Profile, Zen, NotFound } = Pages;
 
-// ── Error Fallback ────────────────────────────────────────────────────────────
 function ErrorFallback({ resetErrorBoundary }: { resetErrorBoundary: () => void }) {
   const navigate = useNavigate();
-
-  const handleRecover = () => {
-    resetErrorBoundary();
-    navigate('/dashboard', { replace: true });
-  };
-
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', 
-      minHeight: '100vh', background: '#F2F2F2', padding: '20px', textAlign: 'center' }}>
-      <div style={{ background: '#FFFFFF', border: '2px solid #1A1A1A', 
-        boxShadow: '4px 4px 0px 0px rgba(26,26,26,1)', borderRadius: '8px', 
-        padding: '48px 32px', maxWidth: '500px' }}>
-        <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, 
-          fontSize: '24px', color: '#1A1A1A', marginBottom: '16px' }}>
-          Something went wrong
-        </h1>
-        <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '16px', 
-          color: 'rgba(26,26,26,0.6)', marginBottom: '24px' }}>
-          The app encountered an unexpected error.
-        </p>
-        <button onClick={handleRecover} 
-          className="transition-all duration-200 ease-out active:scale-[0.97] hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-          style={{ padding: '12px 24px', 
-          background: '#006D37', color: '#FAFAFA', border: '2px solid #1A1A1A',
-          boxShadow: '4px 4px 0px 0px rgba(26,26,26,1)', borderRadius: '4px',
-          fontFamily: "'Space Grotesk', sans-serif", fontSize: '16px', 
-          fontWeight: 700, cursor: 'pointer', textTransform: 'uppercase' }}>
-          Recover Session
-        </button>
-      </div>
-    </div>
+    <DesktopScreen>
+      <Window title="Error" className="w-full max-w-md" bodyClassName="p-6 text-center flex flex-col items-center">
+        <Tree stage={2} withered size={140} animated={false} />
+        <h1 className="ff-display text-[22px] font-bold mt-2">Something went wrong</h1>
+        <p className="text-[13px] text-ink/60 mt-2">The page hit an unexpected error. Your forest is safe — it lives on the server.</p>
+        <Button
+          className="mt-5"
+          onClick={() => {
+            resetErrorBoundary();
+            navigate('/dashboard', { replace: true });
+          }}
+        >
+          Back to my tree
+        </Button>
+      </Window>
+    </DesktopScreen>
   );
 }
 
-// ── App ───────────────────────────────────────────────────────────────────────
 export default function App() {
   const hasChecked = useRef(false);
 
-  // Restore session from httpOnly cookie on app load - RUNS ONCE
+  // Restore the session from the httpOnly cookie once on load.
   useEffect(() => {
     if (hasChecked.current) return;
     hasChecked.current = true;
+    // Fetch the first page's code while the session check is in flight, so the
+    // two network waits overlap instead of running back to back.
+    preloadRoute(window.location.pathname === '/' ? '/dashboard' : window.location.pathname, false);
     useAuthStore.getState().checkAuth();
-  }, []); // empty array — runs ONCE on mount only
+  }, []);
 
   return (
     <ErrorBoundary FallbackComponent={ErrorFallback}>
-      <Routes>
-        {/* ── Public Routes ── */}
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/signup" element={<SignupPage />} />
-        <Route path="/auth/callback" element={<AuthCallbackPage />} />
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          {/* Public */}
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
+          <Route path="/auth/callback" element={<AuthCallback />} />
 
-        {/* ── Protected Routes ── */}
-        <Route element={<ProtectedRoute />}>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/session" element={<SessionPage />} />
-          <Route path="/calendar" element={<CalendarPage />} />
-          <Route path="/stats" element={<StatsDashboardPage />} />
-          <Route path="/groups" element={<GroupsPage />} />
-          <Route path="/leaderboard" element={<LeaderboardPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/zen" element={<ZenModePage />} />
-        </Route>
+          {/* Signed in */}
+          <Route element={<ProtectedRoute />}>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/join/:code" element={<Join />} />
+            <Route path="/zen" element={<Zen />} />
+            <Route element={<AppShell />}>
+              <Route path="/dashboard" element={<Home />} />
+              <Route path="/stats" element={<Overview />} />
+              <Route path="/calendar" element={<Calendar />} />
+              <Route path="/groups" element={<Groups />} />
+              <Route path="/leaderboard" element={<Leaderboard />} />
+              <Route path="/profile" element={<Profile />} />
+            </Route>
+          </Route>
 
-        {/* ── 404 Not Found ── */}
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
     </ErrorBoundary>
   );
 }

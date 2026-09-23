@@ -2,9 +2,9 @@ export declare function createGroup(userId: string, name: string): Promise<{
     id: string;
     name: string;
     createdAt: Date;
+    memberCount: number;
     adminUserId: string;
     inviteCode: string;
-    memberCount: number;
 }>;
 export type JoinGroupError = {
     code: "INVALID_INVITE_CODE";
@@ -60,7 +60,9 @@ export declare function getGroupDetails(groupId: string, requestingUserId: strin
 export type CalendarDayMember = {
     userId: string;
     name: string;
+    avatarUrl: string | null;
     stage: number;
+    glowLevel: number;
     totalSessions: number;
     currentStreak: number;
 };

@@ -28,22 +28,23 @@ export class ErrorBoundary extends Component<Props, State> {
         return this.props.fallback;
       }
       return (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', background: '#F2F2F2', padding: '20px', textAlign: 'center' }}>
-          <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '24px', fontWeight: 700, color: '#1A1A1A', marginBottom: '16px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', background: '#F1E9D8', padding: '20px', textAlign: 'center' }}>
+          <h1 style={{ fontFamily: "'Space Mono', monospace", fontSize: '24px', fontWeight: 700, color: '#1E1E1C', marginBottom: '16px' }}>
             Something went wrong.
           </h1>
-          <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '14px', color: '#1A1C1C', marginBottom: '24px' }}>
+          <p style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: '14px', color: '#1E1E1C', marginBottom: '24px' }}>
             An unexpected error occurred. Please refresh the page.
           </p>
           <button 
             onClick={() => window.location.reload()}
             style={{ 
-              background: '#1A1A1A', 
-              color: '#FAFAFA', 
-              border: 'none', 
-              padding: '12px 24px', 
-              borderRadius: '4px', 
-              fontFamily: "'Space Grotesk', sans-serif", 
+              background: '#A8D5D3',
+              color: '#1E1E1C',
+              border: '2.5px solid #1E1E1C',
+              boxShadow: '4px 4px 0 #1E1E1C',
+              padding: '12px 24px',
+              borderRadius: '10px',
+              fontFamily: "'Space Mono', monospace", 
               fontWeight: 700, 
               cursor: 'pointer', 
               textTransform: 'uppercase' 

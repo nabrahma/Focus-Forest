@@ -65,7 +65,7 @@ const requireAdminOrDev = (req: Request, res: Response, next: NextFunction) => {
 
 app.post("/dev/midnight-reset", requireAdminOrDev, async (_req, res) => {
   try {
-    await runMidnightReset();
+    await runMidnightReset({ forceAllUsers: true });
     res.json({ ok: true, message: "Midnight reset ran successfully. Check server logs." });
   } catch (err) {
     res.status(500).json({ ok: false, error: String(err) });
@@ -120,18 +120,43 @@ app.use("/api/v1/leaderboard", leaderboardRouter);
 app.use("/api/v1/timer", timerRouter);
 app.use("/api/v1/user", userPreferencesRouter);
 
-// Express Monolith: Serve frontend React app
+// Express Monolith: serve the built React app.
+// __dirname is <repo>/dist at runtime (tsc outDir), so the client build sits at
+// <repo>/client/dist — one level up, not two.
+const CLIENT_DIST = path.resolve(__dirname, "../client/dist");
+
 if (process.env.NODE_ENV === "production" || process.env.SERVE_STATIC === "true") {
-  app.use(express.static(path.join(__dirname, "../../client/dist")));
-  app.get("*", (req, res) => {
-    res.sendFile(path.join(__dirname, "../../client/dist/index.html"));
+  app.use(express.static(CLIENT_DIST));
+}
+
+// API 404 — must come before the SPA fallback so unknown API routes return JSON
+// instead of index.html.
+app.use("/api", (_req, res) => {
+  res.status(404).json(apiError("NOT_FOUND", "Route not found."));
+});
+
+if (process.env.NODE_ENV === "production" || process.env.SERVE_STATIC === "true") {
+  // NOTE: Express 5 uses path-to-regexp v8, where a bare "*" is no longer a
+  // valid path (it throws "Missing parameter name"). Use a RegExp instead.
+  app.get(/.*/, (_req, res) => {
+    res.sendFile(path.join(CLIENT_DIST, "index.html"));
   });
 }
 
 app.use((_req, res) => {
-  res.status(404).json({
-    error: { code: "NOT_FOUND", message: "Route not found." },
-  });
+  res.status(404).json(apiError("NOT_FOUND", "Route not found."));
+});
+
+// Global error handler — keeps every failure inside the JSON error envelope.
+// Express 5 forwards rejected async handlers here automatically.
+app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  if (err?.message?.startsWith("CORS:")) {
+    res.status(403).json(apiError("FORBIDDEN", err.message));
+    return;
+  }
+  console.error("Unhandled error:", err);
+  if (res.headersSent) return;
+  res.status(500).json(apiError("INTERNAL_ERROR", "An unexpected error occurred."));
 });
 
 app.listen(PORT, () => {

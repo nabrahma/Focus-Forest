@@ -4,7 +4,7 @@ import { prisma } from "../lib/prisma";
 import { requireAuth } from "../middleware/auth";
 import { validate } from "../middleware/validate";
 import { apiError } from "../lib/apiError";
-import { TIMER_VARIANTS, VALID_VARIANT_IDS } from "../config/timerVariants";
+import { VARIANT_IDS } from "../config/timerVariants";
 
 const router = Router();
 
@@ -51,9 +51,11 @@ router.get(
     const prefs = (user.preferences as Record<string, any>) ?? {};
     const selectedVariant = prefs.selectedVariant ?? "classic";
     const lastTaskText = prefs.lastTaskText ?? lastSession?.taskText ?? "";
+    const alwaysUseVariant = prefs.alwaysUseVariant === true;
 
     res.status(200).json({
       selectedVariant,
+      alwaysUseVariant,
       leafCount,
       lastTaskText,
     });
@@ -65,8 +67,11 @@ router.get(
 // Persists user's selected timer variant and last task text
 // ---------------------------------------------------------------------------
 const updatePreferencesSchema = z.object({
-  selectedVariant: z.enum(["classic", "sprint", "deep", "ultra"]).optional(),
+  // Must stay in lock-step with the Prisma `Variant` enum — "deep"/"ultra" are
+  // not variants and were silently rejecting every Deep Work / Flow preference.
+  selectedVariant: z.enum(VARIANT_IDS).optional(),
   lastTaskText: z.string().max(120).optional(),
+  alwaysUseVariant: z.boolean().optional(),
 });
 
 router.patch(

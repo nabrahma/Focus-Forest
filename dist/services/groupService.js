@@ -149,6 +149,7 @@ async function getGroupCalendar(groupId, requestingUserId, month, year) {
                         select: {
                             id: true,
                             name: true,
+                            avatarUrl: true,
                             streak: { select: { currentStreak: true } },
                         },
                     },
@@ -188,14 +189,16 @@ async function getGroupCalendar(groupId, requestingUserId, month, year) {
             userId: true,
             date: true,
             stage: true,
+            glowLevel: true,
             totalSessions: true,
         },
     });
-    // Build a lookup for member info (userId → { name, currentStreak })
+    // Build a lookup for member info (userId → { name, avatarUrl, currentStreak })
     const memberInfoMap = new Map(group.members.map((m) => [
         m.userId,
         {
             name: m.user.name,
+            avatarUrl: m.user.avatarUrl,
             currentStreak: m.user.streak?.currentStreak ?? 0,
         },
     ]));
@@ -212,7 +215,9 @@ async function getGroupCalendar(groupId, requestingUserId, month, year) {
         dayMap.get(dateStr).push({
             userId: tree.userId,
             name: info.name,
+            avatarUrl: info.avatarUrl,
             stage: tree.stage,
+            glowLevel: tree.glowLevel,
             totalSessions: tree.totalSessions,
             currentStreak: info.currentStreak,
         });

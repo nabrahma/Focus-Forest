@@ -1,324 +1,177 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowRight, Eye, EyeOff, Globe } from 'lucide-react';
 import { useAuthStore } from '../stores/authStore';
-import { detectUtcOffset, formatUtcOffset } from '../utils';
+import AuthLayout from '../components/layout/AuthLayout';
+import { Button, Field, Input, cx } from '../components/ui';
 
-// ── Validation schema ─────────────────────────────────────────────────────────
 const schema = z.object({
-  name:            z.string().min(2, 'Name must be at least 2 characters'),
-  email:           z.string().email('Enter a valid email'),
-  password:        z.string().min(8, 'Password must be at least 8 characters'),
-  confirmPassword: z.string(),
-}).refine(d => d.password === d.confirmPassword, {
-  message: "Passwords don't match",
-  path: ['confirmPassword'],
+  name: z.string().trim().min(2, 'At least 2 characters').max(50, 'Keep it under 50 characters'),
+  email: z.string().trim().email('Enter a valid email address'),
+  password: z.string().min(8, 'At least 8 characters'),
 });
 type FormData = z.infer<typeof schema>;
 
-// ── Design tokens ──────────────────────────────────────────────────────────────
-const BG      = '#0d1f0f';
-const CARD    = '#1a3a1c';
-const GREEN   = '#4caf50';
-const GOLD    = '#f9c74f';
-const TEXT    = '#e8f5e9';
-const MUTED   = '#81c784';
-const BORDER  = '#2d6a30';
+function strength(pw: string) {
+  let score = 0;
+  if (pw.length >= 8) score++;
+  if (pw.length >= 12) score++;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+  if (/\d/.test(pw) || /[^A-Za-z0-9]/.test(pw)) score++;
+  return score; // 0–4
+}
+const STRENGTH = ['Too short', 'Seedling', 'Sprouting', 'Sturdy', 'Mighty oak'];
 
-// Password strength indicator
-function getStrength(pw: string): { label: string; color: string; pct: number } {
-  if (pw.length === 0) return { label: '', color: 'transparent', pct: 0 };
-  const hasNum = /\d/.test(pw);
-  const hasSpec = /[^a-zA-Z0-9]/.test(pw);
-  if (pw.length >= 8 && (hasNum || hasSpec)) return { label: 'Strong', color: GREEN, pct: 100 };
-  if (pw.length >= 8) return { label: 'Good', color: GOLD, pct: 66 };
-  return { label: 'Weak', color: '#fca5a5', pct: 33 };
+function timezoneLabel() {
+  const offset = -new Date().getTimezoneOffset();
+  const sign = offset >= 0 ? '+' : '−';
+  const h = Math.floor(Math.abs(offset) / 60);
+  const m = Math.abs(offset) % 60;
+  let zone = '';
+  try {
+    zone = Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, ' ');
+  } catch {
+    /* older browsers */
+  }
+  return `${zone ? `${zone} · ` : ''}UTC${sign}${h}${m ? `:${String(m).padStart(2, '0')}` : ''}`;
 }
 
 export default function SignupPage() {
   const navigate = useNavigate();
-  const signup = useAuthStore(state => state.signup);
-  const user = useAuthStore(state => state.user);
+  const location = useLocation();
+  const signup = useAuthStore(s => s.signup);
+  const user = useAuthStore(s => s.user);
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPw, setShowPw] = useState(false);
-  const [pwValue, setPwValue] = useState('');
+  const from = (location.state as { from?: string } | null)?.from ?? '/dashboard';
+  const tz = useMemo(timezoneLabel, []);
 
-  // Redirect if already authenticated
   useEffect(() => {
-    if (user) {
-      navigate('/', { replace: true });
-    }
-  }, [user, navigate]);
-
-  const utcOffset = detectUtcOffset();
-  const tzLabel = `UTC ${formatUtcOffset(utcOffset)}`;
+    if (user) navigate(from, { replace: true });
+  }, [user, navigate, from]);
 
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({ resolver: zodResolver(schema) });
+  const pw = watch('password') ?? '';
+  const score = strength(pw);
 
   const onSubmit = async (data: FormData) => {
     setServerError(null);
     try {
       await signup(data.email, data.password, data.name);
-      navigate('/', { replace: true });
     } catch (err: any) {
-      if (err.response?.status === 409) {
-        setServerError('This email is already registered');
-      } else if (err.response?.status === 400) {
-        const message = err.response?.data?.message || 'Please check your inputs';
-        setServerError(message);
-      } else {
-        setServerError('Something went wrong. Please try again.');
-      }
+      const code = err?.response?.data?.error?.code;
+      const status = err?.response?.status;
+      setServerError(
+        code === 'EMAIL_TAKEN' || status === 409
+          ? 'That email already has a forest. Log in instead?'
+          : status === 429
+          ? 'Too many sign-ups from this network. Try again in a bit.'
+          : !err?.response
+          ? 'Can’t reach FocusForest. Check your connection.'
+          : 'Something went wrong. Please try again.'
+      );
     }
   };
 
-  const strength = getStrength(pwValue);
-  const busy = isSubmitting;
-
-  const inputStyle = (hasError: boolean) => ({
-    width: '100%',
-    padding: '11px 14px',
-    background: 'rgba(255,255,255,0.04)',
-    border: `1px solid ${hasError ? 'rgba(220,38,38,0.6)' : BORDER}`,
-    borderRadius: '8px',
-    color: TEXT,
-    fontSize: '15px',
-    fontFamily: "'DM Sans', sans-serif",
-    outline: 'none',
-    transition: 'border-color 0.2s',
-  });
-
-  const labelStyle = {
-    display: 'block',
-    fontSize: '12px',
-    fontWeight: 600,
-    color: MUTED,
-    textTransform: 'uppercase' as const,
-    letterSpacing: '0.09em',
-    marginBottom: '7px',
-  };
-
   return (
-    <div style={{
-      minHeight: '100dvh',
-      background: BG,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '16px',
-      // subtle radial noise texture mimicking login page
-      backgroundImage: `
-        radial-gradient(ellipse 80% 60% at 80% 60%, rgba(45,106,48,0.18) 0%, transparent 60%),
-        radial-gradient(ellipse 60% 40% at 20% 20%, rgba(76,175,80,0.07) 0%, transparent 50%),
-        url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E")
-      `,
-    }}>
-      {/* Google Fonts */}
-      <link
-        href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@400;500;600&display=swap"
-        rel="stylesheet"
-      />
+    <AuthLayout title="Sign up">
+      <div className="ff-label mb-2 hidden sm:block">Create account</div>
+      <h1 className="ff-display font-bold text-[21px] sm:text-[28px] leading-[1.1] tracking-[-0.02em]">Plant your first seed</h1>
+      <p className="text-[12px] sm:text-[13px] text-ink/60 mt-1.5 sm:mt-2">Free for students. Your first session grows a sprout.</p>
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        style={{
-          width: '100%',
-          maxWidth: '440px',
-          background: CARD,
-          border: `1px solid ${BORDER}`,
-          borderRadius: '16px',
-          padding: 'clamp(24px, 5vw, 44px) clamp(20px, 5vw, 40px)',
-          boxShadow: '0 32px 64px rgba(0,0,0,0.45), 0 0 0 1px rgba(45,106,48,0.3)',
-          fontFamily: "'DM Sans', sans-serif",
-        }}
-      >
-        {/* Header */}
-        <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-          <div style={{
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-            width: '52px', height: '52px', background: 'rgba(76,175,80,0.15)',
-            border: `1px solid ${BORDER}`, borderRadius: '16px',
-            marginBottom: '16px', boxShadow: '0 0 24px rgba(76,175,80,0.15)',
-            fontSize: '24px'
-          }}>
-            🌱
-          </div>
-          <h1 style={{
-            fontFamily: "'Playfair Display', serif", fontWeight: 700,
-            fontSize: '28px', color: GREEN, letterSpacing: '-0.01em',
-            marginBottom: '6px'
-          }}>
-            Plant Your First Seed
-          </h1>
-          <p style={{ fontSize: '14px', color: MUTED }}>
-            Start your focus journey today
-          </p>
-        </div>
-
-        {/* Error banner */}
+      <AnimatePresence>
         {serverError && (
           <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            style={{
-              background: 'rgba(220,38,38,0.12)', border: '1px solid rgba(220,38,38,0.4)',
-              borderRadius: '8px', padding: '11px 16px', marginBottom: '20px',
-              fontSize: '14px', color: '#fca5a5', fontFamily: "'DM Sans', sans-serif",
-            }}
+            key={serverError}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, x: [0, -8, 8, -5, 5, 0] }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.4 }}
+            className="mt-5 rounded-box border-[2.5px] border-ink bg-orange-soft px-4 py-2.5 text-[13px] font-semibold"
+            role="alert"
           >
-            {serverError}
+            {serverError}{' '}
+            {serverError.includes('Log in') && (
+              <Link to="/login" className="underline font-bold">
+                Log in
+              </Link>
+            )}
           </motion.div>
         )}
+      </AnimatePresence>
 
-        <form onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-4 space-y-3.5">
+        <Field label="Your name" htmlFor="name" error={errors.name?.message}>
+          <Input id="name" autoComplete="name" placeholder="How your group will see you" invalid={!!errors.name} {...register('name')} />
+        </Field>
 
-          {/* Name */}
-          <div style={{ marginBottom: '16px' }}>
-            <label style={labelStyle}>Full Name</label>
-            <input
-              type="text"
-              autoComplete="name"
-              {...register('name')}
-              placeholder="Your name"
-              style={inputStyle(!!errors.name)}
-              onFocus={e => (e.currentTarget.style.borderColor = GREEN)}
-              onBlur={e => (e.currentTarget.style.borderColor = errors.name ? 'rgba(220,38,38,0.6)' : BORDER)}
-            />
-            {errors.name && <span style={{ fontSize: '12px', color: '#fca5a5', marginTop: '5px', display: 'block' }}>{errors.name.message}</span>}
-          </div>
+        <Field label="Email" htmlFor="email" error={errors.email?.message}>
+          <Input id="email" type="email" autoComplete="email" placeholder="you@college.edu" invalid={!!errors.email} {...register('email')} />
+        </Field>
 
-          {/* Email */}
-          <div style={{ marginBottom: '16px' }}>
-            <label style={labelStyle}>Email</label>
-            <input
-              type="email"
-              autoComplete="email"
-              {...register('email')}
-              placeholder="you@example.com"
-              style={inputStyle(!!errors.email)}
-              onFocus={e => (e.currentTarget.style.borderColor = GREEN)}
-              onBlur={e => (e.currentTarget.style.borderColor = errors.email ? 'rgba(220,38,38,0.6)' : BORDER)}
-            />
-            {errors.email && <span style={{ fontSize: '12px', color: '#fca5a5', marginTop: '5px', display: 'block' }}>{errors.email.message}</span>}
-          </div>
-
-          {/* Password */}
-          <div style={{ marginBottom: '8px' }}>
-            <label style={labelStyle}>Password</label>
-            <div style={{ position: 'relative' }}>
-              <input
-                type={showPw ? 'text' : 'password'}
-                autoComplete="new-password"
-                {...register('password', { onChange: e => setPwValue(e.target.value) })}
-                placeholder="Min 8 characters"
-                style={{ ...inputStyle(!!errors.password), paddingRight: '56px' }}
-                onFocus={e => (e.currentTarget.style.borderColor = GREEN)}
-                onBlur={e => (e.currentTarget.style.borderColor = errors.password ? 'rgba(220,38,38,0.6)' : BORDER)}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPw(p => !p)}
-                className="min-h-[44px] min-w-[44px] transition-all duration-200 ease-out active:scale-[0.97] hover:bg-gray-100/10 rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                style={{
-                  position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)',
-                  background: 'none', border: 'none', cursor: 'pointer',
-                  color: MUTED, fontSize: '12px', fontFamily: "'DM Sans', sans-serif",
-                  padding: '4px 6px',
-                }}
-              >
-                {showPw ? 'Hide' : 'Show'}
-              </button>
-            </div>
-            {errors.password && <span style={{ fontSize: '12px', color: '#fca5a5', marginTop: '5px', display: 'block' }}>{errors.password.message}</span>}
-          </div>
-
-          {/* Strength bar */}
-          {pwValue.length > 0 && (
-            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} style={{ marginBottom: '16px' }}>
-              <div style={{ height: '3px', background: 'rgba(255,255,255,0.08)', borderRadius: '2px', overflow: 'hidden' }}>
-                <div style={{ height: '100%', width: `${strength.pct}%`, background: strength.color, transition: 'width 0.3s ease, background 0.3s ease', borderRadius: '2px' }} />
-              </div>
-              <span style={{ fontSize: '11px', color: strength.color, marginTop: '5px', display: 'block', fontWeight: 500 }}>
-                {strength.label}
-              </span>
-            </motion.div>
-          )}
-
-          {/* Confirm Password */}
-          <div style={{ marginBottom: '16px', marginTop: pwValue.length === 0 ? '16px' : 0 }}>
-            <label style={labelStyle}>Confirm Password</label>
-            <input
+        <Field
+          label="Password"
+          htmlFor="password"
+          error={errors.password?.message}
+          right={pw ? <span className={cx('ff-label', score >= 3 ? '!text-leaf' : '')}>{STRENGTH[score]}</span> : undefined}
+        >
+          <div className="relative">
+            <Input
+              id="password"
               type={showPw ? 'text' : 'password'}
               autoComplete="new-password"
-              {...register('confirmPassword')}
-              placeholder="Repeat password"
-              style={inputStyle(!!errors.confirmPassword)}
-              onFocus={e => (e.currentTarget.style.borderColor = GREEN)}
-              onBlur={e => (e.currentTarget.style.borderColor = errors.confirmPassword ? 'rgba(220,38,38,0.6)' : BORDER)}
+              placeholder="At least 8 characters"
+              className="pr-12"
+              invalid={!!errors.password}
+              {...register('password')}
             />
-            {errors.confirmPassword && <span style={{ fontSize: '12px', color: '#fca5a5', marginTop: '5px', display: 'block' }}>{errors.confirmPassword.message}</span>}
-          </div>
-
-          {/* Timezone badge */}
-          <div style={{
-            marginBottom: '28px', fontSize: '12px', color: 'rgba(129,199,132,0.6)',
-            display: 'flex', alignItems: 'center', gap: '6px'
-          }}>
-            <span>🌐</span>
-            <span>Your timezone: {tzLabel} (auto-detected)</span>
-          </div>
-
-          {/* Submit */}
-          <button
-            type="submit"
-            disabled={busy}
-            className="transition-all duration-200 ease-out active:scale-[0.97] hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-            style={{
-              width: '100%', padding: '13px',
-              background: busy ? 'rgba(76,175,80,0.45)' : GREEN,
-              border: 'none', borderRadius: '8px',
-              color: '#0a1f0b', fontSize: '15px', fontWeight: 600,
-              fontFamily: "'DM Sans', sans-serif", letterSpacing: '0.02em',
-              boxShadow: busy ? 'none' : '0 4px 16px rgba(76,175,80,0.25)',
-            }}
-          >
-            {busy ? 'Starting your journey…' : 'Start Growing 🌱'}
-          </button>
-        </form>
-
-        {/* Login link */}
-        <div style={{ marginTop: '32px' }}>
-          <div style={{ height: '1px', background: `${BORDER}80`, marginBottom: '22px' }} />
-          <p style={{ textAlign: 'center', fontSize: '14px', color: MUTED }}>
-            Already growing?{' '}
-            <Link
-              to="/login"
-              style={{
-                color: GOLD, fontWeight: 600, textDecoration: 'none',
-                transition: 'opacity 0.15s'
-              }}
-              onMouseEnter={e => (e.currentTarget.style.opacity = '0.75')}
-              onMouseLeave={e => (e.currentTarget.style.opacity = '1')}
+            <button
+              type="button"
+              onClick={() => setShowPw(v => !v)}
+              className="absolute right-1.5 top-1.5 bottom-1.5 w-10 inline-flex items-center justify-center rounded-md text-ink/60 hover:text-ink"
+              aria-label={showPw ? 'Hide password' : 'Show password'}
             >
-              Sign in →
-            </Link>
-          </p>
-        </div>
-      </motion.div>
+              {showPw ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+          <div className="flex gap-1 pt-2.5" aria-hidden>
+            {[0, 1, 2, 3].map(i => (
+              <motion.span
+                key={i}
+                className="h-2 flex-1 rounded-full border-2 border-ink"
+                animate={{ backgroundColor: i < score ? (score >= 3 ? '#9DB36E' : '#EAB43E') : '#FCF8F0' }}
+              />
+            ))}
+          </div>
+        </Field>
 
-      {/* Input placeholder colour */}
-      <style>{`
-        input::placeholder { color: rgba(232,245,233,0.2); }
-      `}</style>
-    </div>
+        <div className="flex items-start gap-2 text-[12px] text-ink/60">
+          <Globe size={14} className="mt-0.5 shrink-0" />
+          <span>
+            Your tree resets at midnight in <b className="text-ink">{tz}</b>.
+          </span>
+        </div>
+
+        <Button type="submit" size="lg" block loading={isSubmitting} className="!mt-5">
+          {isSubmitting ? 'Planting…' : <>Create my forest <ArrowRight size={18} /></>}
+        </Button>
+      </form>
+
+      <div className="mt-4 pt-3.5 border-t-[2.5px] border-dashed border-ink/25 flex items-center justify-between gap-3">
+        <span className="text-[12px] sm:text-[13px] text-ink/60">Already growing?</span>
+        <Link to="/login" state={location.state} className="ff-link">
+          Log in
+        </Link>
+      </div>
+    </AuthLayout>
   );
 }

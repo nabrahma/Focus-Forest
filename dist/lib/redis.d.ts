@@ -1,14 +1,15 @@
 import { Redis } from "@upstash/redis";
 /**
- * Upstash Redis client singleton.
+ * Upstash Redis client singleton (REST-based — no persistent TCP connection).
  *
- * Uses the REST-based @upstash/redis client, which works natively in
- * serverless and traditional Node environments without a persistent TCP
- * connection. Safe to import anywhere — the singleton is reused across
- * module reloads in ts-node-dev (global guard pattern).
+ * Optional: when UPSTASH_REDIS_REST_URL / _TOKEN are absent this exports null
+ * and callers fall back to PostgreSQL. Constructing the client with undefined
+ * credentials only warns, then fails on every command at request time — which
+ * previously surfaced as a 500 on the leaderboard page.
  */
 declare global {
-    var __redis: Redis | undefined;
+    var __redis: Redis | null | undefined;
 }
-export declare const redis: Redis;
+export declare const isUpstashConfigured: boolean;
+export declare const redis: Redis | null;
 //# sourceMappingURL=redis.d.ts.map

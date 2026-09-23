@@ -1,7 +1,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// FocusForest — TypeScript interfaces
-// These mirror the backend API response shapes exactly.
+// FocusForest — API types. These mirror the backend response shapes exactly.
 // ─────────────────────────────────────────────────────────────────────────────
+
+export type SessionVariant = 'sprint' | 'classic' | 'deep_work' | 'flow' | 'custom';
+export type TaskStatus = 'completed' | 'carried' | 'none';
+export type TreeStage = 0 | 1 | 2 | 3 | 4;
+export type GlowLevel = 0 | 1 | 2 | 3 | 4;
 
 // ── User ──────────────────────────────────────────────────────────────────────
 export interface User {
@@ -9,37 +13,56 @@ export interface User {
   email: string;
   name: string;
   avatarUrl: string | null;
-  utcOffset: number;           // minutes from UTC, e.g. IST = +330
-  currentStreak: number;       // consecutive days with ≥1 session
-  totalFocusMinutes: number;
-  totalTrees: number;          // all-time completed trees (stage 4)
+  phone?: string | null;
+  authProvider?: string | null;
+  utcOffset: number; // minutes east of UTC, e.g. IST = +330
   isPrivate: boolean;
-  default_variant?: SessionVariant;
+  default_variant?: SessionVariant | null;
   createdAt: string;
 }
 
-// ── Tree & Calendar ────────────────────────────────────────────────────────────
-export type TreeStage = 0 | 1 | 2 | 3 | 4;
-export type GlowLevel = 0 | 1 | 2 | 3 | 4;
-
+// ── Trees & calendar ─────────────────────────────────────────────────────────
 export interface DailyTree {
-  id: string;
-  date: string;                // ISO date string e.g. "2026-04-02"
-  stage: TreeStage;
-  glowLevel: GlowLevel;
-  stageProgress: number;       // 0.0–4.0, how close to next stage
+  date: string; // "YYYY-MM-DD", the user's local day
+  stage: number;
+  glowLevel: number;
+  /** Cumulative stage points for the day — only on /trees/today. */
+  stageProgress?: number;
   totalSessions: number;
   sessionsWithTask: number;
-  isBare: boolean;             // true = day passed with zero sessions (missed day)
-  finalisedAt: string | null;  // ISO datetime when day was locked in
+  isBare: boolean;
+  finalisedAt: string | null;
 }
 
 export interface WeekData {
-  weekId: string;              // e.g. "2026-W14"
-  startDate: string;           // ISO date string
-  endDate: string;             // ISO date string
-  complete: boolean;           // true if all 7 days are finalized
-  days: DailyTree[];           // array of 7 day slots
+  weekId: string; // "2026-W39"
+  startDate: string;
+  endDate: string;
+  complete: boolean; // all 7 days had at least one session
+  days: DailyTree[];
+}
+
+// ── Sessions ──────────────────────────────────────────────────────────────────
+export interface Session {
+  id: string;
+  variant: SessionVariant;
+  focusMinutes: number;
+  taskText: string | null;
+  taskStatus: TaskStatus;
+  stageProgress: number; // server-computed, display only
+  state?: 'active' | 'completed' | 'abandoned';
+  createdAt: string;
+}
+
+export interface CompleteSessionResponse {
+  tree: {
+    stage: number;
+    glowLevel: number;
+    stageProgress: number;
+    totalSessions: number;
+    sessionsWithTask: number;
+  };
+  streak: { currentStreak: number; longestStreak: number };
 }
 
 // ── Stats ─────────────────────────────────────────────────────────────────────
@@ -47,42 +70,25 @@ export interface StatsSummary {
   totalMinutes: number;
   treesCompleted: number;
   sessions: number;
-  taskCompletionRate: number;  // 0.0–1.0 (e.g., 0.67 = 67%)
+  taskCompletionRate: number; // 0.0–1.0
 }
 
-// ── Sessions ──────────────────────────────────────────────────────────────────
-export type SessionVariant = 'sprint' | 'classic' | 'deep_work' | 'flow' | 'custom';
-export type TaskStatus = 'completed' | 'carried' | 'none';
+export interface StreakData {
+  currentStreak: number;
+  longestStreak: number;
+  lastActiveDate: string | null;
+}
 
-export interface Session {
-  id: string;
-  variant: SessionVariant;
+export interface WeekStats {
+  weekId: string;
+  weekStart: string;
+  weekEnd: string;
+  sessions: number;
   focusMinutes: number;
-  taskText: string | null;
-  taskStatus: TaskStatus;
-  stageProgress: number;       // server-computed, display only
-  createdAt: string;
-}
-
-// POST /sessions request body
-export interface CreateSessionBody {
-  variant: SessionVariant;
-  focusMinutes: number;
-  taskText: string | null;
-  taskStatus: TaskStatus;
-  clientSessionId: string;     // crypto.randomUUID() — prevents duplicate submissions
-}
-
-// POST /sessions response
-export interface CreateSessionResponse {
-  tree: {
-    stage: TreeStage;
-    glowLevel: GlowLevel;
-    stageProgress: number;
-  };
-  streak: {
-    currentStreak: number;
-  };
+  tasksSet: number;
+  tasksCompleted: number;
+  taskCompletionRate: number;
+  daysActive: number;
 }
 
 // ── Groups ────────────────────────────────────────────────────────────────────
@@ -96,6 +102,14 @@ export interface Group {
   createdAt: string;
 }
 
+export interface GroupMember {
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  currentStreak: number;
+  joinedAt: string;
+}
+
 export interface GroupDetails {
   id: string;
   name: string;
@@ -103,18 +117,8 @@ export interface GroupDetails {
   memberCount: number;
   adminUserId: string;
   members: GroupMember[];
-  forestStats: {
-    totalCompletedTrees: number;
-  };
+  forestStats: { totalCompletedTrees: number };
   createdAt: string;
-}
-
-export interface GroupMember {
-  userId: string;
-  name: string;
-  avatarUrl: string | null;
-  currentStreak: number;
-  joinedAt: string;
 }
 
 export interface GroupStats {
@@ -130,10 +134,27 @@ export interface GroupMemberStatus {
   avatarUrl: string | null;
   status: 'focus_session' | 'afk';
   personalStreak: number;
-  contribution: number;
+  contribution: number; // focus minutes
+}
+
+export interface GroupCalendarMember {
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  stage: number;
+  glowLevel: number;
+  totalSessions: number;
+  currentStreak: number;
+}
+
+export interface GroupCalendarDay {
+  date: string;
+  members: GroupCalendarMember[];
 }
 
 // ── Leaderboard ───────────────────────────────────────────────────────────────
+export type LeaderboardScope = 'global' | 'friends';
+
 export interface LeaderboardEntry {
   rank: number;
   userId: string;
@@ -147,73 +168,24 @@ export interface LeaderboardEntry {
 export interface GroupLeaderboardEntry {
   rank: number;
   groupId: string;
-  groupName: string;
-  memberCount: number;
+  name: string;
   totalTrees: number;
-  topMemberName: string;
+  memberCount: number;
+  isMember: boolean;
 }
 
-// ── Timer Variant config (client-side display reference) ──────────────────────
-export interface VariantConfig {
-  id: SessionVariant;
-  label: string;
-  emoji: string;
-  focusMinutes: number;
-  shortBreakMinutes: number;
-  longBreakMinutes: number;
-  sessionsBeforeLongBreak: number;
-  description: string;
+export interface Paged<T> {
+  scope: string;
+  page: number;
+  limit: number;
+  total: number;
+  entries: T[];
 }
 
-export const VARIANT_CONFIGS: VariantConfig[] = [
-  {
-    id: 'sprint',
-    label: 'Sprint',
-    emoji: '⚡',
-    focusMinutes: 15,
-    shortBreakMinutes: 3,
-    longBreakMinutes: 10,
-    sessionsBeforeLongBreak: 4,
-    description: '15 min focus · 3 min break',
-  },
-  {
-    id: 'classic',
-    label: 'Classic',
-    emoji: '🍅',
-    focusMinutes: 25,
-    shortBreakMinutes: 5,
-    longBreakMinutes: 20,
-    sessionsBeforeLongBreak: 4,
-    description: '25 min focus · 5 min break',
-  },
-  {
-    id: 'deep_work',
-    label: 'Deep Work',
-    emoji: '🧠',
-    focusMinutes: 50,
-    shortBreakMinutes: 10,
-    longBreakMinutes: 30,
-    sessionsBeforeLongBreak: 4,
-    description: '50 min focus · 10 min break',
-  },
-  {
-    id: 'flow',
-    label: 'Flow',
-    emoji: '🌊',
-    focusMinutes: 90,
-    shortBreakMinutes: 15,
-    longBreakMinutes: 45,
-    sessionsBeforeLongBreak: 4,
-    description: '90 min focus · 15 min break',
-  },
-  {
-    id: 'custom',
-    label: 'Custom',
-    emoji: '⚙️',
-    focusMinutes: 25,
-    shortBreakMinutes: 5,
-    longBreakMinutes: 20,
-    sessionsBeforeLongBreak: 4,
-    description: 'Set your own times',
-  },
-];
+// ── Preferences ───────────────────────────────────────────────────────────────
+export interface UserPreferences {
+  selectedVariant: SessionVariant;
+  alwaysUseVariant: boolean;
+  leafCount: number;
+  lastTaskText: string | null;
+}

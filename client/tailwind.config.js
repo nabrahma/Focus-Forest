@@ -4,22 +4,40 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Figma design tokens (node 27:6)
-        'forest-green':      '#006D37',
-        'forest-lightgreen': 'rgba(187, 233, 194, 0.50)',
-        'forest-blue':       '#3598DB',
-        'forest-black':      '#1A1A1A',
-        'forest-white':      '#F2F2F2',
-        'forest-superwhite': '#FAFAFA',
+        // Retro-desktop × riso-print palette. See :root in index.css.
+        ink:     '#1E1E1C',
+        paper:   '#F1E9D8',
+        cream:   '#F7F0E3',
+        panel:   '#FCF8F0',
+        teal:    { DEFAULT: '#A8D5D3', deep: '#5FA9A3', soft: '#D6ECEA' },
+        sky:     { DEFAULT: '#6FA3DA', deep: '#3F79BE' },
+        orange:  { DEFAULT: '#EE7B4E', soft: '#F9D3C0' },
+        sage:    { DEFAULT: '#9DB36E', soft: '#DCE6C4' },
+        leaf:    { DEFAULT: '#4E7F3E', dark: '#35602A' },
+        mustard: { DEFAULT: '#EAB43E', soft: '#F8E4AE' },
+        peach:   '#F4BFA2',
+
+        // Legacy aliases so any older class still lands on the new palette.
+        'forest-green':      '#4E7F3E',
+        'forest-lightgreen': '#DCE6C4',
+        'forest-blue':       '#6FA3DA',
+        'forest-black':      '#1E1E1C',
+        'forest-white':      '#F1E9D8',
+        'forest-superwhite': '#FCF8F0',
       },
       fontFamily: {
-        display: ['"Space Grotesk"', 'sans-serif'],
-        body:    ['"Inter"', 'sans-serif'],
-        mono:    ['"JetBrains Mono"', 'monospace'],
+        display: ['"Space Mono"', 'ui-monospace', 'monospace'],
+        body:    ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
+        mono:    ['"Space Mono"', 'ui-monospace', 'monospace'],
+      },
+      borderRadius: {
+        win: '14px',
+        box: '10px',
       },
       boxShadow: {
-        'neo':    '4px 4px 0px 0px #1A1A1A',
-        'neo-sm': '2px 2px 0px 0px #1A1A1A',
+        win:      '6px 6px 0 0 #1E1E1C',
+        neo:      '4px 4px 0 0 #1E1E1C',
+        'neo-sm': '2px 2px 0 0 #1E1E1C',
       },
     },
   },

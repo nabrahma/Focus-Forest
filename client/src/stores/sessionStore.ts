@@ -1,121 +1,111 @@
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
 import type { SessionVariant } from '../types';
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Session Store — tracks the active timer state and session lifecycle
-// Manages the full flow: start → complete/abandon → reset
-// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * Session store — timer settings plus the live state of the focus loop.
+ *
+ * Everything is persisted so a refresh mid-session resumes the countdown
+ * (it's driven by a wall-clock `deadline`, not by counting ticks) instead of
+ * silently dropping a session the server still has open.
+ *
+ * Phase machine:
+ *   idle ──start──▶ focus ──00:00──▶ reflect (task set) ──Done/Carry──▶ break
+ *                         └─00:00, no task──────────────────────────▶ break
+ *   break ──00:00──▶ focus (next session of the set)
+ *   longBreak (after every 4th session) ──00:00──▶ idle
+ */
 
-interface SessionState {
-  // Timer variant selection
-  selectedVariant: SessionVariant;
-  customFocusMinutes: number;
-  customBreakMinutes: number;
-  alwaysUseVariant: boolean;
-  
-  // Task tracking
+export type Phase = 'idle' | 'starting' | 'focus' | 'reflect' | 'submitting' | 'break' | 'longBreak';
+
+export interface SessionResult {
+  before: { stage: number; glowLevel: number; stageProgress: number };
+  after: { stage: number; glowLevel: number; stageProgress: number };
+  delta: number;
+  taskStatus: 'completed' | 'carried' | 'none';
   taskText: string | null;
-  carryForwardTask: string | null;
-  
-  // Active session tracking
-  sessionId: string | null;           // Server-assigned ID from /sessions/start
-  clientSessionId: string | null;     // Client-generated UUID before API call
-  focusMinutes: number;               // Duration for current session
-  isRunning: boolean;                 // Timer is actively counting down
-  
-  // Pomodoro set tracking (resets after 4 sessions)
-  sessionCount: number;               // 0-3, tracks progress toward long break
-  
-  // Last completed session data (for streak display)
-  lastStreak: number | null;
-
-  // Actions
-  setVariant: (variant: SessionVariant) => void;
-  setCustomTimes: (focusMinutes: number, breakMinutes: number) => void;
-  setTaskText: (text: string | null) => void;
-  setCarryForwardTask: (text: string | null) => void;
-  setAlwaysUse: (value: boolean) => void;
-  
-  // Session lifecycle
-  startSession: (sessionId: string, clientSessionId: string, focusMinutes: number) => void;
-  completeSession: (streak: number) => void;
-  abandonSession: () => void;
-  setRunning: (running: boolean) => void;
-  
-  // Reset
-  reset: () => void;
+  streak: number;
+  streakIncreased: boolean;
+  focusMinutes: number;
 }
 
-export const useSessionStore = create<SessionState>((set) => ({
-  // Timer settings
-  selectedVariant: 'classic',
-  customFocusMinutes: 25,
-  customBreakMinutes: 5,
-  alwaysUseVariant: false,
-  
-  // Task
-  taskText: null,
-  carryForwardTask: null,
-  
-  // Active session
-  sessionId: null,
-  clientSessionId: null,
-  focusMinutes: 25,
-  isRunning: false,
-  
-  // Pomodoro tracking
-  sessionCount: 0,
-  
-  // Streak
-  lastStreak: null,
+interface SessionState {
+  // Settings
+  variant: SessionVariant;
+  customFocus: number;
+  customBreak: number;
+  alwaysUseVariant: boolean;
+  /** Leaving the tab for more than a few seconds withers the session. */
+  strictMode: boolean;
 
-  // Setters
-  setVariant: (variant) => set({ selectedVariant: variant }),
-  
-  setCustomTimes: (focusMinutes, breakMinutes) =>
-    set({ customFocusMinutes: focusMinutes, customBreakMinutes: breakMinutes }),
-  
-  setTaskText: (text) => set({ taskText: text }),
-  
-  setCarryForwardTask: (text) => set({ carryForwardTask: text }),
-  
-  setAlwaysUse: (value) => set({ alwaysUseVariant: value }),
-  
-  // Session lifecycle
-  startSession: (sessionId, clientSessionId, focusMinutes) =>
-    set({ 
-      sessionId, 
-      clientSessionId, 
-      focusMinutes,
-      isRunning: true 
+  // Task carried into the next session (PRD 3.3 "Carry Forward")
+  carryForwardTask: string | null;
+
+  // Live loop
+  phase: Phase;
+  deadline: number | null; // epoch ms when the current phase ends
+  phaseSeconds: number; // full length of the current phase
+  sessionId: string | null;
+  focusMinutes: number;
+  taskText: string | null;
+  completedInSet: number; // 0–3; a long break follows the 4th
+  lastResult: SessionResult | null;
+  witheredAt: number | null;
+
+  set: (patch: Partial<SessionState>) => void;
+  resetLoop: () => void;
+}
+
+const LOOP_DEFAULTS = {
+  phase: 'idle' as Phase,
+  deadline: null,
+  phaseSeconds: 0,
+  sessionId: null,
+  focusMinutes: 25,
+  taskText: null,
+  completedInSet: 0,
+};
+
+export const useSessionStore = create<SessionState>()(
+  persist(
+    set => ({
+      variant: 'classic',
+      customFocus: 30,
+      customBreak: 5,
+      alwaysUseVariant: false,
+      strictMode: true,
+      carryForwardTask: null,
+      ...LOOP_DEFAULTS,
+      lastResult: null,
+      witheredAt: null,
+
+      set: patch => set(patch),
+      resetLoop: () => set({ ...LOOP_DEFAULTS }),
     }),
-  
-  completeSession: (streak) =>
-    set((state) => ({
-      sessionId: null,
-      clientSessionId: null,
-      isRunning: false,
-      sessionCount: (state.sessionCount + 1) % 4, // Reset to 0 after 4th session
-      lastStreak: streak,
-      // Keep taskText if it was 'carried', otherwise clear it
-    })),
-  
-  abandonSession: () =>
-    set({
-      sessionId: null,
-      clientSessionId: null,
-      isRunning: false,
-      // Don't increment sessionCount on abandon
-    }),
-  
-  setRunning: (running) => set({ isRunning: running }),
-  
-  reset: () =>
-    set({
-      taskText: null,
-      sessionId: null,
-      clientSessionId: null,
-      isRunning: false,
-      // Keep selectedVariant, alwaysUseVariant, and sessionCount
-    }),
-}));
+    {
+      name: 'ff-session',
+      storage: createJSONStorage(() => {
+        // Private windows can throw on access — fall back to memory only.
+        try {
+          localStorage.setItem('ff-probe', '1');
+          localStorage.removeItem('ff-probe');
+          return localStorage;
+        } catch {
+          const mem = new Map<string, string>();
+          return {
+            getItem: k => mem.get(k) ?? null,
+            setItem: (k, v) => void mem.set(k, v),
+            removeItem: k => void mem.delete(k),
+          };
+        }
+      }),
+      // Transient UI results are not worth restoring.
+      partialize: ({ lastResult, witheredAt, set: _s, resetLoop: _r, ...rest }) => rest,
+    }
+  )
+);
+
+// Dev-only handle for poking the loop from the console (e.g. ending a timer early).
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  (window as unknown as { __ffSession: typeof useSessionStore }).__ffSession = useSessionStore;
+}

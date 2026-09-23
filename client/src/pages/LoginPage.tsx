@@ -1,40 +1,35 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { useAuthStore } from '../stores/authStore';
+import AuthLayout from '../components/layout/AuthLayout';
+import DevModeEntry from '../components/layout/DevModeEntry';
+import { Button, Field, Input } from '../components/ui';
 
-// ── Validation ────────────────────────────────────────────────────────────────
 const schema = z.object({
-  email:    z.string().email('Enter a valid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  email: z.string().trim().email('Enter a valid email address'),
+  password: z.string().min(1, 'Enter your password'),
 });
 type FormData = z.infer<typeof schema>;
 
-// ── Design tokens (spec: dark forest theme) ───────────────────────────────────
-const BG      = '#0d1f0f';
-const CARD    = '#1a3a1c';
-const GREEN   = '#4caf50';
-const GOLD    = '#f9c74f';
-const TEXT    = '#e8f5e9';
-const MUTED   = '#81c784';
-const BORDER  = '#2d6a30';
-
 export default function LoginPage() {
   const navigate = useNavigate();
-  const login = useAuthStore(state => state.login);
-  const user = useAuthStore(state => state.user);
+  const location = useLocation();
+  const login = useAuthStore(s => s.login);
+  const user = useAuthStore(s => s.user);
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPw, setShowPw] = useState(false);
 
-  // Redirect if already authenticated
+  // Return to the page that bounced us here (e.g. an invite link).
+  const from = (location.state as { from?: string } | null)?.from ?? '/dashboard';
+
   useEffect(() => {
-    if (user) {
-      navigate('/', { replace: true });
-    }
-  }, [user, navigate]);
+    if (user) navigate(from, { replace: true });
+  }, [user, navigate, from]);
 
   const {
     register,
@@ -45,266 +40,82 @@ export default function LoginPage() {
   const onSubmit = async (data: FormData) => {
     setServerError(null);
     try {
-      await login(data.email.trim(), data.password.trim());
-      navigate('/', { replace: true });
+      await login(data.email, data.password);
     } catch (err: any) {
-      if (err.response?.status === 401) {
-        setServerError('Invalid email or password');
-      } else if (err.response?.status === 400) {
-        setServerError('Please check your inputs');
-      } else {
-        setServerError('Something went wrong. Please try again.');
-      }
+      const status = err?.response?.status;
+      setServerError(
+        status === 401
+          ? 'That email and password don’t match. Try again.'
+          : status === 429
+          ? 'Too many attempts. Wait a few minutes and try again.'
+          : !err?.response
+          ? 'Can’t reach FocusForest. Check your connection.'
+          : 'Something went wrong. Please try again.'
+      );
     }
   };
 
-  const busy = isSubmitting;
-
   return (
-    <div
-      style={{
-        minHeight: '100dvh',
-        background: BG,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '16px',
-        // subtle radial noise texture
-        backgroundImage: `
-          radial-gradient(ellipse 80% 60% at 20% 60%, rgba(45,106,48,0.18) 0%, transparent 60%),
-          radial-gradient(ellipse 60% 40% at 80% 20%, rgba(76,175,80,0.07) 0%, transparent 50%),
-          url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E")
-        `,
-      }}
-    >
-      {/* Google Fonts */}
-      <link
-        href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@400;500;600&display=swap"
-        rel="stylesheet"
-      />
+    <AuthLayout title="Log in">
+      <div className="ff-label mb-2 hidden sm:block">Welcome back</div>
+      <h1 className="ff-display font-bold text-[21px] sm:text-[28px] leading-[1.1] tracking-[-0.02em]">Log in to your forest</h1>
+      <p className="text-[12px] sm:text-[13px] text-ink/60 mt-1.5 sm:mt-2">Your tree for today is waiting to grow.</p>
 
-      {/* Framer Motion card: y 20→0, opacity 0→1 */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        style={{
-          width: '100%',
-          maxWidth: '420px',
-          background: CARD,
-          border: `1px solid ${BORDER}`,
-          borderRadius: '16px',
-          padding: 'clamp(24px, 5vw, 48px) clamp(20px, 5vw, 40px)',
-          boxShadow: '0 32px 64px rgba(0,0,0,0.45), 0 0 0 1px rgba(45,106,48,0.3)',
-          fontFamily: "'DM Sans', sans-serif",
-        }}
-      >
-        {/* ── Logo + brand ── */}
-        <div style={{ textAlign: 'center', marginBottom: '36px' }}>
-          {/* Tree icon */}
-          <div
-            style={{
-              display: 'inline-flex',
-              width: '60px', height: '60px',
-              background: 'rgba(76,175,80,0.15)',
-              border: `1px solid ${BORDER}`,
-              borderRadius: '16px',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '28px',
-              marginBottom: '18px',
-              boxShadow: '0 0 24px rgba(76,175,80,0.15)',
-            }}
-          >
-            🌲
-          </div>
-
-          <h1
-            style={{
-              fontFamily: "'Playfair Display', serif",
-              fontWeight: 700,
-              fontSize: '30px',
-              color: GREEN,
-              letterSpacing: '-0.01em',
-              lineHeight: 1.1,
-              marginBottom: '8px',
-            }}
-          >
-            FocusForest
-          </h1>
-          <p style={{ fontSize: '14px', color: MUTED, lineHeight: 1.5 }}>
-            Every minute counts. Grow your forest.
-          </p>
-        </div>
-
-        {/* ── Error banner ── */}
+      <AnimatePresence>
         {serverError && (
           <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            style={{
-              background: 'rgba(220,38,38,0.12)',
-              border: '1px solid rgba(220,38,38,0.4)',
-              borderRadius: '8px',
-              padding: '11px 16px',
-              marginBottom: '20px',
-              fontSize: '14px',
-              color: '#fca5a5',
-              fontFamily: "'DM Sans', sans-serif",
-            }}
+            key={serverError}
+            initial={{ opacity: 0, x: 0 }}
+            animate={{ opacity: 1, x: [0, -8, 8, -5, 5, 0] }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.4 }}
+            className="mt-5 rounded-box border-[2.5px] border-ink bg-orange-soft px-4 py-2.5 text-[13px] font-semibold"
+            role="alert"
           >
             {serverError}
           </motion.div>
         )}
+      </AnimatePresence>
 
-        {/* ── Form ── */}
-        <form onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-5 space-y-4">
+        <Field label="Email" htmlFor="email" error={errors.email?.message}>
+          <Input id="email" type="email" autoComplete="email" placeholder="you@college.edu" invalid={!!errors.email} {...register('email')} />
+        </Field>
 
-          {/* Email */}
-          <div style={{ marginBottom: '16px' }}>
-            <label style={{
-              display: 'block',
-              fontSize: '12px',
-              fontWeight: 600,
-              color: MUTED,
-              textTransform: 'uppercase',
-              letterSpacing: '0.09em',
-              marginBottom: '7px',
-            }}>
-              Email
-            </label>
-            <input
-              type="email"
-              autoComplete="email"
-              placeholder="you@example.com"
-              {...register('email')}
-              style={{
-                width: '100%',
-                padding: '11px 14px',
-                background: 'rgba(255,255,255,0.04)',
-                border: `1px solid ${errors.email ? 'rgba(220,38,38,0.6)' : BORDER}`,
-                borderRadius: '8px',
-                color: TEXT,
-                fontSize: '15px',
-                fontFamily: "'DM Sans', sans-serif",
-                outline: 'none',
-                transition: 'border-color 0.2s',
-              }}
-              onFocus={e => (e.currentTarget.style.borderColor = GREEN)}
-              onBlur={e => (e.currentTarget.style.borderColor = errors.email ? 'rgba(220,38,38,0.6)' : BORDER)}
+        <Field label="Password" htmlFor="password" error={errors.password?.message}>
+          <div className="relative">
+            <Input
+              id="password"
+              type={showPw ? 'text' : 'password'}
+              autoComplete="current-password"
+              placeholder="Your password"
+              className="pr-12"
+              invalid={!!errors.password}
+              {...register('password')}
             />
-            {errors.email && (
-              <p style={{ fontSize: '12px', color: '#fca5a5', marginTop: '5px' }}>
-                {errors.email.message}
-              </p>
-            )}
-          </div>
-
-          {/* Password */}
-          <div style={{ marginBottom: '28px' }}>
-            <label style={{
-              display: 'block',
-              fontSize: '12px',
-              fontWeight: 600,
-              color: MUTED,
-              textTransform: 'uppercase',
-              letterSpacing: '0.09em',
-              marginBottom: '7px',
-            }}>
-              Password
-            </label>
-            <div style={{ position: 'relative' }}>
-              <input
-                type={showPw ? 'text' : 'password'}
-                autoComplete="current-password"
-                placeholder="••••••••"
-                {...register('password')}
-                style={{
-                  width: '100%',
-                  padding: '11px 52px 11px 14px',
-                  background: 'rgba(255,255,255,0.04)',
-                  border: `1px solid ${errors.password ? 'rgba(220,38,38,0.6)' : BORDER}`,
-                  borderRadius: '8px',
-                  color: TEXT,
-                  fontSize: '15px',
-                  fontFamily: "'DM Sans', sans-serif",
-                  outline: 'none',
-                  transition: 'border-color 0.2s',
-                }}
-                onFocus={e => (e.currentTarget.style.borderColor = GREEN)}
-                onBlur={e => (e.currentTarget.style.borderColor = errors.password ? 'rgba(220,38,38,0.6)' : BORDER)}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPw(p => !p)}
-                className="min-h-[44px] min-w-[44px] transition-all duration-200 ease-out active:scale-[0.97] hover:bg-gray-100/10 rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                style={{
-                  position: 'absolute', right: '12px', top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'none', border: 'none', cursor: 'pointer',
-                  color: MUTED, fontSize: '12px', fontFamily: "'DM Sans', sans-serif",
-                  padding: '4px 6px',
-                }}
-              >
-                {showPw ? 'Hide' : 'Show'}
-              </button>
-            </div>
-            {errors.password && (
-              <p style={{ fontSize: '12px', color: '#fca5a5', marginTop: '5px' }}>
-                {errors.password.message}
-              </p>
-            )}
-          </div>
-
-          {/* Submit */}
-          <button
-            type="submit"
-            disabled={busy}
-            className="transition-all duration-200 ease-out active:scale-[0.97] hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-            style={{
-              width: '100%',
-              padding: '13px',
-              background: busy ? 'rgba(76,175,80,0.45)' : GREEN,
-              border: 'none',
-              borderRadius: '8px',
-              color: '#0a1f0b',
-              fontSize: '15px',
-              fontWeight: 600,
-              fontFamily: "'DM Sans', sans-serif",
-              letterSpacing: '0.02em',
-              boxShadow: busy ? 'none' : '0 4px 16px rgba(76,175,80,0.25)',
-            }}
-          >
-            {busy ? 'Entering the forest…' : 'Enter the forest →'}
-          </button>
-        </form>
-
-        {/* ── Divider + signup link ── */}
-        <div style={{ marginTop: '32px' }}>
-          <div style={{ height: '1px', background: `${BORDER}80`, marginBottom: '22px' }} />
-          <p style={{ textAlign: 'center', fontSize: '14px', color: MUTED }}>
-            New here?{' '}
-            <Link
-              to="/signup"
-              style={{
-                color: GOLD,
-                fontWeight: 600,
-                textDecoration: 'none',
-                transition: 'opacity 0.15s',
-              }}
-              onMouseEnter={e => (e.currentTarget.style.opacity = '0.75')}
-              onMouseLeave={e => (e.currentTarget.style.opacity = '1')}
+            <button
+              type="button"
+              onClick={() => setShowPw(v => !v)}
+              className="absolute right-1.5 top-1.5 bottom-1.5 w-10 inline-flex items-center justify-center rounded-md text-ink/60 hover:text-ink"
+              aria-label={showPw ? 'Hide password' : 'Show password'}
             >
-              Plant your first seed →
-            </Link>
-          </p>
-        </div>
-      </motion.div>
+              {showPw ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+        </Field>
 
-      {/* Input placeholder colour */}
-      <style>{`
-        input::placeholder { color: rgba(232,245,233,0.2); }
-      `}</style>
-    </div>
+        <Button type="submit" size="lg" block loading={isSubmitting} className="!mt-6">
+          {isSubmitting ? 'Entering the forest…' : <>Log in <ArrowRight size={18} /></>}
+        </Button>
+      </form>
+
+      <div className="mt-5 pt-4 border-t-[2.5px] border-dashed border-ink/25 flex items-center justify-between gap-3">
+        <span className="text-[12px] sm:text-[13px] text-ink/60">New to FocusForest?</span>
+        <Link to="/signup" state={location.state} className="ff-link">
+          Plant your first seed
+        </Link>
+      </div>
+      <DevModeEntry />
+    </AuthLayout>
   );
 }

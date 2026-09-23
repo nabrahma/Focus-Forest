@@ -76,15 +76,27 @@ export async function upsertStreak(
 
   let newCurrentStreak: number;
 
-  if (diff === 0) {
+  if (diff === 0 && existing.currentStreak > 0) {
     // Same calendar day — already counted, no change needed
     return {
       currentStreak: existing.currentStreak,
       longestStreak: existing.longestStreak,
     };
+  } else if (diff === 0) {
+    // Same day, but the streak sits at 0. This happens when a row was seeded at
+    // signup with lastActiveDate = signup day — without this branch the user's
+    // very first day would never count.
+    newCurrentStreak = 1;
   } else if (diff === 1) {
     // Consecutive day — increment
     newCurrentStreak = existing.currentStreak + 1;
+  } else if (diff < 0) {
+    // activeDate is older than lastActiveDate (out-of-order catch-up) — the
+    // streak already accounts for a later day, so leave it untouched.
+    return {
+      currentStreak: existing.currentStreak,
+      longestStreak: existing.longestStreak,
+    };
   } else {
     // Gap — streak broken, reset to 1
     newCurrentStreak = 1;

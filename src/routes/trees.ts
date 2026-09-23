@@ -19,6 +19,25 @@ async function getUserLocalToday(userId: string): Promise<Date> {
   return new Date(iso); // midnight UTC — used as the date key in DB
 }
 
+/**
+ * Cumulative stage points earned on the user's local `day` (0.0 → 4.0+).
+ * The stage alone only says "Sapling"; this is what lets the client show how
+ * far along the way to the next stage the tree is.
+ */
+async function getDayProgress(userId: string, day: Date): Promise<number> {
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { utcOffset: true },
+  });
+  const start = new Date(day.getTime() - user.utcOffset * 60 * 1000);
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  const agg = await prisma.session.aggregate({
+    where: { userId, state: "completed", createdAt: { gte: start, lt: end } },
+    _sum: { stageProgress: true },
+  });
+  return Math.round((agg._sum.stageProgress ?? 0) * 100) / 100;
+}
+
 // ---------------------------------------------------------------------------
 // Helper: parse ISO week string "YYYY-Www" → { startDate, endDate }
 // Week starts Monday, ends Sunday.
@@ -59,9 +78,12 @@ router.get(
     try {
       const today = await getUserLocalToday(req.userId);
 
-      const tree = await prisma.dailyTree.findUnique({
-        where: { userId_date: { userId: req.userId, date: today } },
-      });
+      const [tree, stageProgress] = await Promise.all([
+        prisma.dailyTree.findUnique({
+          where: { userId_date: { userId: req.userId, date: today } },
+        }),
+        getDayProgress(req.userId, today),
+      ]);
 
       if (!tree) {
         // No session today yet — return seed state
@@ -69,6 +91,7 @@ router.get(
           date: today.toISOString().slice(0, 10),
           stage: 0,
           glowLevel: 0,
+          stageProgress,
           totalSessions: 0,
           sessionsWithTask: 0,
           isBare: false,
@@ -81,6 +104,7 @@ router.get(
         date: tree.date.toISOString().slice(0, 10),
         stage: tree.stage,
         glowLevel: tree.glowLevel,
+        stageProgress,
         totalSessions: tree.totalSessions,
         sessionsWithTask: tree.sessionsWithTask,
         isBare: tree.isBare,
@@ -198,6 +222,7 @@ router.get(
           stage: true,
           glowLevel: true,
           totalSessions: true,
+          sessionsWithTask: true,
           isBare: true,
           finalisedAt: true,
         },
@@ -218,6 +243,7 @@ router.get(
                 stage: found.stage,
                 glowLevel: found.glowLevel,
                 totalSessions: found.totalSessions,
+                sessionsWithTask: found.sessionsWithTask,
                 isBare: found.isBare,
                 finalisedAt: found.finalisedAt ?? null,
               }
@@ -226,6 +252,7 @@ router.get(
                 stage: 0,
                 glowLevel: 0,
                 totalSessions: 0,
+                sessionsWithTask: 0,
                 isBare: false,
                 finalisedAt: null,
               }
