@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronRight, KeyRound, Plus } from 'lucide-react';
 import { useGroupLeaderboard, useGroups, useSoloLeaderboard } from '../hooks/useForestData';
-import { Avatar, Button, EmptyState, Segmented, Skeleton, cx } from '../components/ui';
-import { PageContainer, PageHeader } from '../components/layout/Brand';
+import { Avatar, Button, EmptyState, PosterHead, Segmented, Skeleton, cx } from '../components/ui';
+import { PageContainer } from '../components/layout/Brand';
 import PixelIcon from '../components/pixel/PixelIcon';
 import PixelTree from '../components/pixel/PixelTree';
 import { CreateGroupModal, JoinGroupModal } from '../components/groups/GroupModals';
@@ -21,10 +21,14 @@ export default function RanksPage() {
 
   return (
     <PageContainer narrow>
-      <PageHeader
+      <PosterHead
         title="Ranks"
-        subtitle={tab === 'squads' ? 'Grow a forest with up to 4 friends and climb the squad board.' : 'Ranked by full trees grown — one possible per day.'}
-        right={
+        kanji="順位"
+        className="mb-4"
+        band={tab === 'squads' ? 'you + 4 friends = one forest' : 'full trees + streaks = your rank'}
+      />
+      <div className="flex justify-between items-center gap-3 mb-6">
+        <span className="font-mono text-[11px] text-ink-muted hidden sm:block">{tab === 'squads' ? 'Squads of up to 5 grow side by side.' : 'Ranked by full trees grown — one possible per day.'}</span>
           <Segmented
             layoutId="ranks-tab"
             value={tab}
@@ -35,8 +39,7 @@ export default function RanksPage() {
               { value: 'squads', label: 'Squads' },
             ]}
           />
-        }
-      />
+      </div>
       {tab === 'squads' ? <Squads /> : <Leaderboard key={tab} scope={tab} />}
     </PageContainer>
   );
@@ -61,7 +64,7 @@ function Leaderboard({ scope }: { scope: LeaderboardScope }) {
   if (entries.length <= 1 && scope === 'friends') {
     return (
       <EmptyState
-        className="ff-card"
+        className="ff-panel"
         art={<PixelTree stage={2} scale={2} />}
         title="No friends on the board yet"
         body="Your friends are everyone in your squads. Start one and share the code — then race to grow the bigger forest."
@@ -93,7 +96,7 @@ function Leaderboard({ scope }: { scope: LeaderboardScope }) {
         </div>
       )}
       {!me && data?.pages[0] && (
-        <p className="font-mono text-[12px] text-fog-dim text-center mt-6">
+        <p className="font-mono text-[12px] text-ink-muted text-center mt-6">
           You’re not on this page yet{scope === 'global' ? ' — or your profile is private' : ''}. Grow full trees to climb.
         </p>
       )}
@@ -102,26 +105,26 @@ function Leaderboard({ scope }: { scope: LeaderboardScope }) {
 }
 
 const PODIUM = [
-  { place: 2, tone: 'bg-night-700 border-night-500', label: 'text-fog', h: 'h-16' },
-  { place: 1, tone: 'bg-gold border-night-900 text-night-900', label: 'text-night-900', h: 'h-24' },
-  { place: 3, tone: 'bg-night-700 border-night-500', label: 'text-fog', h: 'h-12' },
+  { place: 2, tone: 'bg-lime', label: 'text-ink', h: 'h-16' },
+  { place: 1, tone: 'ff-grid', label: 'text-paper [text-shadow:3px_3px_0_#0D0D14]', h: 'h-24' },
+  { place: 3, tone: 'bg-paper-3', label: 'text-ink', h: 'h-12' },
 ];
 
 function Podium({ top }: { top: LeaderboardEntry[] }) {
   const byPlace = (p: number) => top[p - 1];
   return (
-    <div className="grid grid-cols-3 gap-2 sm:gap-4 items-end">
+    <div className="ff-panel px-3 sm:px-6 pt-6 grid grid-cols-3 gap-2 sm:gap-5 items-end ff-stipple">
       {PODIUM.map(({ place, tone, label, h }) => {
         const e = byPlace(place);
         if (!e) return <div key={place} />;
         return (
           <div key={place} className="flex flex-col items-center text-center min-w-0">
-            <PixelTree stage={4} glow={place === 1 ? 4 : 0} scale={place === 1 ? 2 : 1} animated={place === 1} />
+            <PixelTree stage={4} glow={place === 1 ? 4 : place === 2 ? 3 : 0} species={place === 2 ? 'pine' : 'oak'} scale={place === 1 ? 2 : 1} animated={place === 1} />
             <Avatar name={e.name} url={e.avatarUrl} size={place === 1 ? 44 : 36} ring={e.isCurrentUser} />
-            <div className="font-pixel text-[15px] sm:text-[17px] mt-2 truncate max-w-full">{e.isCurrentUser ? 'You' : e.name}</div>
-            <div className="font-mono text-[11px] text-fog-muted">{e.totalTrees} trees</div>
-            <div className={cx('w-full mt-2 rounded-t-px border-2 border-b-0 flex items-start justify-center pt-2', tone, h)}>
-              <span className={cx('ff-num text-[20px]', label)}>{place}</span>
+            <div className="text-[16px] sm:text-[19px] mt-2 truncate max-w-full">{e.isCurrentUser ? 'You' : e.name}</div>
+            <div className="font-mono text-[11px] text-ink-muted">{e.totalTrees} trees</div>
+            <div className={cx('w-full mt-2 border-[3px] border-b-0 border-ink flex items-start justify-center pt-2', tone, h)}>
+              <span className={cx('ff-num text-[30px]', label)}>{place}</span>
             </div>
           </div>
         );
@@ -134,20 +137,20 @@ function Row({ e }: { e: LeaderboardEntry }) {
   return (
     <li
       className={cx(
-        'flex items-center gap-3 rounded-px border-2 px-3 py-2.5',
-        e.isCurrentUser ? 'border-mint bg-mint/10' : 'border-night-700 bg-night-800'
+        'flex items-center gap-3 border-[3px] border-ink px-3 py-2',
+        e.isCurrentUser ? 'bg-lime shadow-hard-sm' : 'bg-paper'
       )}
     >
-      <span className="ff-num text-[13px] w-9 text-fog-muted text-right">{e.rank}</span>
+      <span className="ff-num text-[20px] w-9 text-cobalt text-right">{e.rank}</span>
       <Avatar name={e.name} url={e.avatarUrl} size={34} />
-      <span className="flex-1 min-w-0 truncate text-[15px] font-medium">
+      <span className="flex-1 min-w-0 truncate text-[17px]">
         {e.name}
-        {e.isCurrentUser && <span className="text-mint"> (you)</span>}
+        {e.isCurrentUser && <span className="text-cobalt"> (you)</span>}
       </span>
-      <span className={cx('inline-flex items-center gap-1 font-mono text-[12px] w-12 justify-end', e.currentStreak ? 'text-ember' : 'text-fog-dim')}>
+      <span className={cx('inline-flex items-center gap-1 font-mono text-[12px] font-bold w-12 justify-end', e.currentStreak ? 'text-cobalt' : 'text-ink-muted')}>
         <PixelIcon name="flame" scale={1} /> {e.currentStreak}
       </span>
-      <span className="ff-num text-[15px] w-12 text-right">{e.totalTrees}</span>
+      <span className="ff-num text-[20px] w-12 text-right">{e.totalTrees}</span>
     </li>
   );
 }
@@ -175,7 +178,7 @@ function Squads() {
           <Skeleton className="h-20" />
         ) : !groups?.length ? (
           <EmptyState
-            className="ff-card-flat"
+            className="ff-panel-dashed"
             art={<PixelTree stage={1} scale={2} />}
             title="You’re not in a squad yet"
             body="A squad is up to 5 people growing a forest side by side. See who’s focusing right now, and race on the squad board."
@@ -185,18 +188,18 @@ function Squads() {
             <Link
               key={g.id}
               to={`/ranks/squads/${g.id}`}
-              className="flex items-center gap-4 rounded-px border-2 border-night-700 bg-night-800 px-4 py-3.5 hover:border-mint transition-colors"
+              className="flex items-center gap-4 border-[3px] border-ink bg-paper px-4 py-3 shadow-hard hover:-translate-x-px hover:-translate-y-px hover:bg-lime-light transition-transform"
             >
-              <span className="w-11 h-11 shrink-0 rounded-px bg-mint text-night-900 border-2 border-night-900 inline-flex items-center justify-center font-pixel font-bold text-[18px]">
+              <span className="w-12 h-12 shrink-0 ff-grid text-paper border-[3px] border-ink inline-flex items-center justify-center text-[24px] [text-shadow:2px_2px_0_#0D0D14]">
                 {g.name.slice(0, 1).toUpperCase()}
               </span>
               <span className="flex-1 min-w-0">
-                <span className="block font-pixel text-[19px] truncate">{g.name}</span>
-                <span className="block font-mono text-[11px] text-fog-muted mt-0.5">
+                <span className="block text-[21px] truncate leading-tight">{g.name}</span>
+                <span className="block font-mono text-[11px] text-ink-muted mt-1">
                   {g.memberCount}/5 members · {g.activeMemberCount ?? 0} grew today{g.isAdmin ? ' · admin' : ''}
                 </span>
               </span>
-              <ChevronRight size={18} className="text-fog-dim" />
+              <ChevronRight size={20} />
             </Link>
           ))
         )}
@@ -216,20 +219,20 @@ function SquadBoard() {
   if (isLoading || entries.length === 0) return null;
   return (
     <section className="mt-10">
-      <h2 className="ff-h2 mb-3">Squad board</h2>
+      <div className="flex items-end justify-between mb-3"><h2 className="ff-h2">Squad board</h2><span className="text-[17px] text-ink-muted" aria-hidden>班</span></div>
       <ol className="space-y-2">
         {entries.map(e => (
           <li
             key={e.groupId}
-            className={cx('flex items-center gap-3 rounded-px border-2 px-3 py-2.5', e.isMember ? 'border-mint bg-mint/10' : 'border-night-700 bg-night-800')}
+            className={cx('flex items-center gap-3 border-[3px] border-ink px-3 py-2', e.isMember ? 'bg-lime shadow-hard-sm' : 'bg-paper')}
           >
-            <span className={cx('ff-num text-[13px] w-9 text-right', e.rank === 1 ? 'text-gold' : 'text-fog-muted')}>{e.rank}</span>
-            <span className="flex-1 min-w-0 truncate text-[15px] font-medium">
+            <span className="ff-num text-[20px] w-9 text-right text-cobalt">{e.rank}</span>
+            <span className="flex-1 min-w-0 truncate text-[17px]">
               {e.name}
-              {e.isMember && <span className="text-mint"> (yours)</span>}
+              {e.isMember && <span className="text-cobalt"> (yours)</span>}
             </span>
-            <span className="font-mono text-[12px] text-fog-dim">{e.memberCount}/5</span>
-            <span className="ff-num text-[15px] w-14 text-right">{e.totalTrees}</span>
+            <span className="font-mono text-[12px] text-ink-muted">{e.memberCount}/5</span>
+            <span className="ff-num text-[20px] w-14 text-right">{e.totalTrees}</span>
           </li>
         ))}
       </ol>

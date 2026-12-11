@@ -34,7 +34,7 @@ export default function DevPanel() {
     <div className="relative">
       <button
         onClick={() => setOpen(o => !o)}
-        className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-px border-2 border-ember/60 bg-ember/10 text-ember font-mono text-[11px] font-bold hover:bg-ember/20"
+        className="inline-flex items-center gap-1.5 h-9 px-2.5 border-[3px] border-ink bg-cobalt text-paper font-mono text-[11px] font-bold hover:bg-cobalt-deep"
         aria-expanded={open}
         aria-label="Dev mode tools"
       >
@@ -46,16 +46,16 @@ export default function DevPanel() {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            className="absolute right-0 top-[calc(100%+10px)] z-50 ff-card !border-night-500 shadow-px w-[260px]"
+            className="absolute right-0 top-[calc(100%+10px)] z-50 ff-panel w-[260px]"
           >
             <div className="flex items-center justify-between px-3 pt-3">
-              <span className="ff-label text-ember">Developer tools</span>
-              <button onClick={() => setOpen(false)} className="w-7 h-7 inline-flex items-center justify-center rounded-px text-fog-muted hover:bg-night-700" aria-label="Close dev panel">
+              <span className="ff-label text-cobalt">Developer tools</span>
+              <button onClick={() => setOpen(false)} className="w-7 h-7 inline-flex items-center justify-center text-ink-muted hover:bg-paper-2" aria-label="Close dev panel">
                 <X size={15} />
               </button>
             </div>
             <div className="p-3 space-y-2">
-              <p className="text-[12px] leading-snug text-fog-muted">Dev mode: data is mocked and saved in this browser only.</p>
+              <p className="text-[12px] leading-snug text-ink-muted">Dev mode: data is mocked and saved in this browser only.</p>
               <button onClick={finishTimer} disabled={!timing} className="ff-btn ff-btn-primary ff-btn-sm w-full !justify-start !shadow-none">
                 <FastForward size={14} /> Finish timer now
               </button>

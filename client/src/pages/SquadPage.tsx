@@ -7,9 +7,10 @@ import { groupApi } from '../api';
 import { useAuthStore } from '../stores/authStore';
 import { useGroupCalendar, useGroupDetails, useGroupMemberStatus, useGroupStats } from '../hooks/useForestData';
 import { formatMinutes, mondayOf, todayStr, weekDates, weekdayShort } from '../lib/forest';
-import { Avatar, Button, Chip, Skeleton, Stat, cx } from '../components/ui';
+import { Avatar, Band, Button, Chip, Skeleton, Stat, cx } from '../components/ui';
 import { PageContainer } from '../components/layout/Brand';
 import PixelIcon from '../components/pixel/PixelIcon';
+import { MiniTree } from '../components/pixel/PixelTree';
 import { ConfirmModal, InviteCode, inviteLink, useCopy } from '../components/groups/GroupModals';
 
 const MAX_MEMBERS = 5;
@@ -60,7 +61,7 @@ export default function SquadPage() {
     return (
       <PageContainer narrow>
         <BackLink />
-        <p className="text-fog-muted mt-6">This squad doesn’t exist or you’re no longer in it.</p>
+        <p className="text-ink-muted mt-6">This squad doesn’t exist or you’re no longer in it.</p>
       </PageContainer>
     );
   }
@@ -86,17 +87,18 @@ export default function SquadPage() {
     <PageContainer narrow>
       <BackLink />
 
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-5 mt-4">
+      <div className="ff-panel-flat mt-4">
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-5 px-4 sm:px-5 pt-4 pb-4">
         <div className="min-w-0">
           <div className="flex flex-wrap gap-2 mb-3">
-            {isAdmin && <Chip tone="gold"><PixelIcon name="crown" scale={1} /> Admin</Chip>}
-            <Chip tone={focusing ? 'mint' : 'neutral'}>
-              {focusing > 0 && <span className="w-2 h-2 bg-mint ff-pulse-dot" />}
+            {isAdmin && <Chip tone="cobalt"><PixelIcon name="crown" scale={1} /> Admin</Chip>}
+            <Chip tone={focusing ? 'lime' : 'neutral'}>
+              {focusing > 0 && <span className="w-2 h-2 bg-ink ff-blink" />}
               {focusing} focusing now
             </Chip>
           </div>
-          <h1 className="ff-h1 break-words">{group.name}</h1>
-          <p className="font-mono text-[12px] text-fog-muted mt-2">{group.memberCount}/{MAX_MEMBERS} members</p>
+          <h1 className="ff-title break-words">{group.name}</h1>
+          <p className="font-mono text-[12px] text-ink-muted mt-2">{group.memberCount}/{MAX_MEMBERS} members</p>
         </div>
         <div className="shrink-0">
           <div className="ff-label">{full ? 'Squad full' : 'Invite code'}</div>
@@ -108,15 +110,17 @@ export default function SquadPage() {
           )}
         </div>
       </div>
+      <Band>{members.length} friends + 7 days = one race</Band>
+      </div>
 
       {/* The board: members × this week */}
-      <section className="ff-card mt-7 overflow-x-auto ff-scroll">
+      <section className="ff-panel mt-6 overflow-x-auto ff-scroll">
         <table className="w-full min-w-[560px] border-collapse">
           <thead>
-            <tr className="border-b-2 border-night-700">
+            <tr className="border-b-[3px] border-ink bg-paper-2">
               <th className="text-left ff-label font-normal px-4 py-3">This week</th>
               {days.map(d => (
-                <th key={d} className={cx('ff-label font-normal py-3 w-12', d === today && '!text-mint')}>
+                <th key={d} className={cx('ff-label py-3 w-14', d === today && 'bg-lime')}>
                   {weekdayShort(d).slice(0, 2)}
                 </th>
               ))}
@@ -128,26 +132,26 @@ export default function SquadPage() {
               const st = statusById.get(m.userId);
               const self = m.userId === me?.id;
               return (
-                <tr key={m.userId} className="border-b-2 border-night-700 last:border-0">
+                <tr key={m.userId} className={cx('border-b-2 border-ink last:border-0', self && 'bg-lime-light/60')}>
                   <td className="px-4 py-2.5">
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="relative">
                         <Avatar name={m.name} url={m.avatarUrl} size={34} ring={self} />
-                        {st?.status === 'focus_session' && <span className="absolute -right-1 -bottom-1 w-3 h-3 bg-mint border-2 border-night-800 ff-pulse-dot" title="Focusing now" />}
+                        {st?.status === 'focus_session' && <span className="absolute -right-1.5 -bottom-1.5 w-3.5 h-3.5 bg-lime border-2 border-ink ff-blink" title="Focusing now" />}
                       </span>
                       <span className="min-w-0">
-                        <span className="flex items-center gap-1.5 text-[14px] font-medium truncate">
+                        <span className="flex items-center gap-1.5 text-[16px] truncate">
                           {self ? 'You' : m.name}
-                          {group.adminUserId === m.userId && <PixelIcon name="crown" scale={1} className="text-gold shrink-0" />}
+                          {group.adminUserId === m.userId && <PixelIcon name="crown" scale={1} className="text-cobalt shrink-0" />}
                         </span>
-                        <span className={cx('inline-flex items-center gap-1 font-mono text-[11px]', m.currentStreak ? 'text-ember' : 'text-fog-dim')}>
+                        <span className={cx('inline-flex items-center gap-1 font-mono text-[11px] font-bold', m.currentStreak ? 'text-cobalt' : 'text-ink-muted')}>
                           <PixelIcon name="flame" scale={1} /> {m.currentStreak}
                         </span>
                       </span>
                       {isAdmin && !self && (
                         <button
                           onClick={() => setConfirm({ kind: 'remove', userId: m.userId, name: m.name })}
-                          className="ml-auto w-7 h-7 inline-flex items-center justify-center rounded-px text-fog-dim hover:text-rose hover:bg-night-700"
+                          className="ml-auto w-7 h-7 inline-flex items-center justify-center border-2 border-transparent hover:border-ink hover:bg-paper-2"
                           aria-label={`Remove ${m.name}`}
                         >
                           <X size={14} />
@@ -157,14 +161,14 @@ export default function SquadPage() {
                   </td>
                   {days.map(d => {
                     const t = grid.get(d)?.get(m.userId);
-                    const src = t && t.totalSessions > 0 ? `/sprites/mini-${Math.max(1, Math.min(4, t.stage))}${t.glowLevel >= 3 ? '-gold' : ''}.png` : null;
+                    const grown = !!t && t.totalSessions > 0;
                     return (
-                      <td key={d} className={cx('text-center py-1', d === today && 'bg-mint/5', d > today && 'ff-hatch')}>
-                        {src ? <img src={src} alt="" width={32} height={32} className="pixel inline-block" /> : <span className="inline-block w-2 h-2 bg-night-600" />}
+                      <td key={d} className={cx('text-center align-bottom h-[56px] py-1', d === today && 'bg-lime/30', d > today && 'opacity-40')}>
+                        {grown ? <MiniTree stage={t!.stage} glow={t!.glowLevel} /> : <span className="inline-block w-2.5 h-2.5 bg-paper-3 border-2 border-paper-4 mb-2" />}
                       </td>
                     );
                   })}
-                  <td className="px-4 text-right font-mono text-[12px] text-fog-muted whitespace-nowrap">{formatMinutes(st?.contribution ?? 0)}</td>
+                  <td className="px-4 text-right font-mono text-[12px] font-bold whitespace-nowrap">{formatMinutes(st?.contribution ?? 0)}</td>
                 </tr>
               );
             })}
@@ -173,20 +177,20 @@ export default function SquadPage() {
       </section>
 
       {stats && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 mt-7">
-          <Stat label="Grew today" value={stats.todayTreeCount} suffix={`/${group.memberCount}`} tone="mint" />
+        <div className="ff-panel grid grid-cols-2 sm:grid-cols-4 gap-5 mt-6 p-5">
+          <Stat label="Grew today" value={stats.todayTreeCount} suffix={`/${group.memberCount}`} tone="cobalt" />
           <Stat label="Full trees" value={stats.treesCompleted} />
           <Stat label="Sessions" value={stats.sessions} />
           <Stat label="Hours" value={Math.round(stats.totalMinutes / 60)} />
         </div>
       )}
 
-      <div className="flex flex-wrap gap-3 mt-10 pt-6 border-t-2 border-night-700">
+      <div className="flex flex-wrap gap-3 mt-8">
         <Button variant="secondary" size="sm" onClick={() => setConfirm({ kind: 'leave' })}>
           Leave squad
         </Button>
         {isAdmin && (
-          <Button variant="ghost" size="sm" className="!text-rose" onClick={() => setConfirm({ kind: 'delete' })}>
+          <Button variant="danger" size="sm" onClick={() => setConfirm({ kind: 'delete' })}>
             Delete squad
           </Button>
         )}
@@ -216,7 +220,7 @@ export default function SquadPage() {
 
 function BackLink() {
   return (
-    <Link to="/ranks?tab=squads" className="inline-flex items-center gap-1.5 font-mono text-[12px] text-fog-muted hover:text-fog">
+    <Link to="/ranks?tab=squads" className="inline-flex items-center gap-1.5 font-mono text-[12px] font-bold text-ink-muted hover:text-ink">
       <ArrowLeft size={14} /> Squads
     </Link>
   );

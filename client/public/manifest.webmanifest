@@ -1,13 +1,13 @@
 {
   "name": "FocusForest",
   "short_name": "FocusForest",
-  "description": "A focus timer that grows a pixel forest. One tree a day — compete with friends.",
+  "description": "A focus timer that grows a pixel-art island. One tree a day — compete with friends.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0E1113",
-  "theme_color": "#0E1113",
+  "background_color": "#EEEDE3",
+  "theme_color": "#EEEDE3",
   "categories": ["productivity", "education"],
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },

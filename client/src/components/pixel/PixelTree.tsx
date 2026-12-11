@@ -1,34 +1,33 @@
+import { useMemo } from 'react';
+import { TREE_H, TREE_W, drawTree, type Species } from '../../world/art';
+import { bufToCanvas } from '../../world/renderer';
 import { cx } from '../ui';
 
 /**
- * Pixel-art tree sprite (64×64 source, from tools/pixel/generate.mjs).
- *
- * Always drawn at a whole-number scale with nearest-neighbour sampling, so
- * every art pixel stays a crisp square. Fractional scales would drop or double
- * pixels unevenly — callers pick `scale`, never an arbitrary pixel width.
+ * A single tree sprite, drawn by the same code as the island
+ * (src/world/art.ts) and shown at a whole-number scale so every art pixel
+ * stays a crisp square.
  */
-export const SPRITE = 64;
+const urls = new Map<string, string>();
 
-export function spriteFor(stage: number, glow = 0, withered = false) {
-  const s = Math.max(0, Math.min(4, Math.floor(stage)));
-  if (withered) return s >= 3 ? '/sprites/tree-withered.png' : '/sprites/tree-withered-small.png';
-  // Golden canopy once most of the day's sessions finished their task.
-  if (s >= 1 && glow >= 3) return `/sprites/tree-${s}-gold.png`;
-  return `/sprites/tree-${s}.png`;
-}
-
-/** Largest whole-number scale whose sprite fits in `px`. */
-export function fitScale(px: number, min = 1) {
-  return Math.max(min, Math.floor(px / SPRITE));
+export function treeURL(o: { stage: number; glow?: number; withered?: boolean; species?: Species; seed?: number }) {
+  const k = `${o.species ?? 'oak'}:${o.stage}:${o.glow ?? 0}:${o.withered ? 1 : 0}:${o.seed ?? 3}`;
+  let u = urls.get(k);
+  if (!u) {
+    u = bufToCanvas(drawTree({ species: o.species ?? 'oak', stage: o.stage, glow: o.glow, withered: o.withered, seed: o.seed ?? 3 })).toDataURL();
+    urls.set(k, u);
+  }
+  return u;
 }
 
 interface Props {
   stage: number;
   glow?: number;
   withered?: boolean;
-  /** Whole-number multiple of 64px. */
+  species?: Species;
+  /** Whole-number multiple of the 48×60 sprite. */
   scale?: number;
-  /** Gentle idle motion. */
+  /** Gentle idle bob. */
   animated?: boolean;
   /** Change this to replay the "pop" growth animation. */
   growKey?: string | number;
@@ -36,60 +35,41 @@ interface Props {
   alt?: string;
 }
 
-export default function PixelTree({ stage, glow = 0, withered, scale = 3, animated = true, growKey, className, alt }: Props) {
-  const size = SPRITE * scale;
+export default function PixelTree({ stage, glow = 0, withered, species = 'oak', scale = 3, animated = true, growKey, className, alt }: Props) {
   const s = Math.max(0, Math.min(4, Math.floor(stage)));
-  const halo = !withered && s >= 1 && glow > 0;
-
+  const src = useMemo(() => treeURL({ stage: s, glow, withered, species }), [s, glow, withered, species]);
   return (
-    <div className={cx('relative inline-block shrink-0', className)} style={{ width: size, height: size }}>
-      {halo && (
-        // Stepped radial glow: hard-edged rings, like a dithered light pool.
-        <div
-          aria-hidden
-          className="absolute inset-0 ff-glow pointer-events-none"
-          style={{
-            // Screen blend: the light adds to whatever is behind (dark page or
-            // mint card) instead of tinting it olive.
-            mixBlendMode: 'screen',
-            background: `radial-gradient(circle at 50% ${s >= 3 ? 46 : 62}%, rgba(251,255,134,${0.06 + glow * 0.05}) 0 ${18 + glow * 4}%, rgba(251,255,134,${0.03 + glow * 0.03}) ${18 + glow * 4}% ${30 + glow * 4}%, transparent ${30 + glow * 4}%)`,
-          }}
-        />
-      )}
-      <img
-        key={growKey}
-        src={spriteFor(s, glow, withered)}
-        alt={alt ?? ''}
-        width={size}
-        height={size}
-        draggable={false}
-        className={cx('pixel relative block select-none', growKey !== undefined && 'ff-pop', animated && !withered && s >= 2 && 'ff-bob')}
-        style={{ width: size, height: size, transformOrigin: '50% 90%' }}
-      />
-      {halo && glow >= 2 && animated && <Twinkles scale={scale} count={glow >= 4 ? 4 : 2} />}
-    </div>
+    <img
+      key={growKey}
+      src={src}
+      alt={alt ?? ''}
+      width={TREE_W * scale}
+      height={TREE_H * scale}
+      draggable={false}
+      className={cx('pixel block select-none shrink-0', growKey !== undefined && 'ff-pop', animated && !withered && s >= 2 && 'ff-bob', className)}
+      style={{ width: TREE_W * scale, height: TREE_H * scale, transformOrigin: '50% 90%' }}
+    />
   );
 }
 
-const TWINKLE_SPOTS = [
-  [18, 22],
-  [80, 30],
-  [70, 12],
-  [26, 50],
-];
+const crops = new Map<string, { url: string; w: number; h: number }>();
 
-/** Square pixel sparkles that fade in and out around a glowing tree. */
-function Twinkles({ scale, count }: { scale: number; count: number }) {
-  return (
-    <>
-      {TWINKLE_SPOTS.slice(0, count).map(([x, y], i) => (
-        <span
-          key={i}
-          aria-hidden
-          className="absolute ff-twinkle bg-gold-soft"
-          style={{ left: `${x}%`, top: `${y}%`, width: scale * 2, height: scale * 2, animationDelay: `${i * 0.6}s` }}
-        />
-      ))}
-    </>
-  );
+/** A tree cropped to its pixels, for dense grids (1 art pixel per CSS pixel by default). */
+export function MiniTree({ stage, glow = 0, withered, species = 'oak', scale = 1, className }: { stage: number; glow?: number; withered?: boolean; species?: Species; scale?: number; className?: string }) {
+  const s = Math.max(0, Math.min(4, Math.floor(stage)));
+  const k = `${species}:${s}:${glow}:${withered ? 1 : 0}`;
+  let c = crops.get(k);
+  if (!c) {
+    const b = drawTree({ species, stage: s, glow, withered, seed: 3 });
+    let x0 = b.w, y0 = b.h, x1 = 0, y1 = 0;
+    for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (b.get(x, y)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    const full = bufToCanvas(b);
+    const cv = document.createElement('canvas');
+    cv.width = x1 - x0 + 1;
+    cv.height = y1 - y0 + 1;
+    cv.getContext('2d')!.drawImage(full, -x0, -y0);
+    c = { url: cv.toDataURL(), w: cv.width, h: cv.height };
+    crops.set(k, c);
+  }
+  return <img src={c.url} alt="" width={c.w * scale} height={c.h * scale} className={cx('pixel inline-block', className)} style={{ width: c.w * scale, height: c.h * scale }} />;
 }

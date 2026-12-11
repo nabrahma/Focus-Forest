@@ -7,9 +7,15 @@ export default function PageLoader() {
   return (
     <div className="ff-boot" role="status" aria-label="Loading FocusForest">
       <div className="ff-boot-card">
-        <img className="ff-boot-mark" src="/sprites/tree-4.png" width={128} height={128} alt="" />
-        <div className="ff-boot-name">FocusForest</div>
-        <div className="ff-boot-bar" />
+        <div className="ff-boot-art">
+          <img className="ff-boot-mark" src="/sprites/island.png" width={196} height={170} alt="" />
+        </div>
+        <div className="ff-boot-name">
+          FocusForest <span style={{ float: 'right' }}>森</span>
+        </div>
+        <div className="ff-boot-bar">
+          loading… <i />
+        </div>
       </div>
     </div>
   );

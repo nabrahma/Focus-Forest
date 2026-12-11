@@ -1,348 +1,307 @@
-import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useSessionHistory, useStatsSummary, useStreak, useTreeCalendar } from '../hooks/useForestData';
+import { useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, LocateFixed, Minus, Plus, Scan } from 'lucide-react';
+import { useSessionHistory, useStatsSummary, useStreak, useTreeCalendar, useTreeToday } from '../hooks/useForestData';
 import { useIsMobile } from '../hooks/useIsMobile';
-import {
-  addDays, formatMinutes, monthName, mondayOf, parseDateStr, shortDate, timeOf, toDateStr, todayStr, variantLabel, weekDates, weekdayShort,
-} from '../lib/forest';
-import { Button, Segmented, Skeleton, Stat, cx } from '../components/ui';
-import { PageContainer, PageHeader } from '../components/layout/Brand';
-import PixelTree from '../components/pixel/PixelTree';
+import { addDays, formatMinutes, monthName, parseDateStr, shortDate, timeOf, toDateStr, todayStr, variantLabel } from '../lib/forest';
+import { Band, Button, Meter, Segmented, Skeleton, Stat, cx } from '../components/ui';
 import DayModal from '../components/garden/DayModal';
 import type { CardDay } from '../components/pixel/DayCard';
+import WorldView from '../world/WorldView';
+import type { WorldRenderer } from '../world/renderer';
+import { useIsland } from '../world/useIsland';
+import { LANDMARKS, isUnlocked, type Landmark, type Progress } from '../world/world';
+import { bufToCanvas } from '../world/renderer';
+import { propSprite } from '../world/world';
 import type { DailyTree } from '../types';
 
 /**
- * Forest — everything you've grown, in one place: your garden by week, month or
- * year; one strip of numbers; the session log. Every day opens as a card.
+ * Forest — your whole island to explore: drag to pan, scroll or pinch to
+ * zoom, tap any tree for its day card. A side log keeps the landmarks you've
+ * unlocked, the month at a glance and every session.
  */
-type View = 'week' | 'month' | 'year';
+type Tab = 'island' | 'month' | 'log';
 
 export default function ForestPage() {
-  const [view, setView] = useState<View>('week');
-  const [anchor, setAnchor] = useState(todayStr());
-  const [openDay, setOpenDay] = useState<CardDay | null>(null);
-  const { data: trees, isLoading } = useTreeCalendar();
+  const { world, progress, isLoading, today } = useIsland();
+  const { data: trees } = useTreeCalendar();
+  const { data: todayTree } = useTreeToday();
   const { data: streak } = useStreak();
-  const today = todayStr();
+  const mobile = useIsMobile(1000);
+  const [openDay, setOpenDay] = useState<CardDay | null>(null);
+  const [tab, setTab] = useState<Tab>('island');
+  const renderer = useRef<WorldRenderer | null>(null);
 
   const byDate = useMemo(() => new Map((trees ?? []).map(t => [t.date, t])), [trees]);
-  const range = periodRange(view, anchor);
-  const inRange = (trees ?? []).filter(t => t.date >= range.start && t.date <= range.end);
-
-  const step = (dir: -1 | 1) => {
-    const d = parseDateStr(anchor);
-    if (view === 'week') setAnchor(addDays(anchor, dir * 7));
-    else if (view === 'month') setAnchor(toDateStr(new Date(d.getFullYear(), d.getMonth() + dir, 1)));
-    else setAnchor(toDateStr(new Date(d.getFullYear() + dir, 0, 1)));
-  };
-  const atPresent = range.end >= today;
+  const grown = (trees ?? []).filter(t => t.totalSessions > 0);
+  const wilted = (trees ?? []).filter(t => t.isBare && t.date !== today).length;
+  const blooms = grown.filter(t => t.glowLevel >= 3).length;
 
   const open = (date: string) => {
-    const t = byDate.get(date);
     if (date > today) return;
-    setOpenDay(t ?? { date, stage: 0, glowLevel: 0, totalSessions: 0, sessionsWithTask: 0, isBare: true });
+    const t = date === today && todayTree ? todayTree : byDate.get(date);
+    setOpenDay(t ?? { date, stage: 0, glowLevel: 0, totalSessions: 0, sessionsWithTask: 0, isBare: date !== today });
   };
 
   return (
-    <PageContainer>
-      <PageHeader
-        title="Your forest"
-        subtitle={
-          streak?.currentStreak
-            ? `${streak.currentStreak}-day streak · best ${streak.longestStreak}`
-            : 'Every day you focus plants a tree here.'
-        }
-        right={
-          <Segmented
-            layoutId="forest-view"
-            value={view}
-            onChange={v => {
-              setView(v);
-              setAnchor(today);
-            }}
-            options={[
-              { value: 'week', label: 'Week' },
-              { value: 'month', label: 'Month' },
-              { value: 'year', label: 'Year' },
-            ]}
-          />
-        }
-      />
-
-      <section className="ff-card p-4 sm:p-5">
-        <div className="flex items-center justify-between mb-4">
-          <button onClick={() => step(-1)} className="w-9 h-9 inline-flex items-center justify-center rounded-px text-fog-muted hover:text-fog hover:bg-night-700" aria-label="Previous">
-            <ChevronLeft size={20} />
-          </button>
-          <div className="font-pixel text-[19px]">{range.label}</div>
-          <button
-            onClick={() => step(1)}
-            disabled={atPresent}
-            className="w-9 h-9 inline-flex items-center justify-center rounded-px text-fog-muted hover:text-fog hover:bg-night-700 disabled:opacity-25 disabled:pointer-events-none"
-            aria-label="Next"
-          >
-            <ChevronRight size={20} />
-          </button>
+    <div className={cx('relative', mobile ? 'flex flex-col' : '')} style={{ minHeight: 'calc(100dvh - var(--ff-top) - var(--ff-bottom))' }}>
+      <WorldView
+        world={world}
+        label={`Your island: ${grown.length} trees grown.`}
+        className={mobile ? 'h-[62dvh] shrink-0 border-b-[3px] border-ink' : 'absolute inset-0'}
+        selected={openDay?.date ?? null}
+        onSelect={p => p && open(p.date)}
+        insets={mobile ? { top: 100 } : { right: 440, top: 60 }}
+        onReady={r => (renderer.current = r)}
+      >
+        <div className="absolute z-10 top-3 left-3 sm:top-5 sm:left-5 max-w-[calc(100%-24px)] pointer-events-none">
+          <div className="ff-panel pointer-events-auto">
+            <div className="flex items-start justify-between gap-6 px-4 pt-2.5 pb-2">
+              <div className="ff-title !text-[30px] sm:!text-[40px]">My forest</div>
+              <span className="ff-kanji text-[30px] sm:text-[40px]" aria-hidden>
+                森
+              </span>
+            </div>
+            <Band className="!text-[16px] sm:!text-[18px]">
+              {grown.length} days + {streak?.longestStreak ?? 0} best streak = {world ? world.tiles.size : 0} tiles of island
+            </Band>
+          </div>
         </div>
 
-        {isLoading ? (
-          <Skeleton className="h-[220px]" />
-        ) : view === 'week' ? (
-          <WeekPlot monday={mondayOf(anchor)} byDate={byDate} today={today} onOpen={open} />
-        ) : view === 'month' ? (
-          <MonthPlot anchor={anchor} byDate={byDate} today={today} onOpen={open} />
-        ) : (
-          <YearPlot year={parseDateStr(anchor).getFullYear()} byDate={byDate} today={today} onOpen={open} />
+        <div className={cx('absolute z-10 flex flex-col gap-2', mobile ? 'right-3 bottom-3' : 'bottom-14 right-[460px]')}>
+          <MapButton label="Zoom in" onClick={() => renderer.current?.zoomBy(1)}>
+            <Plus size={18} strokeWidth={3} />
+          </MapButton>
+          <MapButton label="Zoom out" onClick={() => renderer.current?.zoomBy(-1)}>
+            <Minus size={18} strokeWidth={3} />
+          </MapButton>
+          <MapButton label="Whole island" onClick={() => renderer.current?.fitAll()}>
+            <Scan size={18} strokeWidth={2.5} />
+          </MapButton>
+          <MapButton label="Today's plot" onClick={() => renderer.current?.focusOn(today, 5)}>
+            <LocateFixed size={18} strokeWidth={2.5} />
+          </MapButton>
+        </div>
+        {!mobile && (
+          <div className="absolute z-10 bottom-14 left-5 ff-widget px-3 py-2 shadow-hard text-[15px] pointer-events-none">
+            drag · scroll to zoom · tap a tree
+          </div>
         )}
+      </WorldView>
 
-        <PeriodStats trees={inRange} />
-      </section>
-
-      <AllTime />
-      <SessionLog />
+      <aside className={cx(mobile ? 'relative z-10 px-3 pt-3 -mt-6 pb-[calc(var(--ff-bottom)+16px)]' : 'absolute z-10 top-5 right-5 bottom-14 w-[420px] flex flex-col')}>
+        <section className={cx('ff-panel flex flex-col', !mobile && 'max-h-full min-h-0')}>
+          <div className="px-4 pt-3 pb-3 border-b-[3px] border-ink flex items-center justify-between gap-3">
+            <Segmented
+              layoutId="forest-tab"
+              size="sm"
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: 'island', label: 'Island' },
+                { value: 'month', label: 'Month' },
+                { value: 'log', label: 'Log' },
+              ]}
+            />
+            <span className="font-dot text-[15px] text-ink-muted" aria-hidden>
+              記録
+            </span>
+          </div>
+          <div className="overflow-y-auto ff-scroll min-h-0 p-4">
+            {isLoading ? (
+              <Skeleton className="h-64" />
+            ) : tab === 'island' ? (
+              <IslandTab progress={progress} grown={grown.length} blooms={blooms} wilted={wilted} />
+            ) : tab === 'month' ? (
+              <MonthTab byDate={byDate} today={today} onOpen={open} />
+            ) : (
+              <SessionLog />
+            )}
+          </div>
+        </section>
+      </aside>
 
       <DayModal day={openDay} onClose={() => setOpenDay(null)} />
-    </PageContainer>
-  );
-}
-
-function periodRange(view: View, anchor: string) {
-  const d = parseDateStr(anchor);
-  if (view === 'week') {
-    const start = mondayOf(anchor);
-    const end = addDays(start, 6);
-    return { start, end, label: `${shortDate(start)} – ${shortDate(end)}` };
-  }
-  if (view === 'month') {
-    const start = toDateStr(new Date(d.getFullYear(), d.getMonth(), 1));
-    const end = toDateStr(new Date(d.getFullYear(), d.getMonth() + 1, 0));
-    return { start, end, label: `${monthName(d.getMonth(), true)} ${d.getFullYear()}` };
-  }
-  return { start: `${d.getFullYear()}-01-01`, end: `${d.getFullYear()}-12-31`, label: String(d.getFullYear()) };
-}
-
-type PlotProps = { byDate: Map<string, DailyTree>; today: string; onOpen: (date: string) => void };
-
-function dayState(t: DailyTree | undefined, date: string, today: string) {
-  if (date > today) return 'future' as const;
-  if (t && t.totalSessions > 0) return 'grown' as const;
-  if (date === today) return 'today' as const;
-  return t ? ('bare' as const) : ('empty' as const);
-}
-
-// ── Week: seven big trees ─────────────────────────────────────────────────────
-function WeekPlot({ monday, byDate, today, onOpen }: PlotProps & { monday: string }) {
-  const wide = !useIsMobile(900);
-  return (
-    <div className="grid grid-cols-4 sm:grid-cols-7 gap-2 sm:gap-3">
-      {weekDates(monday).map(date => {
-        const t = byDate.get(date);
-        const state = dayState(t, date, today);
-        return (
-          <button
-            key={date}
-            onClick={() => onOpen(date)}
-            disabled={state === 'future'}
-            className={cx(
-              'group relative rounded-px border-2 flex flex-col items-center pt-2 pb-1 transition-colors',
-              state === 'future' ? 'ff-hatch border-night-700 cursor-default' : 'bg-night-900 border-night-600 hover:border-mint',
-              date === today && '!border-mint'
-            )}
-          >
-            <span className={cx('font-mono text-[10px] font-bold uppercase tracking-[0.1em]', date === today ? 'text-mint' : 'text-fog-dim')}>
-              {date === today ? 'Today' : weekdayShort(date)}
-            </span>
-            <div className="flex-1 flex items-end justify-center mt-1" style={{ minHeight: wide ? 128 : 64 }}>
-              {state === 'grown' ? (
-                <PixelTree stage={t!.stage} glow={t!.glowLevel} scale={wide ? 2 : 1} animated={false} />
-              ) : state === 'bare' || state === 'empty' ? (
-                <PixelTree stage={0} scale={wide ? 2 : 1} animated={false} className="opacity-40" />
-              ) : state === 'today' ? (
-                <PixelTree stage={0} scale={wide ? 2 : 1} animated={false} />
-              ) : null}
-            </div>
-            <span className="font-mono text-[10px] text-fog-dim">{parseDateStr(date).getDate()}</span>
-          </button>
-        );
-      })}
     </div>
   );
 }
 
-// ── Month: a calendar of mini trees ──────────────────────────────────────────
-function miniSrc(t: DailyTree | undefined, state: ReturnType<typeof dayState>) {
-  if (state !== 'grown' || !t) return state === 'bare' ? '/sprites/mini-bare.png' : null;
-  const s = Math.max(1, Math.min(4, t.stage));
-  return `/sprites/mini-${s}${t.glowLevel >= 3 ? '-gold' : ''}.png`;
+function MapButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick} aria-label={label} title={label} className="ff-btn ff-btn-secondary w-11 h-11">
+      {children}
+    </button>
+  );
 }
 
-function MonthPlot({ anchor, byDate, today, onOpen }: PlotProps & { anchor: string }) {
-  const wide = !useIsMobile(640);
+// ── Island: numbers + landmarks ──────────────────────────────────────────────
+function IslandTab({ progress, grown, blooms, wilted }: { progress: Progress; grown: number; blooms: number; wilted: number }) {
+  const { data } = useStatsSummary();
+  return (
+    <div>
+      <div className="grid grid-cols-3 gap-3">
+        <Stat label="Trees" value={grown} tone="cobalt" />
+        <Stat label="Blooms" value={blooms} />
+        <Stat label="Wilted" value={wilted} />
+      </div>
+      {data && (
+        <p className="font-mono text-[11px] text-ink-muted mt-3 leading-relaxed">
+          {formatMinutes(data.totalMinutes)} focused · {data.sessions} sessions · {Math.round(data.taskCompletionRate * 100)}% of tasks finished
+        </p>
+      )}
+      <div className="ff-label mt-6 mb-3">Landmarks</div>
+      <ul className="space-y-2">
+        {LANDMARKS.map(l => (
+          <LandmarkRow key={l.id} l={l} p={progress} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const thumbs = new Map<string, string>();
+function landmarkThumb(l: Landmark) {
+  let u = thumbs.get(l.id);
+  if (!u) {
+    const buf = l.id === 'pond' ? propSprite({ kind: 'rock', i: 0, j: 0, seed: 3, dx: 0, dy: 0 }) : propSprite({ kind: l.kind, i: 0, j: 0, seed: 1, dx: 0, dy: 0 });
+    u = bufToCanvas(buf).toDataURL();
+    thumbs.set(l.id, u);
+  }
+  return u;
+}
+
+function LandmarkRow({ l, p }: { l: Landmark; p: Progress }) {
+  const on = isUnlocked(l, p);
+  const needDays = l.need.grownDays ?? 0;
+  const needStreak = l.need.bestStreak ?? 0;
+  const frac = on ? 1 : Math.min(needDays ? p.grownDays / needDays : 1, needStreak ? p.bestStreak / needStreak : 1);
+  return (
+    <li className={cx('flex items-center gap-3 border-[3px] border-ink px-2.5 py-2', on ? 'bg-white/60' : 'bg-paper-2')}>
+      <span className={cx('w-12 h-12 shrink-0 border-2 border-ink flex items-center justify-center', on ? 'ff-grid' : 'bg-paper-3')}>
+        <img src={landmarkThumb(l)} alt="" className={cx('pixel max-w-[40px] max-h-[40px]', !on && 'opacity-30 grayscale')} style={{ imageRendering: 'pixelated' }} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[17px] leading-none">{l.name}</span>
+          {on ? <span className="ff-chip bg-lime !h-6">Built</span> : <span className="font-mono text-[11px] text-ink-muted">{Math.round(frac * 100)}%</span>}
+        </div>
+        <div className="text-[13px] text-ink-muted mt-1 leading-snug">{l.blurb}</div>
+        {!on && <Meter value={frac} segments={10} className="mt-1.5 !p-[2px] !border-2 [&>span]:!h-2 [&>span]:!w-2.5" />}
+      </div>
+    </li>
+  );
+}
+
+// ── Month at a glance ────────────────────────────────────────────────────────
+function MonthTab({ byDate, today, onOpen }: { byDate: Map<string, DailyTree>; today: string; onOpen: (date: string) => void }) {
+  const [anchor, setAnchor] = useState(today);
   const d = parseDateStr(anchor);
   const first = toDateStr(new Date(d.getFullYear(), d.getMonth(), 1));
   const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-  const lead = (parseDateStr(first).getDay() + 6) % 7; // Monday-first
-  const mini = wide ? 48 : 32;
+  const lead = (parseDateStr(first).getDay() + 6) % 7;
+  const step = (dir: -1 | 1) => setAnchor(toDateStr(new Date(d.getFullYear(), d.getMonth() + dir, 1)));
+  const atPresent = toDateStr(new Date(d.getFullYear(), d.getMonth() + 1, 0)) >= today;
+  const inMonth = [...byDate.values()].filter(t => t.date.startsWith(first.slice(0, 7)));
+
   return (
     <div>
-      <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mb-2">
-        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(w => (
-          <span key={w} className="text-center font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-fog-dim">
-            {wide ? w : w[0]}
+      <div className="flex items-center justify-between mb-3">
+        <button onClick={() => step(-1)} className="ff-btn ff-btn-ghost w-9 h-9" aria-label="Previous month">
+          <ChevronLeft size={18} />
+        </button>
+        <div className="text-[20px]">
+          {monthName(d.getMonth(), true)} {d.getFullYear()}
+        </div>
+        <button onClick={() => step(1)} disabled={atPresent} className="ff-btn ff-btn-ghost w-9 h-9" aria-label="Next month">
+          <ChevronRight size={18} />
+        </button>
+      </div>
+      <div className="grid grid-cols-7 gap-1 mb-1.5">
+        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((w, i) => (
+          <span key={i} className="text-center font-mono text-[10px] font-bold text-ink-muted">
+            {w}
           </span>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
-        {Array.from({ length: lead }, (_, i) => <span key={`lead-${i}`} />)}
+      <div className="grid grid-cols-7 gap-1">
+        {Array.from({ length: lead }, (_, i) => (
+          <span key={`l${i}`} />
+        ))}
         {Array.from({ length: last }, (_, i) => {
           const date = addDays(first, i);
           const t = byDate.get(date);
-          const state = dayState(t, date, today);
-          const src = miniSrc(t, state);
+          const future = date > today;
+          const grownDay = !!t && t.totalSessions > 0;
+          const bloom = grownDay && t!.glowLevel >= 3;
+          const wilt = !!t && t.isBare && date !== today;
+          const bg = future ? 'bg-transparent border-dashed !border-paper-4' : bloom ? 'bg-cobalt text-paper' : grownDay ? ['bg-lime-light', 'bg-lime-light', 'bg-lime', 'bg-lime', 'bg-lime-deep text-paper'][t!.stage] : wilt ? 'bg-paper-3' : 'bg-paper';
           return (
             <button
               key={date}
               onClick={() => onOpen(date)}
-              disabled={state === 'future'}
-              className={cx(
-                'relative aspect-square rounded-px border-2 flex items-end justify-center pb-0.5 transition-colors',
-                state === 'future' ? 'ff-hatch border-night-700 cursor-default' : 'bg-night-900 border-night-700 hover:border-mint',
-                date === today && '!border-mint'
-              )}
-              aria-label={`${shortDate(date)}${state === 'grown' ? `, stage ${t?.stage}` : ''}`}
+              disabled={future}
+              aria-label={`${shortDate(date)}${grownDay ? `, stage ${t!.stage}` : wilt ? ', wilted' : ''}`}
+              className={cx('relative aspect-square border-2 border-ink text-[13px] flex items-center justify-center hover:-translate-y-px transition-transform', bg, date === today && 'shadow-[3px_3px_0_0_#2244F2]')}
             >
-              <span className={cx('absolute top-1 left-1.5 font-mono text-[10px] leading-none', date === today ? 'text-mint' : 'text-fog-dim')}>{i + 1}</span>
-              {src && <img src={src} alt="" width={mini} height={mini} className="pixel" style={{ width: mini, height: mini }} />}
+              {i + 1}
+              {wilt && <span className="absolute inset-0 flex items-center justify-center text-ink/40 text-[20px] leading-none">×</span>}
             </button>
           );
         })}
       </div>
-    </div>
-  );
-}
-
-// ── Year: one pixel per day ──────────────────────────────────────────────────
-const HEAT = ['#165A4C', '#239063', '#1EBC73', '#91DB69'];
-
-function YearPlot({ year, byDate, today, onOpen }: PlotProps & { year: number }) {
-  const jan1 = `${year}-01-01`;
-  const start = mondayOf(jan1);
-  const weeks = Math.ceil((parseDateStr(`${year}-12-31`).getTime() - parseDateStr(start).getTime()) / (7 * 86_400_000)) + 1;
-  return (
-    <div className="overflow-x-auto ff-scroll pb-2">
-      <div className="inline-grid grid-flow-col gap-[3px]" style={{ gridTemplateRows: 'repeat(7, 12px)' }}>
-        {Array.from({ length: weeks * 7 }, (_, i) => {
-          const date = addDays(start, i);
-          if (!date.startsWith(String(year))) return <span key={date} className="w-3 h-3" />;
-          const t = byDate.get(date);
-          const state = dayState(t, date, today);
-          const color =
-            state === 'grown' && t
-              ? t.glowLevel >= 3
-                ? '#F9C22B'
-                : HEAT[Math.max(0, Math.min(3, t.stage - 1))]
-              : state === 'bare'
-              ? '#45293F'
-              : state === 'future'
-              ? 'transparent'
-              : '#1A2124';
-          return (
-            <button
-              key={date}
-              onClick={() => onOpen(date)}
-              disabled={state === 'future'}
-              title={shortDate(date)}
-              className={cx('w-3 h-3 rounded-[2px]', state === 'future' && 'border border-night-700', date === today && 'outline outline-2 outline-mint')}
-              style={{ background: color }}
-            />
-          );
-        })}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-3 font-mono text-[10px] text-ink-muted">
+        <Legend cls="bg-lime-light" label="Sprout" />
+        <Legend cls="bg-lime" label="Tree" />
+        <Legend cls="bg-lime-deep" label="Full" />
+        <Legend cls="bg-cobalt" label="Bloom" />
+        <Legend cls="bg-paper-3" label="Wilted" />
       </div>
-      <div className="flex items-center gap-2 mt-4 font-mono text-[10px] text-fog-dim">
-        <span>Less</span>
-        {['#1A2124', ...HEAT].map(c => (
-          <span key={c} className="w-3 h-3 rounded-[2px]" style={{ background: c }} />
-        ))}
-        <span>More</span>
-        <span className="w-3 h-3 rounded-[2px] ml-3" style={{ background: '#F9C22B' }} />
-        <span>Golden</span>
-        <span className="w-3 h-3 rounded-[2px] ml-3" style={{ background: '#45293F' }} />
-        <span>Missed</span>
+      <div className="grid grid-cols-3 gap-3 mt-5 pt-4 border-t-[3px] border-ink">
+        <Stat label="Days" value={inMonth.filter(t => t.totalSessions > 0).length} tone="cobalt" />
+        <Stat label="Sessions" value={inMonth.reduce((n, t) => n + t.totalSessions, 0)} />
+        <Stat label="Full" value={inMonth.filter(t => t.stage >= 4).length} />
       </div>
     </div>
   );
 }
 
-// ── Numbers ──────────────────────────────────────────────────────────────────
-function PeriodStats({ trees }: { trees: DailyTree[] }) {
-  const grown = trees.filter(t => t.totalSessions > 0);
+function Legend({ cls, label }: { cls: string; label: string }) {
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 mt-6 pt-5 border-t-2 border-night-700">
-      <Stat label="Days grown" value={grown.length} tone="mint" />
-      <Stat label="Full trees" value={grown.filter(t => t.stage >= 4).length} />
-      <Stat label="Sessions" value={grown.reduce((n, t) => n + t.totalSessions, 0)} />
-      <Stat label="Golden days" value={grown.filter(t => t.glowLevel >= 3).length} tone="gold" />
-    </div>
+    <span className="inline-flex items-center gap-1">
+      <span className={cx('w-3 h-3 border-2 border-ink', cls)} />
+      {label}
+    </span>
   );
 }
 
-function AllTime() {
-  const { data } = useStatsSummary();
-  if (!data) return null;
-  return (
-    <p className="font-mono text-[12px] text-fog-muted mt-4 px-1">
-      All time · <span className="text-fog">{formatMinutes(data.totalMinutes)}</span> focused ·{' '}
-      <span className="text-fog">{data.treesCompleted}</span> full trees · <span className="text-fog">{data.sessions}</span> sessions ·{' '}
-      <span className="text-fog">{Math.round(data.taskCompletionRate * 100)}%</span> of tasks finished
-    </p>
-  );
-}
-
+// ── Session log ──────────────────────────────────────────────────────────────
 function SessionLog() {
-  const [open, setOpen] = useState(false);
-  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useSessionHistory(12);
+  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useSessionHistory(15);
   const sessions = data?.pages.flatMap(p => p.sessions) ?? [];
+  if (isLoading) return <Skeleton className="h-40" />;
+  if (sessions.length === 0) return <p className="text-[15px] text-ink-muted">No sessions yet — your first one starts on the Focus tab.</p>;
   return (
-    <section className="mt-8">
-      <button onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between py-2" aria-expanded={open}>
-        <h2 className="ff-h2">Session log</h2>
-        <span className="font-mono text-[12px] text-fog-muted">{open ? 'Hide' : 'Show'}</span>
-      </button>
-      {open && (
-        <div className="mt-3">
-          {isLoading ? (
-            <Skeleton className="h-40" />
-          ) : sessions.length === 0 ? (
-            <p className="text-[14px] text-fog-muted">No sessions yet — your first one starts on the Focus tab.</p>
-          ) : (
-            <ul className="divide-y-2 divide-night-700 border-y-2 border-night-700">
-              {sessions.map(s => (
-                <li key={s.id} className="flex items-center gap-3 py-2.5 text-[14px]">
-                  <span className="font-mono text-[11px] text-fog-dim w-24 shrink-0">
-                    {shortDate(toDateStr(new Date(s.createdAt)))} · {timeOf(s.createdAt)}
-                  </span>
-                  <span className="flex-1 min-w-0 truncate">{s.taskText || <span className="text-fog-muted">{variantLabel(s.variant)}</span>}</span>
-                  <span className="font-mono text-[12px] text-fog-muted shrink-0 w-10 text-right">{s.focusMinutes}m</span>
-                  <span
-                    className={cx(
-                      'ff-chip shrink-0 w-[86px] justify-center',
-                      s.state === 'abandoned' ? 'border-rose/40 text-rose' : s.taskStatus === 'completed' ? 'border-gold/40 text-gold' : 'border-mint/40 text-mint'
-                    )}
-                  >
-                    {s.state === 'abandoned' ? 'Withered' : s.taskStatus === 'completed' ? 'Golden' : s.taskStatus === 'carried' ? 'Carried' : 'Grown'}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {hasNextPage && (
-            <Button variant="secondary" size="sm" className="mt-4" loading={isFetchingNextPage} onClick={() => fetchNextPage()}>
-              Load more
-            </Button>
-          )}
-        </div>
+    <div>
+      <ul className="border-[3px] border-ink divide-y-2 divide-ink bg-white/60">
+        {sessions.map(s => (
+          <li key={s.id} className="flex items-center gap-2.5 px-2.5 py-2">
+            <span className="font-mono text-[10px] text-ink-muted w-[72px] shrink-0 leading-tight">
+              {shortDate(todayStr() === toDateStr(new Date(s.createdAt)) ? todayStr() : toDateStr(new Date(s.createdAt)))}
+              <br />
+              {timeOf(s.createdAt)}
+            </span>
+            <span className="flex-1 min-w-0 truncate text-[15px]">{s.taskText || variantLabel(s.variant)}</span>
+            <span className="font-mono text-[11px] shrink-0">{s.focusMinutes}m</span>
+            <span className={cx('ff-chip shrink-0 w-[64px] justify-center !px-1', s.state === 'abandoned' ? 'bg-ink text-paper' : s.taskStatus === 'completed' ? 'bg-cobalt text-paper' : 'bg-lime')}>
+              {s.state === 'abandoned' ? 'Wilted' : s.taskStatus === 'completed' ? 'Bloom' : s.taskStatus === 'carried' ? 'Carry' : 'Grown'}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {hasNextPage && (
+        <Button variant="secondary" size="sm" className="mt-3" loading={isFetchingNextPage} onClick={() => fetchNextPage()}>
+          Load more
+        </Button>
       )}
-    </section>
+    </div>
   );
 }

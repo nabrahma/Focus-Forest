@@ -85,8 +85,8 @@ export default function SignupPage() {
   return (
     <AuthLayout title="Sign up">
       <div className="ff-label mb-2 hidden sm:block">Create account</div>
-      <h1 className="ff-h1">Plant your first seed</h1>
-      <p className="text-[14px] text-fog-muted mt-2">Free for students. Your first session grows a sprout.</p>
+      <h1 className="ff-title">Plant your first seed</h1>
+      <p className="text-[14px] text-ink-muted mt-2">Free for students. Your first session grows a sprout.</p>
 
       <AnimatePresence>
         {serverError && (
@@ -96,7 +96,7 @@ export default function SignupPage() {
             animate={{ opacity: 1, x: [0, -8, 8, -5, 5, 0] }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.4 }}
-            className="mt-5 rounded-px border-2 border-rose/50 bg-rose/10 text-rose px-4 py-2.5 text-[13px] font-semibold"
+            className="mt-5 border-[3px] border-ink bg-lime px-4 py-2.5 text-[15px] text-cobalt"
             role="alert"
           >
             {serverError}{' '}
@@ -122,7 +122,7 @@ export default function SignupPage() {
           label="Password"
           htmlFor="password"
           error={errors.password?.message}
-          right={pw ? <span className={cx('ff-label', score >= 3 ? '!text-mint' : '')}>{STRENGTH[score]}</span> : undefined}
+          right={pw ? <span className={cx('ff-label', score >= 3 ? '!text-cobalt' : '')}>{STRENGTH[score]}</span> : undefined}
         >
           <div className="relative">
             <Input
@@ -137,7 +137,7 @@ export default function SignupPage() {
             <button
               type="button"
               onClick={() => setShowPw(v => !v)}
-              className="absolute right-1.5 top-1.5 bottom-1.5 w-10 inline-flex items-center justify-center rounded-px text-fog-muted hover:text-fog"
+              className="absolute right-1.5 top-1.5 bottom-1.5 w-10 inline-flex items-center justify-center text-ink-muted hover:text-ink"
               aria-label={showPw ? 'Hide password' : 'Show password'}
             >
               {showPw ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -154,10 +154,10 @@ export default function SignupPage() {
           </div>
         </Field>
 
-        <div className="flex items-start gap-2 text-[12px] text-fog-muted">
+        <div className="flex items-start gap-2 text-[12px] text-ink-muted">
           <Globe size={14} className="mt-0.5 shrink-0" />
           <span>
-            Your tree resets at midnight in <b className="text-fog">{tz}</b>.
+            Your tree resets at midnight in <b className="text-ink">{tz}</b>.
           </span>
         </div>
 
@@ -166,8 +166,8 @@ export default function SignupPage() {
         </Button>
       </form>
 
-      <div className="mt-4 pt-3.5 border-t-2 border-night-700 flex items-center justify-between gap-3">
-        <span className="text-[13px] text-fog-muted">Already growing?</span>
+      <div className="mt-4 pt-3.5 border-t-[3px] border-ink flex items-center justify-between gap-3">
+        <span className="text-[13px] text-ink-muted">Already growing?</span>
         <Link to="/login" state={location.state} className="ff-link">
           Log in
         </Link>

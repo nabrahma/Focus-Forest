@@ -4,7 +4,10 @@ import PixelTree from '../pixel/PixelTree';
 import PixelIcon from '../pixel/PixelIcon';
 import { useSessionStore } from '../../stores/sessionStore';
 import { dismissResult, endSet } from '../../lib/sessionEngine';
-import { stageName, POINTS_PER_TREE } from '../../lib/forest';
+import { stageName, POINTS_PER_TREE, todayStr } from '../../lib/forest';
+import { useAuthStore } from '../../stores/authStore';
+import { speciesFor } from '../../world/world';
+import { hashStr } from '../../world/art';
 
 /**
  * Growth reveal — shown after every logged session. The tree pops into its new
@@ -15,6 +18,7 @@ export default function ResultModal() {
   const result = useSessionStore(s => s.lastResult);
   const phase = useSessionStore(s => s.phase);
   const completedInSet = useSessionStore(s => s.completedInSet);
+  const userId = useAuthStore(s => s.user?.id ?? 'guest');
 
   if (!result) return <Modal open={false}>{null}</Modal>;
 
@@ -38,20 +42,19 @@ export default function ResultModal() {
     : 'Keep going — golden sessions make it shine.';
 
   return (
-    <Modal open onClose={dismissResult} width={480} eyebrow={treeDone ? 'Tree complete' : `Session ${completedInSet || 4} of 4`}>
+    <Modal open onClose={dismissResult} width={480} eyebrow={treeDone ? 'Tree complete' : `Session ${completedInSet || 4} of 4`} title={headline} kanji={treeDone ? '樹' : '成長'}>
       <div className="flex flex-col items-center text-center">
-        <div className="ff-screen w-full flex items-end justify-center h-[218px]">
-          <PixelTree stage={after.stage} glow={after.glowLevel} scale={3} growKey={`grow-${after.stage}-${after.stageProgress}`} />
+        <div className="relative ff-grid border-[3px] border-ink w-full flex items-end justify-center h-[214px]">
+          <PixelTree stage={after.stage} glow={after.glowLevel} species={speciesFor(todayStr(), hashStr(userId))} scale={3} growKey={`grow-${after.stage}-${after.stageProgress}`} />
           {(stagedUp || golden) && <GrowthFloat label={`+${delta}`} golden={golden} />}
         </div>
 
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="w-full mt-5">
           <div className="flex items-center justify-center gap-2 mb-3">
-            <Chip tone={golden ? 'gold' : 'mint'}>+{delta} growth</Chip>
-            {golden && <Chip tone="gold">1.5× golden</Chip>}
+            <Chip tone="lime">+{delta} growth</Chip>
+            {golden && <Chip tone="cobalt">1.5× bloom</Chip>}
           </div>
-          <h2 className="ff-h2 text-[26px]">{headline}</h2>
-          <p className="text-[14px] text-fog-muted mt-2">{sub}</p>
+          <p className="text-[16px] text-ink-soft">{sub}</p>
 
           <div className="mt-5 text-left">
             <div className="flex justify-between ff-label mb-2">
@@ -61,7 +64,7 @@ export default function ResultModal() {
                 {after.stageProgress > POINTS_PER_TREE && ` · +${(after.stageProgress - POINTS_PER_TREE).toFixed(1)} bonus`}
               </span>
             </div>
-            <StageBar value={after.stageProgress} golden={after.glowLevel >= 4} />
+            <StageBar value={after.stageProgress} />
           </div>
 
           {streakIncreased && (
@@ -69,10 +72,10 @@ export default function ResultModal() {
               initial={{ scale: 0.6, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ delay: 0.5, type: 'spring', stiffness: 400, damping: 18 }}
-              className="mt-5 inline-flex items-center gap-2 rounded-px border-2 border-ember/60 bg-ember/10 px-4 py-2"
+              className="mt-5 inline-flex items-center gap-2 border-[3px] border-ink bg-cobalt text-paper px-4 py-2 shadow-hard-sm"
             >
-              <PixelIcon name="flame" scale={2} className="text-ember ff-flame" />
-              <span className="font-pixel font-semibold text-[18px] text-fog">{streak}-day streak</span>
+              <PixelIcon name="flame" scale={2} className="text-lime" />
+              <span className="text-[20px]">{streak}-day streak</span>
             </motion.div>
           )}
 
@@ -101,7 +104,7 @@ export default function ResultModal() {
 /** "+1.5" that floats up out of the tree. */
 function GrowthFloat({ label, golden }: { label: string; golden: boolean }) {
   return (
-    <span className={`absolute left-1/2 -translate-x-1/2 top-10 ff-rise font-pixel font-bold text-[28px] ${golden ? 'text-gold-soft' : 'text-night-900'}`} style={{ animationDelay: '0.35s' }}>
+    <span className={`absolute left-1/2 -translate-x-1/2 top-10 ff-rise font-dot text-[32px] [text-shadow:3px_3px_0_#0D0D14] ${golden ? 'text-lime' : 'text-paper'}`} style={{ animationDelay: '0.35s' }}>
       {label}
     </span>
   );

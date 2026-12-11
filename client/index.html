@@ -7,40 +7,42 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#0E1113" />
-    <meta name="color-scheme" content="dark" />
-    <meta name="description" content="FocusForest — a focus timer that grows a pixel forest. Pomodoro-style sessions, one tree a day, compete with friends." />
+    <meta name="theme-color" content="#EEEDE3" />
+    <meta name="color-scheme" content="light" />
+    <meta name="description" content="FocusForest — a focus timer that grows a pixel-art island. Pomodoro sessions plant trees; compete with friends." />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>FocusForest</title>
-    <link rel="preload" href="/sprites/tree-4.png" as="image" />
+    <link rel="preload" href="/sprites/island.png" as="image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&family=Press+Start+2P&family=Space+Mono:wght@400;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
     <!--
       Boot splash: painted from plain HTML/CSS before any JavaScript runs, so the
       first frame is the brand, never a blank page. React replaces it on mount,
       and PageLoader reuses the same markup, so the hand-off is seamless.
     -->
     <style>
-      html, body { margin: 0; background: #0E1113; }
-      .ff-boot { position: fixed; inset: 0; display: grid; place-items: center; background: #0E1113; color: #E9F4EF; font-family: 'Pixelify Sans', ui-monospace, monospace; }
-      .ff-boot-card { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-      .ff-boot-mark { width: 128px; height: 128px; image-rendering: pixelated; animation: ff-boot-bob 1.6s steps(2, jump-none) infinite; }
-      .ff-boot-name { font-weight: 600; font-size: 22px; letter-spacing: 0.01em; }
-      .ff-boot-bar { width: 132px; height: 12px; border: 3px solid #30E1B9; border-radius: 3px; overflow: hidden; box-sizing: border-box; }
-      .ff-boot-bar::after { content: ''; display: block; height: 100%; width: 30%; background: #30E1B9; animation: ff-boot-slide 1.1s steps(6) infinite; }
+      html, body { margin: 0; background: #EEEDE3; }
+      .ff-boot { position: fixed; inset: 0; display: grid; place-items: center; background: #EEEDE3; color: #0D0D14; font-family: 'DotGothic16', ui-monospace, monospace; }
+      .ff-boot-card { display: flex; flex-direction: column; align-items: stretch; width: 228px; border: 3px solid #0D0D14; background: #EEEDE3; box-shadow: 6px 6px 0 #0D0D14; }
+      .ff-boot-art { display: grid; place-items: center; height: 196px; background-color: #2244F2; background-image: linear-gradient(#84EE3E 1px, transparent 1px), linear-gradient(90deg, #84EE3E 1px, transparent 1px); background-size: 24px 24px; border-bottom: 3px solid #0D0D14; }
+      .ff-boot-mark { width: 196px; height: 170px; image-rendering: pixelated; animation: ff-boot-bob 2.4s steps(2, jump-none) infinite; }
+      .ff-boot-name { font-size: 24px; padding: 8px 12px 6px; }
+      .ff-boot-bar { display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: #84EE3E; border-top: 3px solid #0D0D14; font-size: 15px; }
+      .ff-boot-bar i { flex: 1; height: 10px; border: 2px solid #0D0D14; background: #EEEDE3; position: relative; overflow: hidden; }
+      .ff-boot-bar i::after { content: ''; position: absolute; inset: 1px auto 1px 1px; width: 30%; background: #2244F2; animation: ff-boot-slide 1.2s steps(6) infinite; }
       @keyframes ff-boot-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-      @keyframes ff-boot-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
-      @media (prefers-reduced-motion: reduce) { .ff-boot-mark, .ff-boot-bar::after { animation: none; } }
+      @keyframes ff-boot-slide { from { transform: translateX(-100%); } to { transform: translateX(330%); } }
+      @media (prefers-reduced-motion: reduce) { .ff-boot-mark, .ff-boot-bar i::after { animation: none; } }
     </style>
   </head>
   <body>
     <div id="root">
       <div class="ff-boot" role="status" aria-label="Loading FocusForest">
         <div class="ff-boot-card">
-          <img class="ff-boot-mark" src="/sprites/tree-4.png" width="128" height="128" alt="" />
-          <div class="ff-boot-name">FocusForest</div>
-          <div class="ff-boot-bar"></div>
+          <div class="ff-boot-art"><img class="ff-boot-mark" src="/sprites/island.png" width="196" height="170" alt="" /></div>
+          <div class="ff-boot-name">FocusForest <span style="float:right">森</span></div>
+          <div class="ff-boot-bar">loading… <i></i></div>
         </div>
       </div>
     </div>

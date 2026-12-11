@@ -13,7 +13,7 @@ import { AnimatePresence, animate, motion, useInView } from 'framer-motion';
 import { X } from 'lucide-react';
 
 /**
- * FocusForest UI kit — night-garden primitives shared by every page.
+ * FocusForest UI kit — poster primitives shared by every page.
  * Visual rules live in index.css (.ff-*); these components add behaviour.
  */
 
@@ -22,16 +22,15 @@ export function cx(...parts: Array<string | false | null | undefined>) {
 }
 
 // ── Button ────────────────────────────────────────────────────────────────────
-type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'danger' | 'dark' | 'ghost';
+type ButtonVariant = 'primary' | 'secondary' | 'cobalt' | 'danger' | 'ghost';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 // Literal class names — Tailwind only keeps classes it can see verbatim.
 const BTN_VARIANT: Record<ButtonVariant, string> = {
   primary: 'ff-btn-primary',
   secondary: 'ff-btn-secondary',
-  gold: 'ff-btn-gold',
+  cobalt: 'ff-btn-cobalt',
   danger: 'ff-btn-danger',
-  dark: 'ff-btn-dark',
   ghost: 'ff-btn-ghost',
 };
 const BTN_SIZE: Record<ButtonSize, string> = { sm: 'ff-btn-sm', md: 'ff-btn-md', lg: 'ff-btn-lg' };
@@ -80,17 +79,46 @@ export function Spinner({ size = 16 }: { size?: number }) {
   );
 }
 
-// ── Card ──────────────────────────────────────────────────────────────────────
-interface CardProps extends HTMLAttributes<HTMLDivElement> {
+// ── Panels ────────────────────────────────────────────────────────────────────
+interface PanelProps extends HTMLAttributes<HTMLDivElement> {
   flat?: boolean;
-  large?: boolean;
   padded?: boolean;
 }
 
-export function Card({ flat, large, padded = true, className, children, ...rest }: CardProps) {
+export function Panel({ flat, padded = true, className, children, ...rest }: PanelProps) {
   return (
-    <div className={cx(flat ? 'ff-card-flat' : 'ff-card', large && 'ff-card-lg', padded && 'p-4 md:p-5', className)} {...rest}>
+    <div className={cx(flat ? 'ff-panel-flat' : 'ff-panel', padded && 'p-4 md:p-5', className)} {...rest}>
       {children}
+    </div>
+  );
+}
+/** Back-compat alias. */
+export const Card = Panel;
+
+/**
+ * Poster header: a big title with its kanji, and a lime band underneath with
+ * the one line that matters — like the top of a risograph poster.
+ */
+export function PosterHead({ title, kanji, band, right, className }: { title: ReactNode; kanji?: string; band?: ReactNode; right?: ReactNode; className?: string }) {
+  return (
+    <div className={cx('ff-panel-flat', className)}>
+      <div className="flex items-start justify-between gap-4 px-4 sm:px-5 pt-3 pb-2.5">
+        <h1 className="ff-title min-w-0">{title}</h1>
+        <div className="flex items-center gap-3 shrink-0">
+          {right}
+          {kanji && <span className="ff-kanji text-[34px] sm:text-[44px]" aria-hidden>{kanji}</span>}
+        </div>
+      </div>
+      {band && <Band>{band}</Band>}
+    </div>
+  );
+}
+
+export function Band({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cx('ff-band border-t-[3px] flex items-center gap-3 px-4 sm:px-5 py-2 text-[17px] leading-tight', className)}>
+      <span className="ff-checker text-cobalt w-[18px] h-3 shrink-0" aria-hidden />
+      <span className="min-w-0">{children}</span>
     </div>
   );
 }
@@ -130,37 +158,47 @@ export function CountUp({ value, decimals = 0, suffix = '', duration = 1 }: { va
   );
 }
 
-/** One number with a label — used in a single stats strip, never as a wall of tiles. */
-export function Stat({ label, value, suffix, decimals, hint, tone = 'fog', className }: {
+/** One number with a label. */
+export function Stat({ label, value, suffix, decimals, hint, tone = 'ink', className }: {
   label: string;
   value: number;
   suffix?: string;
   decimals?: number;
   hint?: ReactNode;
-  tone?: 'fog' | 'mint' | 'gold' | 'ember';
+  tone?: 'ink' | 'cobalt' | 'lime';
   className?: string;
 }) {
-  const color = { fog: 'text-fog', mint: 'text-mint', gold: 'text-gold', ember: 'text-ember' }[tone];
+  const color = { ink: 'text-ink', cobalt: 'text-cobalt', lime: 'text-lime-deep' }[tone];
   return (
     <div className={cx('min-w-0', className)}>
-      <div className="ff-label">{label}</div>
-      <div className={cx('ff-num text-[20px] sm:text-[24px] mt-3 whitespace-nowrap', color)}>
+      <div className="ff-label text-ink-muted">{label}</div>
+      <div className={cx('ff-num text-[28px] sm:text-[32px] mt-2 whitespace-nowrap', color)}>
         <CountUp value={value} suffix={suffix} decimals={decimals} />
       </div>
-      {hint && <div className="text-[12px] text-fog-dim mt-1.5 truncate">{hint}</div>}
+      {hint && <div className="text-[13px] text-ink-muted mt-1 truncate">{hint}</div>}
     </div>
   );
 }
 
+/** Segmented battery meter, 0–1. */
+export function Meter({ value, segments = 8, className, label }: { value: number; segments?: number; className?: string; label?: string }) {
+  const on = Math.round(Math.max(0, Math.min(1, value)) * segments);
+  return (
+    <span className={cx('ff-meter', className)} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)} aria-label={label}>
+      {Array.from({ length: segments }, (_, i) => (
+        <span key={i} data-on={i < on} />
+      ))}
+    </span>
+  );
+}
+
 // ── Chip ──────────────────────────────────────────────────────────────────────
-type ChipTone = 'neutral' | 'mint' | 'gold' | 'ember' | 'rose' | 'solid';
+type ChipTone = 'neutral' | 'lime' | 'cobalt' | 'ink';
 const CHIP_TONE: Record<ChipTone, string> = {
-  neutral: 'border-night-600 text-fog-muted bg-night-800',
-  mint: 'border-mint/50 text-mint bg-mint/10',
-  gold: 'border-gold/50 text-gold bg-gold/10',
-  ember: 'border-ember/50 text-ember bg-ember/10',
-  rose: 'border-rose/50 text-rose bg-rose/10',
-  solid: 'border-night-900 text-night-900 bg-mint',
+  neutral: 'bg-paper text-ink',
+  lime: 'bg-lime text-ink',
+  cobalt: 'bg-cobalt text-paper',
+  ink: 'bg-ink text-lime',
 };
 
 export function Chip({ tone = 'neutral', className, children, ...rest }: HTMLAttributes<HTMLSpanElement> & { tone?: ChipTone }) {
@@ -183,7 +221,7 @@ export function Field({ label, error, hint, htmlFor, children, right }: { label:
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <label htmlFor={htmlFor} className="ff-label !text-fog">
+        <label htmlFor={htmlFor} className="ff-label">
           {label}
         </label>
         {right}
@@ -191,11 +229,11 @@ export function Field({ label, error, hint, htmlFor, children, right }: { label:
       {children}
       <AnimatePresence initial={false}>
         {error ? (
-          <motion.p key="err" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="text-[12px] font-semibold text-rose pt-0.5" role="alert">
-            {error}
+          <motion.p key="err" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="text-[14px] text-cobalt pt-0.5" role="alert">
+            ▲ {error}
           </motion.p>
         ) : hint ? (
-          <p className="text-[12px] text-fog-dim pt-0.5">{hint}</p>
+          <p className="text-[13px] text-ink-muted pt-0.5">{hint}</p>
         ) : null}
       </AnimatePresence>
     </div>
@@ -219,7 +257,7 @@ export function Segmented<T extends string>({
   layoutId: string;
 }) {
   return (
-    <div className={cx('inline-flex bg-night-900 border-2 border-night-600 rounded-px p-1 gap-1', className)} role="tablist">
+    <div className={cx('inline-flex bg-paper border-[3px] border-ink p-[3px] gap-[3px]', className)} role="tablist">
       {options.map(o => {
         const active = o.value === value;
         return (
@@ -229,12 +267,12 @@ export function Segmented<T extends string>({
             aria-selected={active}
             onClick={() => onChange(o.value)}
             className={cx(
-              'relative font-pixel font-medium whitespace-nowrap rounded-[4px] transition-colors',
-              size === 'sm' ? 'h-7 px-2.5 text-[13px]' : 'h-8 px-3.5 text-[15px]',
-              active ? 'text-night-900' : 'text-fog-muted hover:text-fog'
+              'relative font-dot whitespace-nowrap transition-colors',
+              size === 'sm' ? 'h-7 px-2.5 text-[15px]' : 'h-9 px-3.5 text-[17px]',
+              active ? 'text-lime' : 'text-ink hover:bg-paper-2'
             )}
           >
-            {active && <motion.span layoutId={layoutId} className="absolute inset-0 bg-mint rounded-[4px]" transition={{ type: 'spring', stiffness: 520, damping: 38 }} />}
+            {active && <motion.span layoutId={layoutId} className="absolute inset-0 bg-ink" transition={{ type: 'spring', stiffness: 600, damping: 40 }} />}
             <span className="relative inline-flex items-center gap-1.5">{o.label}</span>
           </button>
         );
@@ -248,15 +286,21 @@ export function initialsOf(name?: string | null) {
   return (name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?';
 }
 
-const AVATAR_BG = ['#30e1b9', '#f9c22b', '#f57d4a', '#8ff8e2', '#91db69', '#f68181'];
+const AVATAR_BG = [
+  ['#84EE3E', '#0D0D14'],
+  ['#2244F2', '#EEEDE3'],
+  ['#D7FBA3', '#1529B0'],
+  ['#8096FF', '#0D0D14'],
+  ['#EEEDE3', '#2244F2'],
+];
 
 export function Avatar({ name, url, size = 40, ring }: { name?: string | null; url?: string | null; size?: number; ring?: boolean }) {
   const [broken, setBroken] = useState(false);
-  const bg = AVATAR_BG[[...(name ?? '?')].reduce((n, c) => n + c.charCodeAt(0), 0) % AVATAR_BG.length];
+  const [bg, fg] = AVATAR_BG[[...(name ?? '?')].reduce((n, c) => n + c.charCodeAt(0), 0) % AVATAR_BG.length];
   return (
     <span
-      className={cx('relative shrink-0 inline-flex items-center justify-center overflow-hidden rounded-px border-2 border-night-900 text-night-900 font-pixel font-semibold', ring && 'outline outline-2 outline-offset-2 outline-mint')}
-      style={{ width: size, height: size, background: bg, fontSize: Math.round(size * 0.38) }}
+      className={cx('relative shrink-0 inline-flex items-center justify-center overflow-hidden border-[3px] border-ink font-dot', ring && 'shadow-[3px_3px_0_0_#84EE3E]')}
+      style={{ width: size, height: size, background: bg, color: fg, fontSize: Math.round(size * 0.42) }}
     >
       {url && !broken ? <img src={url} alt="" className="w-full h-full object-cover" onError={() => setBroken(true)} /> : initialsOf(name)}
     </span>
@@ -264,25 +308,16 @@ export function Avatar({ name, url, size = 40, ring }: { name?: string | null; u
 }
 
 // ── Growth bar ────────────────────────────────────────────────────────────────
-/** Four chunky pixel segments — one per growth point toward a full tree. */
-export function StageBar({ value, max = 4, projected, golden, dark }: { value: number; max?: number; projected?: number; golden?: boolean; dark?: boolean }) {
+/** Segmented growth toward a full tree (4 points), with an optional projection. */
+export function StageBar({ value, max = 4, projected }: { value: number; max?: number; projected?: number }) {
+  const segs = max * 3;
+  const on = Math.round(Math.min(max, value) * 3);
+  const proj = projected !== undefined ? Math.round(Math.min(max, projected) * 3) : on;
   return (
-    <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${max}, minmax(0, 1fr))` }}>
-      {Array.from({ length: max }, (_, i) => {
-        const fill = Math.max(0, Math.min(1, value - i));
-        const proj = projected !== undefined ? Math.max(0, Math.min(1, projected - i)) : 0;
-        return (
-          <div key={i} className={cx('relative h-3 rounded-[3px] border-2 overflow-hidden', dark ? 'border-night-900 bg-mint-dark/40' : 'border-night-600 bg-night-900')}>
-            {proj > fill && <div className="absolute inset-y-0 left-0 bg-gold/35" style={{ width: `${proj * 100}%` }} />}
-            <motion.div
-              className={cx('absolute inset-y-0 left-0', golden ? 'bg-gold' : dark ? 'bg-night-900' : 'bg-mint')}
-              initial={false}
-              animate={{ width: `${fill * 100}%` }}
-              transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-            />
-          </div>
-        );
-      })}
+    <div className="flex gap-[3px] p-[3px] border-[3px] border-ink bg-paper" role="meter" aria-valuenow={value} aria-valuemin={0} aria-valuemax={max} aria-label="Growth">
+      {Array.from({ length: segs }, (_, i) => (
+        <span key={i} className={cx('flex-1 h-3.5', i < on ? 'bg-cobalt' : i < proj ? 'bg-lime' : 'bg-paper-3')} />
+      ))}
     </div>
   );
 }
@@ -296,7 +331,7 @@ export function EmptyState({ art, title, body, action, className }: { art?: Reac
     <div className={cx('flex flex-col items-center text-center px-6 py-10', className)}>
       {art}
       <h3 className="ff-h2 mt-3">{title}</h3>
-      {body && <p className="text-[13px] text-fog-muted mt-2 max-w-sm leading-relaxed">{body}</p>}
+      {body && <p className="text-[15px] text-ink-muted mt-2 max-w-sm leading-relaxed">{body}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -308,6 +343,7 @@ interface ModalProps {
   onClose?: () => void;
   title?: ReactNode;
   eyebrow?: ReactNode;
+  kanji?: string;
   children: ReactNode;
   width?: number;
   dismissible?: boolean;
@@ -316,7 +352,7 @@ interface ModalProps {
   bare?: boolean;
 }
 
-export function Modal({ open, onClose, title, eyebrow, children, width = 480, dismissible = true, footer, bare }: ModalProps) {
+export function Modal({ open, onClose, title, eyebrow, kanji, children, width = 480, dismissible = true, footer, bare }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -350,31 +386,31 @@ export function Modal({ open, onClose, title, eyebrow, children, width = 480, di
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.16 }}
+          transition={{ duration: 0.14 }}
         >
-          <div className="absolute inset-0 bg-night-900/80 backdrop-blur-[3px]" onClick={() => dismissible && onClose?.()} aria-hidden />
+          <div className="absolute inset-0 bg-cobalt-night/70" onClick={() => dismissible && onClose?.()} aria-hidden />
           <motion.div
             ref={panelRef}
             role="dialog"
             aria-modal="true"
-            className={cx('relative w-full max-h-[92dvh] flex flex-col', bare ? '' : 'ff-card !border-night-500 shadow-px')}
+            className={cx('relative w-full max-h-[92dvh] flex flex-col', bare ? '' : 'ff-panel !shadow-hard-lg')}
             style={{ maxWidth: width }}
-            initial={{ y: 30, opacity: 0 }}
+            initial={{ y: 24, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 20, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+            exit={{ y: 16, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 520, damping: 36 }}
           >
             {closable && (
               <button
                 data-close
                 onClick={onClose}
                 className={cx(
-                  'absolute z-10 w-9 h-9 inline-flex items-center justify-center rounded-px transition-colors',
-                  bare ? '-top-11 right-0 text-fog hover:bg-night-700' : 'top-3 right-3 text-fog-muted hover:text-fog hover:bg-night-700'
+                  'absolute z-10 w-9 h-9 inline-flex items-center justify-center border-[3px] transition-colors',
+                  bare ? '-top-12 right-0 bg-paper border-ink text-ink hover:bg-lime' : 'top-2.5 right-2.5 border-transparent hover:border-ink hover:bg-lime'
                 )}
                 aria-label="Close"
               >
-                <X size={19} strokeWidth={2.6} />
+                <X size={19} strokeWidth={3} />
               </button>
             )}
             {bare ? (
@@ -382,12 +418,15 @@ export function Modal({ open, onClose, title, eyebrow, children, width = 480, di
             ) : (
               <div className="overflow-y-auto ff-scroll min-h-0">
                 {(eyebrow || title) && (
-                  <div className="px-5 sm:px-6 pt-5 pr-14">
-                    {eyebrow && <div className="ff-label text-mint mb-2">{eyebrow}</div>}
-                    {title && <h2 className="ff-h2 text-[22px] sm:text-[24px]">{title}</h2>}
+                  <div className="px-5 sm:px-6 pt-4 pb-3 !pr-[60px] border-b-[3px] border-ink flex items-end justify-between gap-3">
+                    <div className="min-w-0">
+                      {eyebrow && <div className="ff-label text-cobalt mb-1.5">{eyebrow}</div>}
+                      {title && <h2 className="font-dot text-[26px] sm:text-[28px] leading-none">{title}</h2>}
+                    </div>
+                    {kanji && <span className="ff-kanji text-[30px] shrink-0" aria-hidden>{kanji}</span>}
                   </div>
                 )}
-                <div className={cx('px-5 sm:px-6 pb-5 sm:pb-6', eyebrow || title ? 'pt-4' : 'pt-6')}>{children}</div>
+                <div className="px-5 sm:px-6 py-5">{children}</div>
                 {footer && <div className="px-5 sm:px-6 pb-6 -mt-2">{footer}</div>}
               </div>
             )}
@@ -409,15 +448,12 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={cx(
-        'relative shrink-0 w-[52px] h-7 rounded-px border-2 transition-colors disabled:opacity-40',
-        checked ? 'bg-mint border-night-900' : 'bg-night-900 border-night-500'
-      )}
+      className={cx('relative shrink-0 w-[56px] h-8 border-[3px] border-ink transition-colors disabled:opacity-40', checked ? 'bg-lime' : 'bg-paper-3')}
     >
       <motion.span
-        className={cx('absolute top-[3px] w-[18px] h-[18px] rounded-[3px]', checked ? 'bg-night-900' : 'bg-fog-dim')}
+        className={cx('absolute top-[3px] w-[18px] h-[20px]', checked ? 'bg-ink' : 'bg-paper border-2 border-ink')}
         initial={false}
-        animate={{ left: checked ? 27 : 3 }}
+        animate={{ left: checked ? 29 : 3 }}
         transition={{ type: 'spring', stiffness: 700, damping: 40 }}
       />
     </button>
@@ -426,13 +462,13 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
 
 export function Checkbox({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
-    <label className="flex items-center gap-3 cursor-pointer select-none text-[14px] text-fog">
+    <label className="flex items-center gap-3 cursor-pointer select-none text-[16px]">
       <button
         type="button"
         role="checkbox"
         aria-checked={checked}
         onClick={() => onChange(!checked)}
-        className={cx('w-6 h-6 shrink-0 rounded-[4px] border-2 inline-flex items-center justify-center transition-colors', checked ? 'bg-mint border-night-900 text-night-900' : 'bg-night-900 border-night-500')}
+        className={cx('w-7 h-7 shrink-0 border-[3px] border-ink inline-flex items-center justify-center transition-colors', checked ? 'bg-lime text-ink' : 'bg-paper')}
       >
         {checked && (
           <svg width="14" height="14" viewBox="0 0 7 7" shapeRendering="crispEdges" fill="currentColor" aria-hidden>

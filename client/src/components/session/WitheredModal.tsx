@@ -9,18 +9,17 @@ export default function WitheredModal() {
   const close = () => set({ witheredAt: null });
 
   return (
-    <Modal open={witheredAt !== null} onClose={close} width={420} eyebrow="Deep Focus">
+    <Modal open={witheredAt !== null} onClose={close} width={440} eyebrow="Deep Focus" title="Your tree wilted" kanji="枯">
       <div className="flex flex-col items-center text-center">
-        <PixelTree stage={3} withered scale={3} animated={false} />
-        <h2 className="ff-h2 text-[26px] mt-2">Your tree withered</h2>
-        <p className="text-[14px] text-fog-muted mt-2 max-w-xs">
+        <div className="ff-grid border-[3px] border-ink w-full flex justify-center pt-2"><PixelTree stage={3} withered scale={3} animated={false} /></div>
+        <p className="text-[16px] text-ink-soft mt-4 max-w-sm">
           You left FocusForest for more than 10 seconds during Deep Focus, so this session didn’t count. Today’s tree keeps
           everything it already earned.
         </p>
         <Button className="mt-6" block size="lg" onClick={close}>
           Plant another
         </Button>
-        <p className="text-[12px] text-fog-dim mt-3">Deep Focus can be turned off in timer settings.</p>
+        <p className="text-[13px] text-ink-muted mt-3">Deep Focus can be turned off in timer settings.</p>
       </div>
     </Modal>
   );

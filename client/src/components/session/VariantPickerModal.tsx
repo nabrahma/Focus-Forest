@@ -43,14 +43,14 @@ export default function VariantPickerModal({ open, onClose }: Props) {
   const toTree = Math.ceil(POINTS_PER_TREE / perSession);
 
   return (
-    <Modal open={open} onClose={onClose} width={500} eyebrow="Timer settings" title="Make it yours">
+    <Modal open={open} onClose={onClose} width={500} eyebrow="Timer settings" title="Make it yours" kanji="設定">
       <div
-        className={cx('rounded-px border-2 p-4 transition-colors', useCustom ? 'border-mint bg-mint/5' : 'border-night-600 bg-night-900')}
+        className={cx('border-[3px] border-ink p-4 transition-colors', useCustom ? 'bg-lime-light' : 'bg-paper')}
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <div className="font-pixel font-semibold text-[18px]">Custom length</div>
-            <p className="text-[13px] text-fog-muted mt-1">
+            <div className="text-[20px] leading-none">Custom length</div>
+            <p className="text-[14px] text-ink-muted mt-1.5">
               +{perSession} growth a session · {toTree} session{toTree === 1 ? '' : 's'} for a full tree
             </p>
           </div>
@@ -62,10 +62,10 @@ export default function VariantPickerModal({ open, onClose }: Props) {
         </div>
       </div>
 
-      <div className="flex items-start justify-between gap-4 rounded-px border-2 border-night-600 bg-night-900 p-4 mt-3">
+      <div className="flex items-start justify-between gap-4 border-[3px] border-ink bg-paper p-4 mt-3">
         <div>
-          <div className="font-pixel font-semibold text-[18px]">Deep Focus</div>
-          <p className="text-[13px] text-fog-muted mt-1">Leave this tab for more than 10 seconds and the session withers — like putting your phone down.</p>
+          <div className="text-[20px] leading-none">Deep Focus</div>
+          <p className="text-[14px] text-ink-muted mt-1.5">Leave this tab for more than 10 seconds and the session wilts — like putting your phone down.</p>
         </div>
         <Toggle checked={strict} onChange={setStrict} label="Deep Focus" />
       </div>
@@ -87,12 +87,12 @@ function Stepper({ label, value, min, max, step, onChange }: { label: string; va
   return (
     <div className="flex-1">
       <div className="ff-label mb-2">{label}</div>
-      <div className="flex items-center border-2 border-night-500 rounded-px bg-night-800 overflow-hidden">
-        <button type="button" className="w-10 h-10 inline-flex items-center justify-center text-fog-muted hover:text-fog hover:bg-night-700 disabled:opacity-30" onClick={() => onChange(clamp(value - step))} disabled={value <= min} aria-label={`Less ${label.toLowerCase()} time`}>
+      <div className="flex items-center border-[3px] border-ink bg-white/70 overflow-hidden">
+        <button type="button" className="w-10 h-10 inline-flex items-center justify-center hover:bg-lime disabled:opacity-30" onClick={() => onChange(clamp(value - step))} disabled={value <= min} aria-label={`Less ${label.toLowerCase()} time`}>
           <Minus size={16} />
         </button>
-        <span className="flex-1 text-center ff-num text-[15px]">{value}m</span>
-        <button type="button" className="w-10 h-10 inline-flex items-center justify-center text-fog-muted hover:text-fog hover:bg-night-700 disabled:opacity-30" onClick={() => onChange(clamp(value + step))} disabled={value >= max} aria-label={`More ${label.toLowerCase()} time`}>
+        <span className="flex-1 text-center ff-num text-[20px]">{value}m</span>
+        <button type="button" className="w-10 h-10 inline-flex items-center justify-center hover:bg-lime disabled:opacity-30" onClick={() => onChange(clamp(value + step))} disabled={value >= max} aria-label={`More ${label.toLowerCase()} time`}>
           <Plus size={16} />
         </button>
       </div>
