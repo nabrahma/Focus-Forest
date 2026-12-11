@@ -99,6 +99,8 @@ export interface IslandLayout {
   /** Every tree's tile, by its day (YYYY-MM-DD). Trees not listed take the next free spot. */
   trees: Record<string, Tile>;
   items: PlacedItem[];
+  /** Extra rings of land bought with leaves (0 when absent). Only /expand changes it. */
+  expand?: number;
 }
 
 export const emptyLayout = (): IslandLayout => ({ v: 1, trees: {}, items: [] });
@@ -116,8 +118,9 @@ const tileKey = (t: Tile) => `${t[0]},${t[1]}`;
  * tiles within reach, nothing on the cabin, never two things on one tile.
  * Returns a reason, or null when it is fine.
  */
-export function layoutProblem(next: IslandLayout, owned: PlacedItem[], treeDates: Set<string>): string | null {
+export function layoutProblem(next: IslandLayout, owned: PlacedItem[], treeDates: Set<string>, expansions = 0): string | null {
   if (next.v !== 1) return 'Unknown layout version.';
+  if ((next.expand ?? 0) !== expansions) return 'The island’s size only changes by expanding it.';
   const ownedById = new Map(owned.map(o => [o.uid, o.item]));
   if (next.items.length !== owned.length) return 'Items do not match what you own.';
   const seen = new Set<string>();
@@ -147,6 +150,19 @@ export function layoutProblem(next: IslandLayout, owned: PlacedItem[], treeDates
   }
   return null;
 }
+
+// ── Size ─────────────────────────────────────────────────────────────────────
+/**
+ * The island grows by itself as trees are grown (it always fits them), and
+ * by one ring of land per expansion bought here. Placing things never widens
+ * it: everything goes on land that already exists.
+ */
+export const MAX_EXPANSIONS = 8;
+
+/** Leaves for the next ring of land: 40, 70, 100, … */
+export const expandCost = (level: number) => 40 + level * 30;
+
+export const expansionsOf = (l: IslandLayout) => Math.max(0, Math.min(MAX_EXPANSIONS, Math.floor(l.expand ?? 0)));
 
 // ── Score ────────────────────────────────────────────────────────────────────
 export interface ScoreBreakdown {

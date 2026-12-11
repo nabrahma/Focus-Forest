@@ -7,7 +7,7 @@
  */
 import { Buf, C, outline } from './art.ts';
 
-export type NavIconName = 'timer' | 'forest' | 'ranks' | 'me' | 'flame' | 'flame-cold' | 'leaf' | 'hammer';
+export type NavIconName = 'timer' | 'forest' | 'ranks' | 'me' | 'flame' | 'flame-cold' | 'leaf' | 'hammer' | 'radio';
 /** Art is drawn on 16x16; the sprite is 18x18 so the outline has room. */
 export const NAV_ICON_SIZE = 18;
 
@@ -194,6 +194,28 @@ function hammer(b: Buf) {
   );
 }
 
+/** The radio: a cobalt cassette player, paper top, two lime speakers, an antenna. */
+function radio(b: Buf) {
+  b.pattern(
+    [
+      '..........w...',
+      '.........w....',
+      '........w.....',
+      '.ppppppppppp..',
+      'pPPPPPPPPPPPq.',
+      'cCCCCCCCCCCCd.',
+      'cLlLCiiiCLlLd.',
+      'cllLCiwiClLld.',
+      'cLlLCiiiCLlLd.',
+      'cCCCCCCCCCCCd.',
+      '.dddddddddddd.',
+    ],
+    1,
+    3,
+    { w: C.PAPER2, p: C.WHITE, P: C.PAPER, q: C.PAPER3, c: C.COB, C: C.COBD, d: C.COBDD, L: C.LIME, l: C.LIMED, i: C.INK }
+  );
+}
+
 const cache = new Map<NavIconName, Buf>();
 
 export function drawNavIcon(name: NavIconName): Buf {
@@ -206,6 +228,7 @@ export function drawNavIcon(name: NavIconName): Buf {
   else if (name === 'me') me(art);
   else if (name === 'leaf') leaf(art);
   else if (name === 'hammer') hammer(art);
+  else if (name === 'radio') radio(art);
   else flame(art, name === 'flame-cold');
   b = new Buf(NAV_ICON_SIZE, NAV_ICON_SIZE);
   b.blit(art, 1, 1);

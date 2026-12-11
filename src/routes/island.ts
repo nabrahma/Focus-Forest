@@ -4,7 +4,7 @@ import { requireAuth } from "../middleware/auth";
 import { validate } from "../middleware/validate";
 import { apiError } from "../lib/apiError";
 import { CATALOG, MAX_REACH, type IslandLayout, isItemId } from "../shared/island";
-import { IslandError, buyItem, getIslandBoard, getMyIsland, saveLayout, sellItem, setLike, visitIsland } from "../services/islandService";
+import { IslandError, buyItem, expandIsland, getIslandBoard, getMyIsland, saveLayout, sellItem, setLike, visitIsland } from "../services/islandService";
 
 /**
  * Island building: your island (layout, leaves, score), the shop, saving a
@@ -37,6 +37,7 @@ const layoutSchema = z.object({
     items: z
       .array(z.object({ uid: z.string().min(1).max(40), item: z.string().refine(isItemId, "Unknown item."), at: tile.nullable() }))
       .max(1000),
+    expand: z.number().int().min(0).optional(),
   }),
 });
 const buySchema = z.object({ item: z.string().refine(isItemId, "Unknown item.") });
@@ -70,6 +71,15 @@ router.put("/me/layout", requireAuth, validate(layoutSchema), async (req: Reques
 router.post("/me/buy", requireAuth, validate(buySchema), async (req: Request, res: Response) => {
   try {
     res.status(201).json(await buyItem(req.userId, req.body.item));
+  } catch (e) {
+    fail(res, e);
+  }
+});
+
+// POST /api/v1/island/me/expand — one more ring of land
+router.post("/me/expand", requireAuth, async (req: Request, res: Response) => {
+  try {
+    res.json(await expandIsland(req.userId));
   } catch (e) {
     fail(res, e);
   }

@@ -1,3 +1,4 @@
+import LofiKey from '../components/LofiKey';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuthStore } from '../stores/authStore';
 import { buildGrove } from '../world/world';
@@ -644,6 +645,7 @@ function SessionHud({ remaining, elapsed, projected }: { remaining: number; elap
   return (
     <>
       <div className="fixed top-3 right-3 sm:top-5 sm:right-5 z-30 flex gap-2">
+        <LofiKey compact />
         <button onClick={toggleFullscreen} className="ff-btn ff-btn-secondary ff-btn-sm w-10 !px-0" aria-label={fullscreen ? 'Exit full screen' : 'Full screen'}>
           {fullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
         </button>

@@ -15,7 +15,7 @@ import {
   drawRock, drawTree, drawTuft, hash2, hashStr, mulberry32, outline,
 } from './art.ts';
 import { drawBench, drawCabin, drawFence, drawGate, drawLantern, drawSign, drawWell } from './landmarks.ts';
-import { type IslandLayout, type ItemId, derivedSpecies, starterItems } from '../../../src/shared/island.ts';
+import { type IslandLayout, type ItemId, derivedSpecies, expansionsOf, starterItems } from '../../../src/shared/island.ts';
 
 export const TILE_W = 32;
 export const TILE_H = 16;
@@ -202,12 +202,14 @@ export function buildWorld(days: DayInput[], today: string, progress: Progress, 
     };
   });
 
-  // Land: every plot and landmark, plus a coast that hugs them with some noise.
+  // Land: sized by how many trees there are (the island always fits them in
+  // its default spots) plus the rings bought with Expand. Where trees and
+  // items stand never widens it: they can only be placed on land that exists.
   const used = new Set<string>([...reserved, ...plots.map(p => key(p.i, p.j))]);
   void progress;
-  let maxD = 3.2;
-  for (const p of plots) maxD = Math.max(maxD, Math.hypot(p.i, p.j));
-  const coast = maxD + 1.4;
+  const last = cands[Math.min(cands.length, sorted.length) - 1];
+  const maxD = Math.max(3.2, last ? Math.hypot(last.i, last.j) : 0);
+  const coast = maxD + 1.4 + expansionsOf(layout);
   const tiles = new Map<string, TileKind>();
   const L = Math.ceil(coast + 2);
   for (let i = -L; i <= L; i++)

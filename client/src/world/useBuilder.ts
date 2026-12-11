@@ -136,5 +136,20 @@ export function useBuildTools(world: World | null, b: BuilderState) {
     [qc, setBusy, setCarry]
   );
 
-  return { canPlace, drop, store, sell, buy };
+  /** One more ring of land around the island. */
+  const expand = useCallback(async () => {
+    setBusy(true);
+    try {
+      const res = await islandApi.expand();
+      qc.setQueryData(['island', 'me'], res);
+      toast.success('The island grew a ring of land.', { id: 'build-expand' });
+    } catch (e) {
+      const code = getErrorCode(e);
+      toast.error(code === 'NOT_ENOUGH_LEAVES' ? 'Not enough leaves to expand yet.' : code === 'LIMIT_REACHED' ? 'Your island is as wide as the sky allows.' : 'Couldn’t expand.');
+    } finally {
+      setBusy(false);
+    }
+  }, [qc, setBusy]);
+
+  return { canPlace, drop, store, sell, buy, expand };
 }

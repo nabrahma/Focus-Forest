@@ -13,6 +13,9 @@ import {
   islandScore,
   layoutProblem,
   leavesForDay,
+  MAX_EXPANSIONS,
+  expandCost,
+  expansionsOf,
   starterItems,
   treeSpecies,
 } from '../../../src/shared/island';
@@ -158,6 +161,15 @@ export function islandRoute(method: string, path: string, body: Json, d: Json): 
     touch();
     return ok({ uid, island: mine(d) }, 201);
   }
+  if (method === 'POST' && path === '/island/me/expand') {
+    const level = expansionsOf(isl.layout);
+    if (level >= MAX_EXPANSIONS) return fail(409, 'LIMIT_REACHED', 'As wide as the sky allows.');
+    if (mine(d).leaves.balance < expandCost(level)) return fail(402, 'NOT_ENOUGH_LEAVES', 'Not enough leaves.');
+    isl.layout = { ...isl.layout, expand: level + 1 };
+    isl.spent += expandCost(level);
+    touch();
+    return ok(mine(d));
+  }
   if (method === 'POST' && path === '/island/me/sell') {
     const it = isl.layout.items.find(i => i.uid === body?.uid);
     if (!it) return fail(404, 'NOT_FOUND', 'Not yours.');
@@ -169,7 +181,7 @@ export function islandRoute(method: string, path: string, body: Json, d: Json): 
   if (method === 'PUT' && path === '/island/me/layout') {
     const next = body?.layout as IslandLayout;
     const days = new Set<string>([...Object.keys(d.trees), d.today.date]);
-    const problem = next ? layoutProblem(next, isl.layout.items, days) : 'No layout.';
+    const problem = next ? layoutProblem({ ...next, expand: next.expand ?? 0 }, isl.layout.items, days, expansionsOf(isl.layout)) : 'No layout.';
     if (problem) return fail(400, 'INVALID_LAYOUT', problem);
     isl.layout = next;
     touch();

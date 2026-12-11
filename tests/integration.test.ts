@@ -407,6 +407,22 @@ test("island: saving a layout places items and moves trees, within the rules", {
   assert.equal((await api("PUT", "/island/me/layout", me, { layout: notMine })).status, 400);
 });
 
+test("island: expanding costs leaves and can't be forged by saving", { skip }, async () => {
+  const me = await makeUser();
+  await grow(me, [[4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4]]); // 112 leaves
+  const first = await api("POST", "/island/me/expand", me);
+  assert.equal(first.status, 200);
+  assert.equal(first.body.layout.expand, 1);
+  assert.equal(first.body.leaves.balance, 72);
+  const second = await api("POST", "/island/me/expand", me); // 70 more
+  assert.equal(second.body.leaves.balance, 2);
+  assert.equal((await api("POST", "/island/me/expand", me)).body.error.code, "NOT_ENOUGH_LEAVES");
+  const forged = await api("PUT", "/island/me/layout", me, { layout: { ...second.body.layout, expand: 8 } });
+  assert.equal(forged.body.error.code, "INVALID_LAYOUT");
+  const kept = await api("PUT", "/island/me/layout", me, { layout: second.body.layout });
+  assert.equal(kept.body.layout.expand, 2);
+});
+
 test("island: visits, weekly likes and the best-islands board", { skip }, async () => {
   const ann = await makeUser({ name: "Ann" });
   const ben = await makeUser({ name: "Ben" });

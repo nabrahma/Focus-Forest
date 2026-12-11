@@ -11,6 +11,9 @@ import {
   islandScore,
   layoutProblem,
   leavesForDay,
+  MAX_EXPANSIONS,
+  expandCost,
+  expansionsOf,
   starterItems,
   treeSpecies,
   weekId,
@@ -146,6 +149,21 @@ export async function buyItem(userId: string, item: ItemId): Promise<{ uid: stri
   return { uid, island: await getMyIsland(userId) };
 }
 
+/** Buy one more ring of land. */
+export async function expandIsland(userId: string): Promise<MyIsland> {
+  const trees = await grownTrees(userId);
+  const island = await ensureIsland(userId, trees);
+  const layout = parseLayout(island.layout);
+  const level = expansionsOf(layout);
+  if (level >= MAX_EXPANSIONS) throw new IslandError("LIMIT_REACHED", "Your island is as wide as the sky allows.");
+  const cost = expandCost(level);
+  const balance = leavesEarned(trees) - island.leavesSpent;
+  if (balance < cost) throw new IslandError("NOT_ENOUGH_LEAVES", `Expanding costs ${cost} leaves; you have ${balance}.`);
+  const next: IslandLayout = { ...layout, expand: level + 1 };
+  await commit(userId, island.updatedAt, next, island.leavesSpent + cost, scoreOf(userId, trees, next).total);
+  return getMyIsland(userId);
+}
+
 /** Sell an item back for half its price. */
 export async function sellItem(userId: string, uid: string): Promise<MyIsland> {
   const trees = await grownTrees(userId);
@@ -178,7 +196,8 @@ export async function saveLayout(userId: string, next: IslandLayout): Promise<My
   const trees = await grownTrees(userId);
   const island = await ensureIsland(userId, trees);
   const owned: PlacedItem[] = parseLayout(island.layout).items;
-  const problem = layoutProblem(next, owned, await placeableDays(userId));
+  const current = parseLayout(island.layout);
+  const problem = layoutProblem({ ...next, expand: next.expand ?? 0 }, owned, await placeableDays(userId), current.expand ?? 0);
   if (problem) throw new IslandError("INVALID_LAYOUT", problem);
   await commit(userId, island.updatedAt, next, island.leavesSpent, scoreOf(userId, trees, next).total);
   return getMyIsland(userId);
