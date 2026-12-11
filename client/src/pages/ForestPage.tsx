@@ -17,7 +17,7 @@ import { Lock } from 'lucide-react';
 import { useStory } from '../story/useStory';
 import StoryDialog from '../story/StoryDialog';
 import MioPortrait from '../story/MioPortrait';
-import { CHAPTERS, type Chapter, type Line, chapterUnlocked } from '../story/story';
+import { CHAPTERS, type Chapter, type Line } from '../story/story';
 
 /**
  * Forest — your whole island to explore: drag to pan, scroll or pinch to
@@ -160,8 +160,9 @@ function StoryTab({ story, onPlay }: { story: ReturnType<typeof useStory>; onPla
       </div>
       <ol className="space-y-2">
         {CHAPTERS.map(c => {
-          const open = chapterUnlocked(c, story.progress);
-          const isNew = open && !story.seen.has(c.id);
+          const state = story.stateOf(c);
+          const open = state === 'read' || state === 'ready';
+          const isNew = state === 'ready';
           return (
             <li key={c.id}>
               <button
@@ -173,7 +174,8 @@ function StoryTab({ story, onPlay }: { story: ReturnType<typeof useStory>; onPla
                 <span className="min-w-0 flex-1">
                   <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-ink-muted">Chapter {c.n}</span>
                   <span className="block text-[17px] leading-tight truncate">{open ? c.title : '???'}</span>
-                  {!open && <span className="block text-[12px] text-ink-muted">{c.unlock}</span>}
+                  {state === 'after-session' && <span className="block text-[12px] text-cobalt">Goal reached · finish a focus session to hear it</span>}
+                  {state === 'locked' && <span className="block text-[12px] text-ink-muted">{c.unlock}</span>}
                 </span>
                 {isNew ? <span className="ff-chip bg-lime !h-6 ff-bob">New</span> : open ? <span className="font-mono text-[11px] text-cobalt">Replay ▸</span> : <Lock size={14} />}
               </button>

@@ -5,6 +5,8 @@ import { getErrorCode } from './apiError';
 import { useSessionStore } from '../stores/sessionStore';
 import { getDurations, SESSIONS_PER_SET } from './forest';
 import type { DailyTree, StreakData } from '../types';
+import { useAuthStore } from '../stores/authStore';
+import { noteFocusSession } from '../story/save';
 
 /**
  * Session engine — every transition in the focus loop lives here so the
@@ -115,6 +117,9 @@ export async function submitSession(taskStatus: 'completed' | 'carried' | 'none'
     queryClient.setQueryData<StreakData>(['stats', 'streak'], old =>
       old ? { ...old, currentStreak: res.streak.currentStreak, longestStreak: res.streak.longestStreak } : old
     );
+
+    // A finished session is what lets Mio tell the next chapter.
+    noteFocusSession(useAuthStore.getState().user?.id ?? 'guest');
 
     const completedInSet = s.completedInSet + 1;
     const longBreak = completedInSet >= SESSIONS_PER_SET;

@@ -11,9 +11,10 @@
  * ((i − j)·16, (i + j)·8); a tile's top face is a 32×16 diamond.
  */
 import {
-  Buf, C, SHADE, SPECIES, type Species, bayer, drawBench, drawBush, drawCabin, drawFlowers, drawGate, drawLantern, drawMushroom,
-  drawRock, drawSign, drawTree, drawTuft, hash2, hashStr, mulberry32, outline,
+  Buf, C, SHADE, SPECIES, type Species, bayer, drawBush, drawFlowers, drawMushroom,
+  drawRock, drawTree, drawTuft, hash2, hashStr, mulberry32, outline,
 } from './art.ts';
+import { drawBench, drawCabin, drawGate, drawLantern, drawSign } from './landmarks.ts';
 
 export const TILE_W = 32;
 export const TILE_H = 16;
@@ -89,14 +90,17 @@ export interface Landmark {
   blurb: string;
 }
 
+// Laid out along a path from the cabin's door (it faces +j): a stone lantern
+// on each side, the gate at its end facing the open sky. The signpost and the
+// bench stand off the cabin's right side, the pond behind its left.
 export const LANDMARKS: Landmark[] = [
   { id: 'cabin', kind: 'cabin', name: 'Cabin', i: 0, j: 0, need: {}, blurb: 'Home base. Every island starts here.' },
   { id: 'sign', kind: 'sign', name: 'Signpost', i: 1, j: -1, need: {}, blurb: 'Marks your island.' },
-  { id: 'lantern-a', kind: 'lantern', name: 'Stone lantern', i: 2, j: 1, need: { bestStreak: 3 }, blurb: 'Lit by a 3-day streak.' },
+  { id: 'lantern-a', kind: 'lantern', name: 'Stone lantern', i: 1, j: 2, need: { bestStreak: 3 }, blurb: 'Lit by a 3-day streak.' },
   { id: 'pond', kind: 'rock', name: 'Pond', i: -2, j: 0, need: { grownDays: 5 }, blurb: 'Dug after 5 days of focus.' },
-  { id: 'bench', kind: 'bench', name: 'Bench', i: -1, j: 2, need: { grownDays: 10 }, blurb: 'A place to rest, after 10 days.' },
-  { id: 'gate', kind: 'gate', name: 'Gate', i: 2, j: 2, need: { bestStreak: 7 }, blurb: 'Raised by a 7-day streak.' },
-  { id: 'lantern-b', kind: 'lantern', name: 'Second lantern', i: 1, j: 2, need: { grownDays: 20 }, blurb: 'Lit after 20 days of focus.' },
+  { id: 'bench', kind: 'bench', name: 'Bench', i: 3, j: -1, need: { grownDays: 10 }, blurb: 'A place to rest, after 10 days.' },
+  { id: 'gate', kind: 'gate', name: 'Gate', i: 0, j: 3, need: { bestStreak: 7 }, blurb: 'Raised by a 7-day streak.' },
+  { id: 'lantern-b', kind: 'lantern', name: 'Second lantern', i: -1, j: 2, need: { grownDays: 20 }, blurb: 'Lit after 20 days of focus.' },
 ];
 
 /** Pond tiles (unlocked with the 'pond' landmark). */
@@ -107,9 +111,9 @@ const POND: [number, number][] = [
   [-3, -1],
   [-3, 1],
 ];
-const PATH: [number, number][] = [[1, 1]];
+const PATH: [number, number][] = [[0, 1], [0, 2]];
 /** Kept clear so the cabin is always visible. */
-const LAWN: [number, number][] = [[1, 0], [0, 1]];
+const LAWN: [number, number][] = [[1, 0], [1, 1], [-1, 1], [2, 1]];
 
 export function isUnlocked(l: Landmark, p: Progress) {
   return (l.need.grownDays ?? 0) <= p.grownDays && (l.need.bestStreak ?? 0) <= p.bestStreak;
@@ -539,6 +543,8 @@ export interface Drawable {
   /** World pixel of the anchor (ground point). */
   x: number;
   y: number;
+  /** Draw-order key when it isn't y: big props sort by their front edge. */
+  depth?: number;
   plot?: Plot;
   prop?: Prop;
 }
@@ -551,10 +557,13 @@ export function drawables(world: World): Drawable[] {
   }
   for (const pr of world.props) {
     const c = tileCenter(pr.i, pr.j);
+    // Buildings stand centred on their tile (their anchor is the footprint's
+    // centre) but are drawn after anything behind their front edge.
     const big = pr.kind === 'cabin' || pr.kind === 'gate';
-    out.push({ kind: 'prop', x: c.x + (big ? 0 : pr.dx), y: c.y + (big ? 6 : pr.dy), prop: pr });
+    if (big) out.push({ kind: 'prop', x: c.x, y: c.y, depth: c.y + 8, prop: pr });
+    else out.push({ kind: 'prop', x: c.x + pr.dx, y: c.y + pr.dy, prop: pr });
   }
-  out.sort((a, b) => a.y - b.y || a.x - b.x);
+  out.sort((a, b) => (a.depth ?? a.y) - (b.depth ?? b.y) || a.x - b.x);
   return out;
 }
 

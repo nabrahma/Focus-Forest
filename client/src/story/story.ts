@@ -7,8 +7,9 @@
  * Trees here only grow from someone's focused time, and she can't give it to
  * herself. You can. Every session is rain for the roots.
  *
- * Chapters unlock with days grown and streaks, so the story moves exactly as
- * fast as the user's habit does.
+ * Pacing: a chapter needs its goal (days grown, a streak) AND a finished focus
+ * session since the last chapter was read. So the story is told one chapter
+ * at a time, each one a reward for sitting down to focus, never a binge.
  */
 import type { MioFace } from '../world/art';
 
@@ -41,13 +42,11 @@ export const CHAPTERS: Chapter[] = [
     unlock: 'From the start',
     lines: [
       { who: 'narrator', text: 'Above the clouds there were once a hundred floating islands. Their forests held them up.' },
-      { who: 'narrator', text: 'Then people stopped tending them. The forests thinned. The islands sank, one by one, into the white.' },
-      { who: 'mio', face: 'surprised', text: '…Hello? Is someone there? I can feel it — like a hand on the other side of the ground.' },
-      { who: 'mio', face: 'calm', text: 'I’m Mio. I woke up here with a seed pouch, a cabin, and my grandma’s journal. Nobody else.' },
-      { who: 'journal', text: '“Trees on Amagi do not drink water. They drink attention. Time given fully, without looking away.”' },
-      { who: 'mio', face: 'sad', text: 'I’ve tried. I sit with the seeds for hours, but my mind keeps drifting back to… everything. Nothing grows.' },
-      { who: 'mio', face: 'determined', text: 'But you’re focused, aren’t you? If you work — really work — I think the island can feel it.' },
-      { who: 'mio', face: 'smile', text: 'Will you help me? Just one session. Let’s see if a seed wakes up.' },
+      { who: 'narrator', text: 'Then people stopped paying attention to them. The forests thinned, and the islands sank into the white.' },
+      { who: 'mio', face: 'surprised', text: '…Hello? Someone’s there. I can feel you, like warmth coming up through the ground.' },
+      { who: 'mio', face: 'calm', text: 'I’m Mio. This is the last island. And the trees here don’t drink water.' },
+      { who: 'journal', text: '“Trees on Amagi drink attention. Time given fully, without looking away.”' },
+      { who: 'mio', face: 'determined', text: 'I can never sit still long enough for them. But you can. Focus with me for five seconds, and watch.' },
     ],
   },
   {
@@ -191,25 +190,23 @@ export function chapterUnlocked(c: Chapter, p: StoryProgress) {
   return (c.need.grownDays ?? 0) <= p.grownDays && (c.need.bestStreak ?? 0) <= p.bestStreak;
 }
 
-// ── Seen chapters (per user, this device) ────────────────────────────────────
-const key = (userId: string) => `ff-story-seen:${userId}`;
+// The save (seen chapters, tutorial, the focus gate) lives in ./save so the
+// session engine can open the gate without loading the whole script.
+export { STORY_EVENT, loadSave, markSeen, markTutorialDone, noteFocusSession, type StorySave } from './save';
+import type { StorySave } from './save';
 
-export function seenChapters(userId: string): Set<string> {
-  try {
-    return new Set(JSON.parse(localStorage.getItem(key(userId)) ?? '[]') as string[]);
-  } catch {
-    return new Set();
-  }
-}
+export type ChapterState = 'read' | 'ready' | 'after-session' | 'locked';
 
-export function markSeen(userId: string, id: string) {
-  const s = seenChapters(userId);
-  s.add(id);
-  try {
-    localStorage.setItem(key(userId), JSON.stringify([...s]));
-  } catch {
-    /* private mode — she'll just tell it again */
-  }
+/**
+ * Where a chapter stands. Chapters are read in order; the first unread one is
+ * 'ready' once its goal is met and a session has been finished since the last
+ * chapter ('after-session' until then). The prologue needs no session.
+ */
+export function chapterState(c: Chapter, p: StoryProgress, save: StorySave): ChapterState {
+  if (save.seen.includes(c.id)) return 'read';
+  const next = CHAPTERS.find(x => !save.seen.includes(x.id));
+  if (!chapterUnlocked(c, p) || next?.id !== c.id) return 'locked';
+  return c.n === 0 || save.focusSinceRead > 0 ? 'ready' : 'after-session';
 }
 
 // ── What Mio says right now ──────────────────────────────────────────────────
@@ -270,6 +267,19 @@ export const STAGE_CHEERS: Record<number, Line> = {
   2: { who: 'mio', face: 'joy', text: 'A sapling! It has branches now!' },
   3: { who: 'mio', face: 'surprised', text: 'It’s taller than me…!' },
   4: { who: 'mio', face: 'joy', text: 'A full tree!! You did it!' },
+};
+
+/** The tutorial, around the hold-to-focus demo. */
+export const TUTORIAL = {
+  hint: { who: 'mio', face: 'determined', text: 'Press and hold. That’s you, focusing. Let go and it stops.' } as Line,
+  paused: { who: 'mio', face: 'surprised', text: 'It stopped! See? It only grows while you’re here.' } as Line,
+  growing: { who: 'mio', face: 'joy', text: 'It’s drinking it in… keep holding!' } as Line,
+  outro: [
+    { who: 'mio', face: 'joy', text: 'A sapling! From five seconds of you!' },
+    { who: 'mio', face: 'calm', text: 'That was sped up, though. For real, every 25 minutes of focus grows the tree one stage: seed, sprout, sapling, young tree, full tree.' },
+    { who: 'mio', face: 'determined', text: 'And it only grows while you stay. Leave the app mid-session and it stops drinking.' },
+    { who: 'mio', face: 'smile', text: 'Four sessions make a full tree for the day, and every tree holds the island up a little more. Shall we plant a real one?' },
+  ] as Line[],
 };
 
 export const SPEAKER_NAMES: Record<Speaker, { name: string; jp: string }> = {
