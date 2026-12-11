@@ -114,17 +114,16 @@ const key = (i: number, j: number) => `${i},${j}`;
 export interface SpeciesInfo {
   id: Species;
   name: string;
-  kanji: string;
   need: { grownDays?: number; bestStreak?: number };
   unlock: string;
 }
 
 export const SPECIES_INFO: SpeciesInfo[] = [
-  { id: 'oak', name: 'Oak', kanji: '樫', need: {}, unlock: 'Always available' },
-  { id: 'pine', name: 'Pine', kanji: '松', need: {}, unlock: 'Always available' },
-  { id: 'birch', name: 'Birch', kanji: '樺', need: { grownDays: 3 }, unlock: 'Grow 3 days to unlock' },
-  { id: 'maple', name: 'Maple', kanji: '楓', need: { grownDays: 10 }, unlock: 'Grow 10 days to unlock' },
-  { id: 'palm', name: 'Palm', kanji: '椰', need: { bestStreak: 7 }, unlock: 'Reach a 7-day streak to unlock' },
+  { id: 'oak', name: 'Oak', need: {}, unlock: 'Always available' },
+  { id: 'pine', name: 'Pine', need: {}, unlock: 'Always available' },
+  { id: 'birch', name: 'Birch', need: { grownDays: 3 }, unlock: 'Grow 3 days to unlock' },
+  { id: 'maple', name: 'Maple', need: { grownDays: 10 }, unlock: 'Grow 10 days to unlock' },
+  { id: 'palm', name: 'Palm', need: { bestStreak: 7 }, unlock: 'Reach a 7-day streak to unlock' },
 ];
 
 export function speciesUnlocked(s: SpeciesInfo, p: Progress) {

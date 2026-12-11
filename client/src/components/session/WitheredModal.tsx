@@ -9,7 +9,7 @@ export default function WitheredModal() {
   const close = () => set({ witheredAt: null });
 
   return (
-    <Modal open={witheredAt !== null} onClose={close} width={440} eyebrow="Deep Focus" title="Your tree wilted" kanji="枯">
+    <Modal open={witheredAt !== null} onClose={close} width={440} eyebrow="Deep Focus" title="Your tree wilted">
       <div className="flex flex-col items-center text-center">
         <div className="ff-grid border-[3px] border-ink w-full flex justify-center pt-2"><PixelTree stage={3} withered scale={3} animated={false} /></div>
         <p className="text-[16px] text-ink-soft mt-4 max-w-sm">

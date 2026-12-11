@@ -20,11 +20,11 @@ import { preloadAllPages, preloadRoute } from '../../routes';
 import { isDevMode } from '../../dev/devMode';
 
 /** The whole app: four places, nothing else. */
-export const NAV: { to: string; label: string; kanji: string; icon: NavIconName; end?: boolean }[] = [
-  { to: '/', label: 'Focus', kanji: '集中', icon: 'timer', end: true },
-  { to: '/forest', label: 'Forest', kanji: '森', icon: 'forest' },
-  { to: '/ranks', label: 'Ranks', kanji: '順位', icon: 'ranks' },
-  { to: '/me', label: 'Me', kanji: '私', icon: 'me' },
+export const NAV: { to: string; label: string; icon: NavIconName; end?: boolean }[] = [
+  { to: '/', label: 'Focus', icon: 'timer', end: true },
+  { to: '/forest', label: 'Forest', icon: 'forest' },
+  { to: '/ranks', label: 'Ranks', icon: 'ranks' },
+  { to: '/me', label: 'Me', icon: 'me' },
 ];
 
 /** Warm a page's code and data as soon as the pointer or focus heads its way. */
@@ -95,9 +95,6 @@ function TopBar({ dev }: { dev: boolean }) {
             <NavLink key={item.to} to={item.to} end={item.end} {...prefetch(item.to)} className="ff-key">
               <Sprite buf={drawNavIcon(item.icon)} scale={2} className="-my-1" />
               <span>{item.label}</span>
-              <span className="text-[12px] text-ink-muted" aria-hidden>
-                {item.kanji}
-              </span>
             </NavLink>
           ))}
         </nav>

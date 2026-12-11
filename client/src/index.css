@@ -77,9 +77,6 @@
   .ff-num {
     @apply font-dot tabular-nums leading-none;
   }
-  .ff-kanji {
-    @apply font-dot leading-none;
-  }
   .ff-link {
     @apply font-mono text-[12px] font-bold text-cobalt underline underline-offset-4 decoration-2 hover:text-cobalt-deep disabled:opacity-40 disabled:no-underline;
   }

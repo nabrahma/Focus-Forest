@@ -18,7 +18,7 @@ const outline = (s: number) =>
  * portrait standing on the box (fully opaque) whenever she is the one talking.
  * Click, Space or Enter finishes the line, then advances. Esc skips.
  */
-export default function StoryDialog({ open, title, kanji, lines, onClose }: { open: boolean; title?: string; kanji?: string; lines: Line[]; onClose: () => void }) {
+export default function StoryDialog({ open, title, lines, onClose }: { open: boolean; title?: string; lines: Line[]; onClose: () => void }) {
   const [i, setI] = useState(0);
   const [shown, setShown] = useState(0);
   const [small, setSmall] = useState(() => typeof window !== 'undefined' && window.innerWidth < 640);
@@ -106,7 +106,7 @@ export default function StoryDialog({ open, title, kanji, lines, onClose }: { op
             {/* chapter title, above the box on the left */}
             {title && (
               <div className="absolute left-0 font-dot text-[13px] sm:text-[15px] text-paper" style={{ bottom: 'calc(100% + 34px)' }}>
-                {title} {kanji && <span className="text-lime">{kanji}</span>}
+                {title}
               </div>
             )}
 
@@ -166,7 +166,6 @@ export default function StoryDialog({ open, title, kanji, lines, onClose }: { op
               <div className="absolute -top-[22px] left-3 sm:left-5 flex items-center h-[38px] pl-3 pr-7 bg-ink" style={{ clipPath: 'polygon(0 0, calc(100% - 18px) 0, 100% 100%, 0 100%)' }}>
                 <span className={cx('font-dot text-[17px] sm:text-[19px] tracking-[0.12em] uppercase', mio ? 'text-lime' : who === 'sora' ? 'text-cobalt-light' : 'text-paper-3')}>
                   {name.name || 'Narration'}
-                  {name.jp && <span className="ml-2 normal-case tracking-normal text-paper-4">{name.jp}</span>}
                 </span>
               </div>
             </div>

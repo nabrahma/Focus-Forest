@@ -157,7 +157,7 @@ function Tooltip({ hit, x, y }: { hit: Hit; x: number; y: number }) {
     title = p.today ? 'Today' : `Day ${p.n} · ${shortDate(p.date)}`;
     sub = p.today && p.stage === 0 ? 'Start a session to plant it' : cardTitle(p).full;
   } else if (hit.companion) {
-    title = 'Mio ミオ';
+    title = 'Mio';
     sub = 'Tap to talk';
   } else if (hit.prop) {
     const item = hit.prop.item ? CATALOG_BY_ID[hit.prop.item] : null;

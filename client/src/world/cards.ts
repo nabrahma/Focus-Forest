@@ -1,6 +1,6 @@
 /**
  * Day cards — every day you focus becomes a collectible poster card, drawn
- * pixel by pixel on a canvas: a header with the tree's name (and its kanji),
+ * pixel by pixel on a canvas: a header with the tree's name,
  * a lime band with the day's equation, the day's island chunk on blueprint
  * grid, and a "loading" bar for how far the tree grew. The same canvas is
  * shown in the app and exported for sharing, so they never drift apart.
@@ -37,17 +37,17 @@ export function rarityOf(d: { stage: number; glowLevel: number }): Rarity {
   return RARITIES[0];
 }
 
-/** Big word, small word, kanji — e.g. "Full" / "tree" / 樹. */
+/** Big word and small word — e.g. "Full" / "tree". */
 export function cardTitle(p: { stage: number; glow: number; withered?: boolean }) {
-  let t: { big: string; small: string; kanji: string };
-  if (p.withered) t = { big: 'Wilted', small: 'tree', kanji: '枯' };
-  else if (p.stage <= 0) t = { big: 'Seed', small: 'planted', kanji: '種' };
-  else if (p.stage === 1) t = { big: 'Sprout', small: '', kanji: '芽' };
-  else if (p.glow >= 4 && p.stage >= 3) t = { big: 'Moon', small: 'blossom', kanji: '月' };
-  else if (p.glow >= 3) t = { big: 'Bloom', small: p.stage >= 4 ? 'tree' : 'sapling', kanji: '花' };
-  else if (p.stage === 2) t = { big: 'Sapling', small: '', kanji: '苗' };
-  else if (p.stage === 3) t = { big: 'Young', small: 'tree', kanji: '木' };
-  else t = { big: 'Full', small: 'tree', kanji: '樹' };
+  let t: { big: string; small: string };
+  if (p.withered) t = { big: 'Wilted', small: 'tree' };
+  else if (p.stage <= 0) t = { big: 'Seed', small: 'planted' };
+  else if (p.stage === 1) t = { big: 'Sprout', small: '' };
+  else if (p.glow >= 4 && p.stage >= 3) t = { big: 'Moon', small: 'blossom' };
+  else if (p.glow >= 3) t = { big: 'Bloom', small: p.stage >= 4 ? 'tree' : 'sapling' };
+  else if (p.stage === 2) t = { big: 'Sapling', small: '' };
+  else if (p.stage === 3) t = { big: 'Young', small: 'tree' };
+  else t = { big: 'Full', small: 'tree' };
   return { ...t, full: t.small ? `${t.big} ${t.small}` : t.big };
 }
 
@@ -104,7 +104,7 @@ function measure(s: string) {
   return Math.ceil(m.measureText(s).width) + 2;
 }
 
-export async function fontsReady(sample = 'Aa樹') {
+export async function fontsReady(sample = 'Aa') {
   try {
     await document.fonts.load(`16px ${FONT}`, sample);
   } catch {
@@ -137,7 +137,7 @@ export interface CardInput {
 /** Draw a card at native size (CARD_W × CARD_H). */
 export async function renderCard({ day, n, minutes, seed, today }: CardInput): Promise<HTMLCanvasElement> {
   const t = cardTitleForDay(day, today);
-  await fontsReady(`${t.full}${t.kanji}0123456789%#=+·`);
+  await fontsReady(`${t.full}0123456789%#=+·`);
   const cv = document.createElement('canvas');
   cv.width = CARD_W;
   cv.height = CARD_H;
@@ -154,10 +154,9 @@ export async function renderCard({ day, n, minutes, seed, today }: CardInput): P
   fill(0, 0, W, H, C.INK);
   fill(2, 2, W - 4, H - 4, C.PAPER);
 
-  // ── header: big name + kanji
-  const bigScale = measure(t.big) * 2 <= W - 16 - 40 ? 2 : 1;
+  // ── header: big name
+  const bigScale = measure(t.big) * 2 <= W - 16 ? 2 : 1;
   text(ctx, t.big, 9, 6, C.INK, bigScale);
-  text(ctx, t.kanji, W - 8, 6, C.INK, 2, 'right');
   const rarity = rarityOf(day);
   const sub = `${t.small ? t.small + ' ' : ''}${cardNumber(n)}`;
   text(ctx, sub, 9, 40, C.INK);

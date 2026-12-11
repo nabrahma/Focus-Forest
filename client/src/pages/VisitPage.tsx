@@ -73,9 +73,6 @@ export default function VisitPage() {
                 <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-cobalt">Visiting</div>
                 <div className="text-[24px] leading-tight truncate">{data.isMe ? 'Your island' : `${data.owner.name}’s island`}</div>
               </div>
-              <span className="ff-kanji text-[30px]" aria-hidden>
-                訪
-              </span>
             </div>
             <Band>
               {data.trees.length} trees + {data.layout.items.filter(i => i.at).length} decorations = {data.score.total} points

@@ -53,7 +53,7 @@ export default function ResultModal() {
     : 'Keep going — golden sessions make it shine.';
 
   return (
-    <Modal open onClose={dismissResult} width={480} eyebrow={treeDone ? 'Tree complete' : `Session ${completedInSet || 4} of 4`} title={headline} kanji={treeDone ? '樹' : '成長'}>
+    <Modal open onClose={dismissResult} width={480} eyebrow={treeDone ? 'Tree complete' : `Session ${completedInSet || 4} of 4`} title={headline}>
       <div className="flex flex-col items-center text-center">
         <div className="relative ff-grid border-[3px] border-ink w-full flex items-end justify-center h-[214px]">
           <PixelTree

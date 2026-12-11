@@ -96,17 +96,16 @@ export function Panel({ flat, padded = true, className, children, ...rest }: Pan
 export const Card = Panel;
 
 /**
- * Poster header: a big title with its kanji, and a lime band underneath with
+ * Poster header: a big title, and a lime band underneath with
  * the one line that matters — like the top of a risograph poster.
  */
-export function PosterHead({ title, kanji, band, right, className }: { title: ReactNode; kanji?: string; band?: ReactNode; right?: ReactNode; className?: string }) {
+export function PosterHead({ title, band, right, className }: { title: ReactNode; band?: ReactNode; right?: ReactNode; className?: string }) {
   return (
     <div className={cx('ff-panel-flat', className)}>
       <div className="flex items-start justify-between gap-4 px-4 sm:px-5 pt-3 pb-2.5">
         <h1 className="ff-title min-w-0">{title}</h1>
         <div className="flex items-center gap-3 shrink-0">
           {right}
-          {kanji && <span className="ff-kanji text-[34px] sm:text-[44px]" aria-hidden>{kanji}</span>}
         </div>
       </div>
       {band && <Band>{band}</Band>}
@@ -343,7 +342,6 @@ interface ModalProps {
   onClose?: () => void;
   title?: ReactNode;
   eyebrow?: ReactNode;
-  kanji?: string;
   children: ReactNode;
   width?: number;
   dismissible?: boolean;
@@ -352,7 +350,7 @@ interface ModalProps {
   bare?: boolean;
 }
 
-export function Modal({ open, onClose, title, eyebrow, kanji, children, width = 480, dismissible = true, footer, bare }: ModalProps) {
+export function Modal({ open, onClose, title, eyebrow, children, width = 480, dismissible = true, footer, bare }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -423,7 +421,6 @@ export function Modal({ open, onClose, title, eyebrow, kanji, children, width = 
                       {eyebrow && <div className="ff-label text-cobalt mb-1.5">{eyebrow}</div>}
                       {title && <h2 className="font-dot text-[26px] sm:text-[28px] leading-none">{title}</h2>}
                     </div>
-                    {kanji && <span className="ff-kanji text-[30px] shrink-0" aria-hidden>{kanji}</span>}
                   </div>
                 )}
                 <div className="px-5 sm:px-6 py-5">{children}</div>

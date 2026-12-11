@@ -123,10 +123,7 @@ function Identity() {
           <Stat label="Sessions" value={summary.sessions} />
         </div>
       )}
-      <div className="flex items-center justify-between gap-3 px-4 py-3 border-t-[3px] border-ink">
-        <span className="ff-kanji text-[30px] leading-none" aria-hidden>
-          私
-        </span>
+      <div className="flex items-center justify-end gap-3 px-4 py-3 border-t-[3px] border-ink">
         <Button variant="secondary" size="sm" icon={<LogOut size={14} />} onClick={() => useAuthStore.getState().logout()}>
           Log out
         </Button>
@@ -167,12 +164,7 @@ function Settings() {
 
   return (
     <section className="ff-panel p-4 sm:px-5 min-h-0 md:overflow-y-auto">
-      <div className="flex items-end justify-between">
-        <h2 className="ff-h2">Settings</h2>
-        <span className="text-[18px] text-ink-muted" aria-hidden>
-          設定
-        </span>
-      </div>
+      <h2 className="ff-h2">Settings</h2>
       <div className="divide-y-2 divide-ink/15">
         <Row title="Private mode" body="Hide your name and trees from the global board. Your squads still see you.">
           <Toggle checked={user.isPrivate} onChange={togglePrivate} label="Private mode" disabled={savingPrivacy} />
