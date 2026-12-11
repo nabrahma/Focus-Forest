@@ -10,6 +10,7 @@ import { stageName, POINTS_PER_TREE, todayStr } from '../../lib/forest';
 import { useAuthStore } from '../../stores/authStore';
 import { speciesOf } from '../../world/world';
 import { hashStr } from '../../world/art';
+import { openGrowthGuide } from '../garden/GrowthGuide';
 
 /**
  * Growth reveal — shown after every logged session. The tree pops into its new
@@ -50,7 +51,15 @@ export default function ResultModal() {
     <Modal open onClose={dismissResult} width={480} eyebrow={treeDone ? 'Tree complete' : `Session ${completedInSet || 4} of 4`} title={headline} kanji={treeDone ? '樹' : '成長'}>
       <div className="flex flex-col items-center text-center">
         <div className="relative ff-grid border-[3px] border-ink w-full flex items-end justify-center h-[214px]">
-          <PixelTree stage={after.stage} glow={after.glowLevel} species={speciesOf({ date: todayStr(), species: result.species }, hashStr(userId))} scale={3} growKey={`grow-${after.stage}-${after.stageProgress}`} />
+          <PixelTree
+            stage={after.stage}
+            growth={Math.min(4, Math.max(0.35, after.stageProgress))}
+            seed={hashStr(todayStr()) % 997}
+            glow={after.glowLevel}
+            species={speciesOf({ date: todayStr(), species: result.species }, hashStr(userId))}
+            scale={3}
+            growKey={`grow-${after.stage}-${after.stageProgress}`}
+          />
           {(stagedUp || golden) && <GrowthFloat label={`+${delta}`} golden={golden} />}
         </div>
 
@@ -70,6 +79,9 @@ export default function ResultModal() {
               </span>
             </div>
             <StageBar value={after.stageProgress} />
+            <button type="button" onClick={openGrowthGuide} className="ff-link !text-[13px] mt-2">
+              How growth points work ?
+            </button>
           </div>
 
           {streakIncreased && (

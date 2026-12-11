@@ -769,37 +769,51 @@ export function drawBush(seedN: number): Buf {
 
 // ── Sky & critters ───────────────────────────────────────────────────────────
 /** Puffy poster cloud: paper top, cobalt-stippled underside, inked bottom edge. */
-export function drawCloud(seedN: number, big = false): Buf {
+/**
+ * A cumulus: a row of puffs on a flat base, each puff lit as its own sphere
+ * from the upper left inside the cloud's overall volume, so the tops catch
+ * white light and the underside falls into a cool shade. No outline (clouds
+ * are soft), just a flat shaded base.
+ * `far` clouds use only the shade ramp, for depth.
+ */
+export function drawCloud(seedN: number, big = false, far = false): Buf {
   const rand = mulberry32(seedN * 101 + 9);
-  const w = big ? 64 : 40;
-  const h = big ? 24 : 16;
+  const w = big ? 72 : 46;
+  const h = big ? 30 : 20;
   const b = new Buf(w, h);
-  const base = h - 4;
+  const base = h - 3;
   const puffs: Clump[] = [];
-  const n = big ? 6 : 4;
+  const n = big ? 7 : 5;
   for (let i = 0; i < n; i++) {
     const t = (i + 0.5) / n;
-    const r = (big ? 7 : 4.5) + rand() * (big ? 5 : 3) * (1 - Math.abs(t - 0.5));
-    puffs.push({ x: 5 + t * (w - 10), y: base - r * 0.55, r });
+    const hump = 1 - Math.abs(t - 0.45) * 1.7; // tallest a little left of centre
+    const r = (big ? 6 : 4) + Math.max(0, hump) * (big ? 7 : 5) + rand() * 2.5;
+    puffs.push({ x: 4 + t * (w - 8) + (rand() - 0.5) * 3, y: base - r * 0.7, r });
   }
+  const ramp = far ? [C.PAPER3, C.PAPER3, C.PAPER2, C.PAPER2] : [C.PAPER3, C.PAPER2, C.PAPER, C.WHITE];
   for (let y = 0; y <= base; y++)
     for (let x = 0; x < w; x++) {
-      if (!puffs.some(p => Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) <= p.r)) continue;
-      const fromBottom = base - y;
-      let c: number = C.PAPER;
-      if (fromBottom <= 1) c = C.PAPER2;
-      if (fromBottom === 0 && (x + y) % 2 === 0) c = C.COBL;
-      b.set(x, y, c);
-    }
-  // ink only along the bottom edge, like the reference poster
-  for (let x = 0; x < w; x++) {
-    for (let y = h - 1; y >= 0; y--) {
-      if (b.get(x, y)) {
-        b.set(x, y + 1, C.INK);
-        break;
+      const px = x + 0.5;
+      const py = y + 0.5;
+      let best = -Infinity;
+      for (const p of puffs) {
+        const dx = (px - p.x) / p.r;
+        const dy = (py - p.y) / p.r;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > 1) continue;
+        // each puff's own sphere light, upper left
+        const l = -0.55 * dx - 0.75 * dy + 0.5 * Math.sqrt(1 - d2);
+        if (l > best) best = l;
       }
+      if (best === -Infinity) continue;
+      // the base of the cloud is always in shade
+      const lift = (base - y) / (big ? 12 : 8);
+      const v = Math.min(1, Math.max(0, 0.35 + best * 0.55 + Math.min(lift, 1) * 0.25 - (base - y < 2 ? 0.35 : 0)));
+      b.set(x, y, ramp[Math.min(3, Math.floor(v * 4))]);
     }
-  }
+  cleanOrphans(b);
+  // a flat, shaded underside: one solid row, no line or dots
+  for (let x = 0; x < w; x++) if (b.get(x, base)) b.set(x, base + 1, C.PAPER3);
   b.ax = 0;
   b.ay = 0;
   return b;
@@ -827,10 +841,36 @@ export function drawSparkle(frame: number): Buf {
 }
 
 /** Bouncing marker over today's plot. */
+/** 3x5 capitals for tiny labels. */
+const MINI: Record<string, string[]> = {
+  T: ['###', '.#.', '.#.', '.#.', '.#.'],
+  O: ['###', '#.#', '#.#', '#.#', '###'],
+  D: ['##.', '#.#', '#.#', '#.#', '##.'],
+  A: ['.#.', '#.#', '###', '#.#', '#.#'],
+  Y: ['#.#', '#.#', '.#.', '.#.', '.#.'],
+};
+
+/**
+ * Today's marker: a lime "TODAY" plate on a pointer, so a new player sees at
+ * once which tree is theirs to grow. Lit top edge, ink letters, outline.
+ */
 export function drawMarker(): Buf {
-  const b = new Buf(11, 12);
-  b.pattern(['aaaaaaaaa', 'abbbbbbbc', 'abbbbbbbc', '.cbbbbbc.', '..cbbbc..', '...cbc...', '....c....'], 1, 1, { a: C.LIMEL, b: C.LIME, c: C.LIMED });
+  const word = 'TODAY';
+  const w = word.length * 4 + 5; // 3px letters, 1px gaps, 3px padding
+  const b = new Buf(w + 2, 15);
+  const pw = w;
+  // plate
+  for (let y = 0; y < 9; y++)
+    for (let x = 0; x < pw; x++) b.set(1 + x, 1 + y, y === 0 ? C.LIMEL : y === 8 ? C.LIMED : C.LIME);
+  [...word].forEach((ch, k) =>
+    MINI[ch].forEach((row, y) => [...row].forEach((c, x) => c === '#' && b.set(4 + k * 4 + x, 3 + y, C.INK)))
+  );
+  // pointer
+  const mid = 1 + Math.floor(pw / 2);
+  for (let k = 0; k < 4; k++) for (let x = -3 + k; x <= 3 - k; x++) b.set(mid + x, 10 + k, k === 0 ? C.LIMED : C.LIME);
   outline(b);
+  b.ax = mid;
+  b.ay = b.h - 1;
   return b;
 }
 
@@ -860,7 +900,8 @@ function ellipse(b: Buf, cx: number, cy: number, rx: number, ry: number, c: numb
  * conventions of handheld-RPG overworld sprites, in this palette.
  */
 export function drawMio(pose: MioPose, frame: 0 | 1 = 0): Buf {
-  const b = new Buf(18, 27);
+  // 22 wide so the watering can's spout has room on the right
+  const b = new Buf(22, 27);
   const cx = 9;
   const sit = pose === 'sit';
   const bob = (pose === 'idle' || sit) && frame ? 1 : 0;

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { TREE_H, TREE_W, drawTree, type Species } from '../../world/art';
+import { TREE_H, TREE_W, drawTree, quantizeGrowth, type Species } from '../../world/art';
 import { bufToCanvas } from '../../world/canvas';
 import { cx } from '../ui';
 
@@ -10,11 +10,12 @@ import { cx } from '../ui';
  */
 const urls = new Map<string, string>();
 
-export function treeURL(o: { stage: number; glow?: number; withered?: boolean; species?: Species; seed?: number }) {
-  const k = `${o.species ?? 'oak'}:${o.stage}:${o.glow ?? 0}:${o.withered ? 1 : 0}:${o.seed ?? 3}`;
+export function treeURL(o: { stage: number; glow?: number; withered?: boolean; species?: Species; seed?: number; growth?: number }) {
+  const g = o.growth === undefined ? '' : quantizeGrowth(o.growth);
+  const k = `${o.species ?? 'oak'}:${o.stage}:${o.glow ?? 0}:${o.withered ? 1 : 0}:${o.seed ?? 3}:${g}`;
   let u = urls.get(k);
   if (!u) {
-    u = bufToCanvas(drawTree({ species: o.species ?? 'oak', stage: o.stage, glow: o.glow, withered: o.withered, seed: o.seed ?? 3 })).toDataURL();
+    u = bufToCanvas(drawTree({ species: o.species ?? 'oak', stage: o.stage, glow: o.glow, withered: o.withered, seed: o.seed ?? 3, growth: o.growth })).toDataURL();
     urls.set(k, u);
   }
   return u;
@@ -25,6 +26,10 @@ interface Props {
   glow?: number;
   withered?: boolean;
   species?: Species;
+  /** Continuous growth 0–4 (as in the grove), instead of the whole stage. */
+  growth?: number;
+  /** Shape seed; pass the island's (hashStr(date) % 997) to draw the same tree. */
+  seed?: number;
   /** Whole-number multiple of the 48×60 sprite. */
   scale?: number;
   /** Gentle idle bob. */
@@ -35,9 +40,9 @@ interface Props {
   alt?: string;
 }
 
-export default function PixelTree({ stage, glow = 0, withered, species = 'oak', scale = 3, animated = true, growKey, className, alt }: Props) {
+export default function PixelTree({ stage, glow = 0, withered, species = 'oak', growth, seed, scale = 3, animated = true, growKey, className, alt }: Props) {
   const s = Math.max(0, Math.min(4, Math.floor(stage)));
-  const src = useMemo(() => treeURL({ stage: s, glow, withered, species }), [s, glow, withered, species]);
+  const src = useMemo(() => treeURL({ stage: s, glow, withered, species, growth, seed }), [s, glow, withered, species, growth, seed]);
   return (
     <img
       key={growKey}

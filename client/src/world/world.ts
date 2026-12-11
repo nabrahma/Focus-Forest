@@ -28,6 +28,8 @@ export interface DayInput {
   bare: boolean;
   /** Species the user planted; null/unknown falls back to one derived from the date. */
   species?: string | null;
+  /** Continuous growth 0–4 (today's tree), so it looks as it did in the grove. */
+  growth?: number;
 }
 
 export interface Plot {
@@ -211,6 +213,7 @@ export function buildWorld(days: DayInput[], today: string, progress: Progress, 
       species: speciesOf(d, seed),
       withered,
       today: d.date === today,
+      growth: d.growth,
       seed: hashStr(d.date) % 997,
       n: n + 1,
       dx: Math.round((hash2(c.i, c.j, seed + 21) - 0.5) * 8),
