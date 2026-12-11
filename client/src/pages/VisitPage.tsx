@@ -11,7 +11,7 @@ import WorldView from '../world/WorldView';
 import { buildWorld } from '../world/world';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { Leaves } from '../components/island/BuildPanel';
-import { Stamp } from '../components/pixel/Stamp';
+import { Stamp, Tape } from '../components/pixel/Decor';
 
 /**
  * Visiting someone's island: walk around it (read-only), see how it scores,
@@ -62,12 +62,13 @@ export default function VisitPage() {
 
   return (
     <div className="relative" style={{ minHeight: 'calc(100dvh - var(--ff-top) - var(--ff-bottom))' }}>
-      <WorldView world={world} label={data ? `${data.owner.name}'s island` : 'An island'} className="absolute inset-0" insets={mobile ? { top: 150, bottom: 150 } : { top: 60, left: 380 }} />
-      <div className={cx('absolute z-10 top-3 left-3 sm:top-5 sm:left-5', mobile ? 'right-3' : 'w-[340px]')}>
+      <WorldView world={world} label={data ? `${data.owner.name}'s island` : 'An island'} className="absolute inset-0" insets={mobile ? { top: 150, bottom: 150 } : { top: 60, left: 430 }} />
+      <div className={cx('absolute z-10 top-3 left-3 sm:top-5 sm:left-5', mobile ? 'right-3' : 'w-[390px]')}>
         {isLoading || !data ? (
           <Skeleton className="h-40" />
         ) : (
-          <div className="ff-panel">
+          <div className="ff-panel relative">
+            <Tape />
             <div className="flex items-center gap-3 px-4 pt-3 pb-3">
               <Avatar name={data.owner.name} url={data.owner.avatarUrl} size={52} />
               <div className="min-w-0 flex-1">

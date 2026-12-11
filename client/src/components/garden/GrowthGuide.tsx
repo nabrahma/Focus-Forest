@@ -6,6 +6,7 @@ import { drawNavIcon } from '../../world/icons';
 import { POINTS_PER_TREE, STAGE_NAMES, growthPreview } from '../../lib/forest';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { LEAVES_FULL_TREE } from '../../../../src/shared/island';
+import { Pin } from '../pixel/Decor';
 
 /**
  * "How growing works": the point system on one card, with the five stages
@@ -60,7 +61,7 @@ export default function GrowthGuide({ open, onClose }: { open: boolean; onClose:
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-3">
+        <div className="grid sm:grid-cols-2 gap-x-3 gap-y-6 pt-3">
           <Rule n="1" title="25 minutes of focus = 1 growth">
             Growth is your focused time. {POINTS_PER_TREE} growth makes today's tree a full tree.
             <span className="mt-2 grid grid-cols-4 gap-1">
@@ -114,9 +115,12 @@ export default function GrowthGuide({ open, onClose }: { open: boolean; onClose:
   );
 }
 
+const PIN_TONES = ['lime', 'cobalt', 'rose'] as const;
+
 function Rule({ n, title, children }: { n: string; title: string; children: React.ReactNode }) {
   return (
-    <div className="border-[3px] border-ink bg-white/60 p-3">
+    <div className="relative border-[3px] border-ink bg-white/60 p-3">
+      <Pin tone={PIN_TONES[(Number(n) - 1) % PIN_TONES.length]} />
       <div className="flex items-center gap-2">
         <span className="w-6 h-6 shrink-0 bg-lime border-2 border-ink flex items-center justify-center ff-num text-[14px]">{n}</span>
         <span className="text-[17px] leading-tight">{title}</span>

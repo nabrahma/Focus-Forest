@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { NavIconName } from '../../world/icons';
-import { Stamp } from '../pixel/Stamp';
+import { Stamp, Tape } from '../pixel/Decor';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, animate, motion, useInView } from 'framer-motion';
 import { X } from 'lucide-react';
@@ -103,7 +103,8 @@ export const Card = Panel;
  */
 export function PosterHead({ title, icon, band, right, className }: { title: ReactNode; icon?: NavIconName; band?: ReactNode; right?: ReactNode; className?: string }) {
   return (
-    <div className={cx('ff-panel-flat', className)}>
+    <div className={cx('ff-panel-flat relative', className)}>
+      <Tape />
       <div className="flex items-start justify-between gap-4 px-4 sm:px-5 pt-3 pb-2.5">
         <h1 className="ff-title min-w-0">{title}</h1>
         <div className="flex items-center gap-3 shrink-0">

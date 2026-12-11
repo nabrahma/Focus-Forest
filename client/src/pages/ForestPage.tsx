@@ -20,7 +20,7 @@ import StoryDialog from '../story/StoryDialog';
 import MioPortrait from '../story/MioPortrait';
 import { CHAPTERS, type Chapter, type Line } from '../story/story';
 import Sprite from '../components/pixel/Sprite';
-import { Stamp } from '../components/pixel/Stamp';
+import { Awning, Clip, Stamp, Tail, Tape } from '../components/pixel/Decor';
 import { drawNavIcon, type NavIconName } from '../world/icons';
 
 /**
@@ -86,7 +86,8 @@ export default function ForestPage() {
         onCompanion={talk}
       >
         <div className="absolute z-10 top-3 left-3 sm:top-5 sm:left-5 max-w-[calc(100%-24px)] pointer-events-none">
-          <div className="ff-panel pointer-events-auto">
+          <div className="ff-panel relative pointer-events-auto">
+            <Tape />
             <div className="flex items-start justify-between gap-6 px-4 pt-2.5 pb-2">
               <div className="ff-title !text-[30px] sm:!text-[40px]">{building ? 'Build mode' : 'My forest'}</div>
               <Stamp icon={building ? 'hammer' : 'forest'} tone={building ? 'cobalt' : 'lime'} tilt={4} className="-mt-0.5 -mb-1" />
@@ -125,8 +126,9 @@ export default function ForestPage() {
         )}
       </WorldView>
 
-      <aside className={cx(mobile ? 'relative z-10 px-3 pt-3 -mt-6 pb-[calc(var(--ff-bottom)+16px)]' : 'absolute z-10 top-5 right-5 bottom-14 w-[420px] flex flex-col')}>
-        <section className={cx('ff-panel flex flex-col', !mobile && 'max-h-full min-h-0')}>
+      <aside className={cx(mobile ? cx('relative z-10 px-3 -mt-6 pb-[calc(var(--ff-bottom)+16px)]', building ? 'pt-12' : 'pt-10') : cx('absolute z-10 right-5 bottom-14 w-[420px] flex flex-col', building ? 'top-12' : 'top-11'))}>
+        <section className={cx('ff-panel relative flex flex-col', !mobile && 'max-h-full min-h-0')}>
+          {building ? <Awning /> : <Clip />}
           {building ? (
             <div className="px-4 pt-3 pb-3 border-b-[3px] border-ink flex items-center justify-between gap-3">
               <span className="flex items-center gap-2.5">
@@ -193,7 +195,10 @@ function StoryTab({ story, onPlay }: { story: ReturnType<typeof useStory>; onPla
     <div>
       <div className="flex items-end gap-3 mb-4">
         <MioPortrait face={story.line.face ?? 'smile'} scale={1} />
-        <div className="ff-panel-flat px-3 py-2 text-[14px] leading-snug flex-1">{story.line.text}</div>
+        <div className="ff-panel-flat relative ml-3 px-3 py-2 text-[14px] leading-snug flex-1">
+          <Tail bottom={8} />
+          {story.line.text}
+        </div>
       </div>
       <ol className="space-y-2">
         {CHAPTERS.map(c => {
