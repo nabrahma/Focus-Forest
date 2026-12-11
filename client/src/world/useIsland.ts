@@ -1,0 +1,46 @@
+import { useMemo } from 'react';
+import { useStreak, useTreeCalendar, useTreeToday } from '../hooks/useForestData';
+import { useAuthStore } from '../stores/authStore';
+import { todayStr } from '../lib/forest';
+import { type DayInput, type Progress, buildWorld } from './world';
+
+/**
+ * The user's island, built from their whole tree history. `liveStage`
+ * overrides today's tree while a session is running, so it grows on screen.
+ */
+export function useIsland(live?: { stage: number; glow?: number } | null) {
+  const { data: trees, isLoading } = useTreeCalendar();
+  const { data: todayTree } = useTreeToday();
+  const { data: streak } = useStreak();
+  const userId = useAuthStore(s => s.user?.id ?? 'guest');
+  const today = todayStr();
+
+  const progress: Progress = useMemo(
+    () => ({
+      grownDays: (trees ?? []).filter(t => t.totalSessions > 0).length,
+      bestStreak: streak?.longestStreak ?? 0,
+    }),
+    [trees, streak]
+  );
+
+  const liveStage = live ? Math.min(4, Math.floor(live.stage)) : null;
+  const liveGlow = live?.glow;
+
+  const world = useMemo(() => {
+    if (!trees) return null;
+    const days: DayInput[] = trees
+      .filter(t => t.date !== today)
+      .map(t => ({ date: t.date, stage: t.stage, glow: t.glowLevel, sessions: t.totalSessions, bare: t.isBare }));
+    const t = todayTree ?? trees.find(x => x.date === today);
+    days.push({
+      date: today,
+      stage: liveStage ?? t?.stage ?? 0,
+      glow: liveGlow ?? t?.glowLevel ?? 0,
+      sessions: t?.totalSessions ?? 0,
+      bare: false,
+    });
+    return buildWorld(days, today, progress, userId);
+  }, [trees, todayTree, today, progress, userId, liveStage, liveGlow]);
+
+  return { world, progress, isLoading, today };
+}

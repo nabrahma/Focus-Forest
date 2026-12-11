@@ -58,8 +58,8 @@ export default function LoginPage() {
   return (
     <AuthLayout title="Log in">
       <div className="ff-label mb-2 hidden sm:block">Welcome back</div>
-      <h1 className="ff-h1">Log in to your forest</h1>
-      <p className="text-[14px] text-fog-muted mt-2">Your tree for today is waiting to grow.</p>
+      <h1 className="ff-title">Log in to your forest</h1>
+      <p className="text-[14px] text-ink-muted mt-2">Your tree for today is waiting to grow.</p>
 
       <AnimatePresence>
         {serverError && (
@@ -69,7 +69,7 @@ export default function LoginPage() {
             animate={{ opacity: 1, x: [0, -8, 8, -5, 5, 0] }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.4 }}
-            className="mt-5 rounded-px border-2 border-rose/50 bg-rose/10 text-rose px-4 py-2.5 text-[13px] font-semibold"
+            className="mt-5 border-[3px] border-ink bg-lime px-4 py-2.5 text-[15px] text-cobalt"
             role="alert"
           >
             {serverError}
@@ -96,7 +96,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => setShowPw(v => !v)}
-              className="absolute right-1.5 top-1.5 bottom-1.5 w-10 inline-flex items-center justify-center rounded-px text-fog-muted hover:text-fog"
+              className="absolute right-1.5 top-1.5 bottom-1.5 w-10 inline-flex items-center justify-center text-ink-muted hover:text-ink"
               aria-label={showPw ? 'Hide password' : 'Show password'}
             >
               {showPw ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -109,8 +109,8 @@ export default function LoginPage() {
         </Button>
       </form>
 
-      <div className="mt-5 pt-4 border-t-2 border-night-700 flex items-center justify-between gap-3">
-        <span className="text-[13px] text-fog-muted">New to FocusForest?</span>
+      <div className="mt-5 pt-4 border-t-[3px] border-ink flex items-center justify-between gap-3">
+        <span className="text-[13px] text-ink-muted">New to FocusForest?</span>
         <Link to="/signup" state={location.state} className="ff-link">
           Plant your first seed
         </Link>

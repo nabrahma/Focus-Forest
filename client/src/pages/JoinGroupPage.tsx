@@ -42,21 +42,21 @@ export default function JoinGroupPage() {
 
   return (
     <div className="min-h-[100dvh] flex items-center justify-center p-5">
-      <div className="ff-card w-full max-w-[420px] p-6 flex flex-col items-center text-center">
+      <div className="ff-panel w-full max-w-[420px] p-6 flex flex-col items-center text-center">
         <div className="ff-screen w-full flex items-end justify-center h-[150px]">
           {state.kind === 'joining' && <PixelTree stage={1} scale={2} />}
           {state.kind === 'joined' && <PixelTree stage={3} glow={2} scale={2} growKey="joined" />}
           {state.kind === 'error' && <PixelTree stage={0} scale={2} animated={false} />}
         </div>
         {state.kind === 'joining' && (
-          <div className="flex items-center gap-2 font-pixel text-[18px] mt-6">
+          <div className="flex items-center gap-2 font-dot text-[18px] mt-6">
             <Spinner /> Joining with code {code.toUpperCase()}…
           </div>
         )}
         {state.kind === 'joined' && (
           <>
             <h1 className="ff-h2 text-[26px] mt-6">Welcome to {state.name}!</h1>
-            <p className="text-[14px] text-fog-muted mt-2">You’re on the squad board now. Every tree you grow counts for the team.</p>
+            <p className="text-[14px] text-ink-muted mt-2">You’re on the squad board now. Every tree you grow counts for the team.</p>
             <Button size="lg" className="mt-6" block onClick={() => navigate(`/ranks/squads/${state.id}`, { replace: true })}>
               See your squad
             </Button>
@@ -65,7 +65,7 @@ export default function JoinGroupPage() {
         {err && (
           <>
             <h1 className="ff-h2 text-[26px] mt-6">{err.title}</h1>
-            <p className="text-[14px] text-fog-muted mt-2">{err.body}</p>
+            <p className="text-[14px] text-ink-muted mt-2">{err.body}</p>
             <Link to="/ranks?tab=squads" className="ff-btn ff-btn-primary ff-btn-lg w-full mt-6">
               Go to squads
             </Link>

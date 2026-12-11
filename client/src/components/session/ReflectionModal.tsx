@@ -28,14 +28,14 @@ export default function ReflectionModal() {
   };
 
   return (
-    <Modal open={open} dismissible={false} width={560} eyebrow={`${variantLabel(variant)} · ${focusMinutes} min`} title="Session complete!">
+    <Modal open={open} dismissible={false} width={560} eyebrow={`${variantLabel(variant)} · ${focusMinutes} min`} title="Session complete!" kanji="完了">
       {taskText ? (
         <>
-          <div className="relative border-2 border-night-600 rounded-px bg-night-900 px-4 py-3.5 mb-5">
+          <div className="relative border-[3px] border-ink bg-lime px-4 py-3 mb-5">
             <div className="ff-label mb-2">Your task</div>
-            <p className="font-pixel text-[20px] leading-snug break-words">{taskText}</p>
+            <p className="text-[21px] leading-snug break-words text-cobalt">{taskText}</p>
           </div>
-          <p className="text-[15px] font-medium mb-3">Did you finish what you planned?</p>
+          <p className="text-[18px] mb-3">Did you finish what you planned?</p>
 
           <div className="grid sm:grid-cols-2 gap-3">
             <ChoiceCard
@@ -45,7 +45,7 @@ export default function ReflectionModal() {
               golden
               icon={<Check size={22} strokeWidth={3} />}
               title="Done"
-              body="Task complete. Your tree gets a golden glow."
+              body="Task complete. Your tree blossoms."
               growth={growthPreview(focusMinutes, 'completed')}
               multiplier="1.5×"
             />
@@ -60,12 +60,12 @@ export default function ReflectionModal() {
               multiplier="1.0×"
             />
           </div>
-          <p className="text-[12px] text-fog-muted mt-4 text-center">Carrying forward still grows your tree — no punishment for imperfection.</p>
+          <p className="text-[14px] text-ink-muted mt-4 text-center">Carrying forward still grows your tree — no punishment for imperfection.</p>
         </>
       ) : (
         <>
-          <p className="text-[15px] text-fog-muted mb-5">
-            {focusMinutes} focused minutes, worth <b className="text-mint">+{growthPreview(focusMinutes)}</b> growth for today's tree.
+          <p className="text-[17px] text-ink-soft mb-5">
+            {focusMinutes} focused minutes, worth <b className="font-normal text-cobalt">+{growthPreview(focusMinutes)}</b> growth for today's tree.
           </p>
           <Button block size="lg" loading={busy} onClick={() => pick('none')}>
             Log session
@@ -88,19 +88,19 @@ function ChoiceCard({
       onClick={onClick}
       disabled={disabled}
       className={cx(
-        'group relative text-left border-[3px] rounded-px p-4 flex flex-col gap-2 transition-colors disabled:opacity-60 disabled:cursor-not-allowed',
-        golden ? 'bg-gold text-night-900 border-night-900 shadow-gold hover:bg-gold-soft' : 'bg-night-700 text-fog border-night-500 shadow-px hover:bg-night-600'
+        'group relative text-left border-[3px] border-ink p-4 flex flex-col gap-2 shadow-hard transition-colors disabled:opacity-60 disabled:cursor-not-allowed',
+        golden ? 'ff-grid text-paper' : 'bg-paper text-ink hover:bg-lime-light'
       )}
     >
       <div className="flex items-center justify-between">
-        <span className={cx('w-10 h-10 rounded-px border-2 inline-flex items-center justify-center', golden ? 'border-night-900 bg-night-900 text-gold' : 'border-night-500 bg-night-900 text-mint')}>
+        <span className={cx('w-10 h-10 border-[3px] border-ink inline-flex items-center justify-center', golden ? 'bg-lime text-ink' : 'bg-ink text-lime')}>
           {loading ? <Spinner size={18} /> : icon}
         </span>
-        <span className={cx('ff-chip', golden ? 'border-night-900 text-night-900' : 'border-night-500 text-fog-muted')}>{multiplier}</span>
+        <span className={cx('ff-chip', golden ? 'bg-lime' : '')}>{multiplier}</span>
       </div>
-      <div className="font-pixel font-semibold text-[22px] mt-1">{title}</div>
-      <div className={cx('text-[13px] leading-snug', golden ? 'text-night-900/75' : 'text-fog-muted')}>{body}</div>
-      <div className={cx('font-pixel font-semibold text-[16px] mt-auto pt-1', golden ? 'text-night-900' : 'text-mint')}>+{growth} growth</div>
+      <div className={cx('text-[26px] mt-1 leading-none', golden && '[text-shadow:2px_2px_0_#0D0D14]')}>{title}</div>
+      <div className={cx('text-[14px] leading-snug', golden ? 'text-paper' : 'text-ink-muted')}>{body}</div>
+      <div className={cx('text-[18px] mt-auto pt-1', golden ? 'text-lime' : 'text-cobalt')}>+{growth} growth</div>
     </motion.button>
   );
 }

@@ -35,16 +35,16 @@ export default function DevModeEntry() {
       type="button"
       onClick={go}
       disabled={busy}
-      className="group w-full mt-4 flex items-center gap-3 rounded-px border-2 border-dashed border-night-500 hover:border-ember bg-night-800 px-3.5 py-3 text-left transition-colors disabled:opacity-60"
+      className="group w-full mt-4 flex items-center gap-3 border-[3px] border-dashed border-ink hover:border-solid hover:bg-lime-light bg-paper px-3.5 py-3 text-left transition-colors disabled:opacity-60"
     >
-      <span className="w-9 h-9 shrink-0 rounded-px border-2 border-ember/60 bg-ember/10 text-ember inline-flex items-center justify-center">
+      <span className="w-9 h-9 shrink-0 border-[3px] border-ink bg-cobalt text-lime inline-flex items-center justify-center">
         {busy ? <Spinner size={15} /> : <Terminal size={16} />}
       </span>
       <span className="min-w-0">
-        <span className="block font-pixel text-[16px]">Enter dev mode</span>
-        <span className="block text-[12px] text-fog-muted leading-snug">Skip login and test everything with demo data.</span>
+        <span className="block font-dot text-[16px]">Enter dev mode</span>
+        <span className="block text-[12px] text-ink-muted leading-snug">Skip login and test everything with demo data.</span>
       </span>
-      <span className="ml-auto font-pixel text-[18px] text-fog-muted transition-transform group-hover:translate-x-1" aria-hidden>
+      <span className="ml-auto font-dot text-[18px] text-ink-muted transition-transform group-hover:translate-x-1" aria-hidden>
         ▸
       </span>
     </button>

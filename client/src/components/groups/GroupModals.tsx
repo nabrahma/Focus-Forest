@@ -78,7 +78,7 @@ export function CreateGroupModal({ open, onClose, onCreated }: { open: boolean; 
       ) : (
         <div className="flex flex-col items-center text-center">
           <PixelTree stage={1} scale={2} growKey="new" />
-          <p className="text-[14px] text-fog-muted mt-2">Share this code or link. It stops working once 5 members have joined.</p>
+          <p className="text-[15px] text-ink-muted mt-2">Share this code or link. It stops working once 5 members have joined.</p>
           <InviteCode code={created.inviteCode} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full mt-5">
             <Button variant="secondary" icon={copied === inviteLink(created.inviteCode) ? <Check size={16} /> : <Link2 size={16} />} onClick={() => copy(inviteLink(created.inviteCode), 'Invite link copied')}>
@@ -108,13 +108,13 @@ export function InviteCode({ code, disabled }: { code: string; disabled?: boolea
           initial={{ y: 10, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ delay: i * 0.05 }}
-          className="w-9 h-11 sm:w-10 sm:h-12 border-2 border-night-500 rounded-px bg-night-900 inline-flex items-center justify-center font-pixel font-semibold text-[22px] sm:text-[24px] text-mint"
+          className="w-9 h-11 sm:w-10 sm:h-12 border-[3px] border-ink bg-lime inline-flex items-center justify-center text-[24px] sm:text-[26px] text-cobalt"
         >
           {ch}
         </motion.span>
       ))}
       {!disabled && (
-        <span className="ml-1 w-8 h-11 sm:h-12 inline-flex items-center justify-center text-fog-dim group-hover:text-fog">
+        <span className="ml-1 w-8 h-11 sm:h-12 inline-flex items-center justify-center text-ink-muted group-hover:text-ink">
           {copied === code ? <Check size={20} /> : <Copy size={20} />}
         </span>
       )}
@@ -193,14 +193,14 @@ export function JoinGroupModal({ open, onClose, onJoined }: { open: boolean; onC
               maxLength={6}
               aria-label={`Character ${i + 1}`}
               className={cx(
-                'w-full h-14 sm:h-16 text-center font-pixel font-semibold text-[26px] text-mint border-2 rounded-px bg-night-900 outline-none transition-colors focus:border-mint',
-                error ? 'border-rose' : 'border-night-500'
+                'w-full h-14 sm:h-16 text-center font-dot text-[30px] tracking-[0.2em] text-cobalt border-[3px] border-ink bg-white/70 outline-none transition-shadow focus:shadow-hard-cobalt',
+                error ? 'bg-lime-light' : ''
               )}
             />
           ))}
         </div>
         {error && (
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1, x: [0, -6, 6, 0] }} className="text-[13px] font-semibold text-rose mt-3" role="alert">
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1, x: [0, -6, 6, 0] }} className="text-[15px] text-cobalt mt-3" role="alert">
             {error}
           </motion.p>
         )}
@@ -223,7 +223,7 @@ export function ConfirmModal({
 }: { open: boolean; title: string; body: React.ReactNode; confirmLabel: string; danger?: boolean; loading?: boolean; onConfirm: () => void; onClose: () => void }) {
   return (
     <Modal open={open} onClose={onClose} width={440} eyebrow="Please confirm" title={title}>
-      <div className="text-[14px] text-fog-muted">{body}</div>
+      <div className="text-[16px] text-ink-soft">{body}</div>
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 mt-6">
         <Button variant="secondary" onClick={onClose} data-autofocus>
           Cancel

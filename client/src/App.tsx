@@ -16,8 +16,8 @@ function ErrorFallback({ resetErrorBoundary }: { resetErrorBoundary: () => void 
   return (
     <div className="min-h-[100dvh] flex flex-col items-center justify-center text-center p-6">
       <PixelTree stage={3} withered scale={3} animated={false} />
-      <h1 className="ff-h1 mt-4">Something went wrong</h1>
-      <p className="text-[15px] text-fog-muted mt-3 max-w-sm">The page hit an unexpected error. Your forest is safe — it lives on the server.</p>
+      <h1 className="ff-title mt-4">Something went wrong</h1>
+      <p className="text-[15px] text-ink-muted mt-3 max-w-sm">The page hit an unexpected error. Your forest is safe — it lives on the server.</p>
       <Button
         size="lg"
         className="mt-8"
