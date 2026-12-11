@@ -1,53 +1,55 @@
-import { prisma } from "../lib/prisma";
+import { randomInt } from "crypto";
+import { prisma, isUniqueViolation } from "../lib/prisma";
+import { localDateKey } from "./treeService";
+
+/** PRD: a group holds at most this many members. */
+export const MAX_GROUP_MEMBERS = 5;
 
 // ---------------------------------------------------------------------------
-// generateInviteCode
-// Generates a unique 6-character alphanumeric invite code (A-Z, 0-9).
-// Retries until a code that doesn't already exist in the DB is found.
+// Invite codes — 6 characters from A-Z / 0-9, drawn with a CSPRNG (they gate
+// access to a group, so Math.random is not good enough).
 // ---------------------------------------------------------------------------
 const CODE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
-async function generateInviteCode(): Promise<string> {
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const code = Array.from({ length: 6 }, () =>
-      CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]
-    ).join("");
-
-    const existing = await prisma.group.findUnique({ where: { inviteCode: code } });
-    if (!existing) return code;
-  }
-  throw new Error("Failed to generate a unique invite code after 10 attempts.");
+function generateInviteCode(): string {
+  return Array.from({ length: 6 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
 }
 
 // ---------------------------------------------------------------------------
 // createGroup
-// Creates a new group and adds the creating user as the first member.
-// Returns the created group record.
+// Creates a new group with the creating user as admin and first member.
+// The unique index on invite_code is the collision check: on a clash, retry
+// with a fresh code instead of racing a separate lookup.
 // ---------------------------------------------------------------------------
 export async function createGroup(userId: string, name: string) {
-  const inviteCode = await generateInviteCode();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const group = await tx.group.create({
+          data: { name, adminUserId: userId, inviteCode: generateInviteCode(), memberCount: 1 },
+        });
+        await tx.groupMember.create({ data: { groupId: group.id, userId } });
+        return group;
+      });
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err;
+    }
+  }
+  throw new Error("Failed to generate a unique invite code.");
+}
 
-  const group = await prisma.$transaction(async (tx) => {
-    const newGroup = await tx.group.create({
-      data: {
-        name,
-        adminUserId: userId,
-        inviteCode,
-        memberCount: 1,
-      },
-    });
+/** UTC-midnight key of each user's local "today", keyed by userId. */
+function localTodayByUser(members: { userId: string; utcOffset: number }[], now = new Date()) {
+  return new Map(members.map((m) => [m.userId, localDateKey(now, m.utcOffset)]));
+}
 
-    await tx.groupMember.create({
-      data: {
-        groupId: newGroup.id,
-        userId,
-      },
-    });
-
-    return newGroup;
+/** Trees for each user's own local today, in one query. */
+async function findTodayTrees(todayByUser: Map<string, Date>) {
+  if (todayByUser.size === 0) return [];
+  return prisma.dailyTree.findMany({
+    where: { OR: [...todayByUser].map(([userId, date]) => ({ userId, date })) },
+    select: { userId: true, stage: true, totalSessions: true },
   });
-
-  return group;
 }
 
 // ---------------------------------------------------------------------------
@@ -69,32 +71,28 @@ export type JoinGroupResult =
 
 export async function joinGroup(userId: string, inviteCode: string): Promise<JoinGroupResult> {
   const group = await prisma.group.findUnique({ where: { inviteCode } });
-
   if (!group) {
     return { ok: false, error: { code: "INVALID_INVITE_CODE" } };
   }
 
-  // Check if already a member
-  const existing = await prisma.groupMember.findUnique({
-    where: { groupId_userId: { groupId: group.id, userId } },
-  });
-  if (existing) {
-    return { ok: false, error: { code: "ALREADY_MEMBER" } };
+  // Capacity check and increment are one conditional UPDATE inside the
+  // transaction, so two simultaneous joins cannot push a group past the cap.
+  // The (group_id, user_id) unique index catches a double join.
+  try {
+    const joined = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.group.updateMany({
+        where: { id: group.id, memberCount: { lt: MAX_GROUP_MEMBERS } },
+        data: { memberCount: { increment: 1 } },
+      });
+      if (count === 0) return false;
+      await tx.groupMember.create({ data: { groupId: group.id, userId } });
+      return true;
+    });
+    if (!joined) return { ok: false, error: { code: "GROUP_FULL" } };
+  } catch (err) {
+    if (isUniqueViolation(err)) return { ok: false, error: { code: "ALREADY_MEMBER" } };
+    throw err;
   }
-
-  // Check capacity (max 5 members)
-  if (group.memberCount >= 5) {
-    return { ok: false, error: { code: "GROUP_FULL" } };
-  }
-
-  // Add member and increment count atomically
-  await prisma.$transaction([
-    prisma.groupMember.create({ data: { groupId: group.id, userId } }),
-    prisma.group.update({
-      where: { id: group.id },
-      data: { memberCount: { increment: 1 } },
-    }),
-  ]);
 
   const updated = await prisma.group.findUniqueOrThrow({
     where: { id: group.id },
@@ -370,27 +368,34 @@ export async function removeMember(
     return { ok: false, error: { code: "FORBIDDEN" } };
   }
 
-  // Check target is actually a member
-  const membership = await prisma.groupMember.findUnique({
-    where: { groupId_userId: { groupId, userId: targetUserId } },
+  const removed = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.groupMember.deleteMany({ where: { groupId, userId: targetUserId } });
+    if (count === 0) return false;
+
+    // The admin leaving must not strand the group without one: hand it to the
+    // longest-standing member, or delete it if nobody is left.
+    if (targetUserId === group.adminUserId) {
+      const successor = await tx.groupMember.findFirst({
+        where: { groupId },
+        orderBy: { joinedAt: "asc" },
+        select: { userId: true },
+      });
+      if (!successor) {
+        await tx.group.delete({ where: { id: groupId } });
+        return true;
+      }
+      await tx.group.update({
+        where: { id: groupId },
+        data: { adminUserId: successor.userId, memberCount: { decrement: 1 } },
+      });
+      return true;
+    }
+
+    await tx.group.update({ where: { id: groupId }, data: { memberCount: { decrement: 1 } } });
+    return true;
   });
 
-  if (!membership) {
-    return { ok: false, error: { code: "NOT_FOUND" } };
-  }
-
-  // Delete member row and decrement count atomically
-  await prisma.$transaction([
-    prisma.groupMember.delete({
-      where: { groupId_userId: { groupId, userId: targetUserId } },
-    }),
-    prisma.group.update({
-      where: { id: groupId },
-      data: { memberCount: { decrement: 1 } },
-    }),
-  ]);
-
-  return { ok: true };
+  return removed ? { ok: true } : { ok: false, error: { code: "NOT_FOUND" } };
 }
 
 // ---------------------------------------------------------------------------
@@ -408,72 +413,41 @@ export type UserGroupSummary = {
 };
 
 export async function getUserGroups(userId: string): Promise<UserGroupSummary[]> {
-  // Fetch all groups where user is a member
   const memberships = await prisma.groupMember.findMany({
     where: { userId },
-    include: {
+    orderBy: { joinedAt: "asc" },
+    select: {
       group: {
         select: {
           id: true,
           name: true,
           memberCount: true,
           adminUserId: true,
-          createdAt: true,
+          members: { select: { userId: true, user: { select: { utcOffset: true } } } },
         },
       },
     },
-    orderBy: { joinedAt: "asc" },
   });
 
-  // For each group, calculate activeMemberCount
-  const groups: UserGroupSummary[] = [];
+  // "Active today" = the member has sessions on their own local today. One
+  // query covers every member of every group.
+  const todayByUser = localTodayByUser(
+    memberships.flatMap(({ group }) =>
+      group.members.map((m) => ({ userId: m.userId, utcOffset: m.user.utcOffset }))
+    )
+  );
+  const activeToday = new Set(
+    (await findTodayTrees(todayByUser)).filter((t) => t.totalSessions > 0).map((t) => t.userId)
+  );
 
-  for (const membership of memberships) {
-    const group = membership.group;
-
-    // Get all member IDs for this group
-    const allMembers = await prisma.groupMember.findMany({
-      where: { groupId: group.id },
-      select: { userId: true, user: { select: { utcOffset: true } } },
-    });
-
-    // Calculate today's date for each member based on their timezone
-    const now = new Date();
-    let activeMemberCount = 0;
-
-    for (const member of allMembers) {
-      const offsetMinutes = member.user.utcOffset;
-      const localDate = new Date(now.getTime() + offsetMinutes * 60 * 1000);
-      const todayDateStr = localDate.toISOString().split("T")[0];
-      const todayDate = new Date(todayDateStr + "T00:00:00.000Z");
-
-      // Check if this member has a daily_trees row for today with totalSessions > 0
-      const todayTree = await prisma.dailyTree.findUnique({
-        where: {
-          userId_date: {
-            userId: member.userId,
-            date: todayDate,
-          },
-        },
-        select: { totalSessions: true },
-      });
-
-      if (todayTree && todayTree.totalSessions > 0) {
-        activeMemberCount++;
-      }
-    }
-
-    groups.push({
-      id: group.id,
-      name: group.name,
-      description: null, // Not in schema yet, placeholder for future
-      memberCount: group.memberCount,
-      activeMemberCount,
-      isAdmin: group.adminUserId === userId,
-    });
-  }
-
-  return groups;
+  return memberships.map(({ group }) => ({
+    id: group.id,
+    name: group.name,
+    description: null, // Not in schema yet, placeholder for future
+    memberCount: group.memberCount,
+    activeMemberCount: group.members.filter((m) => activeToday.has(m.userId)).length,
+    isAdmin: group.adminUserId === userId,
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -520,65 +494,26 @@ export async function getGroupStats(
   }
 
   const memberUserIds = group.members.map((m) => m.userId);
+  const completed = { userId: { in: memberUserIds }, state: "completed" as const };
 
-  // totalMinutes — sum of focus_minutes for completed sessions
-  const totalMinutesResult = await prisma.session.aggregate({
-    where: {
-      userId: { in: memberUserIds },
-      state: "completed",
-    },
-    _sum: { focusMinutes: true },
-  });
-  const totalMinutes = totalMinutesResult._sum.focusMinutes ?? 0;
+  const todayByUser = localTodayByUser(
+    group.members.map((m) => ({ userId: m.userId, utcOffset: m.user.utcOffset }))
+  );
 
-  // treesCompleted — count of daily_trees with stage = 4
-  const treesCompleted = await prisma.dailyTree.count({
-    where: {
-      userId: { in: memberUserIds },
-      stage: 4,
-    },
-  });
-
-  // sessions — count of all completed sessions
-  const sessions = await prisma.session.count({
-    where: {
-      userId: { in: memberUserIds },
-      state: "completed",
-    },
-  });
-
-  // todayTreeCount — count of members with stage >= 1 for today
-  const now = new Date();
-  let todayTreeCount = 0;
-
-  for (const member of group.members) {
-    const offsetMinutes = member.user.utcOffset;
-    const localDate = new Date(now.getTime() + offsetMinutes * 60 * 1000);
-    const todayDateStr = localDate.toISOString().split("T")[0];
-    const todayDate = new Date(todayDateStr + "T00:00:00.000Z");
-
-    const todayTree = await prisma.dailyTree.findUnique({
-      where: {
-        userId_date: {
-          userId: member.userId,
-          date: todayDate,
-        },
-      },
-      select: { stage: true },
-    });
-
-    if (todayTree && todayTree.stage >= 1) {
-      todayTreeCount++;
-    }
-  }
+  const [sessionAgg, treesCompleted, todayTrees] = await Promise.all([
+    prisma.session.aggregate({ where: completed, _sum: { focusMinutes: true }, _count: { _all: true } }),
+    prisma.dailyTree.count({ where: { userId: { in: memberUserIds }, stage: 4 } }),
+    findTodayTrees(todayByUser),
+  ]);
 
   return {
     ok: true,
     stats: {
-      totalMinutes,
+      totalMinutes: sessionAgg._sum.focusMinutes ?? 0,
       treesCompleted,
-      sessions,
-      todayTreeCount,
+      sessions: sessionAgg._count._all,
+      // Members whose tree for their local today has reached stage 1+.
+      todayTreeCount: todayTrees.filter((t) => t.stage >= 1).length,
     },
   };
 }
@@ -604,6 +539,9 @@ export type GetMemberStatusError =
 export type GetMemberStatusResult =
   | { ok: true; members: MemberStatus[] }
   | { ok: false; error: GetMemberStatusError };
+
+/** How long past its planned end a session still shows as "in focus". */
+const ACTIVE_SESSION_GRACE_MS = 10 * 60 * 1000;
 
 export async function getMemberStatus(
   groupId: string,
@@ -638,40 +576,36 @@ export async function getMemberStatus(
     return { ok: false, error: { code: "NOT_GROUP_MEMBER" } };
   }
 
-  const members: MemberStatus[] = [];
+  const memberUserIds = group.members.map((m) => m.userId);
 
-  for (const member of group.members) {
-    const userId = member.user.id;
+  // A session only counts as "in focus" until shortly after its planned end —
+  // a timer abandoned by closing the tab stays `active` in the DB until the
+  // cleanup job runs, and must not show the member as focusing for hours.
+  const focusCutoff = new Date(Date.now() - ACTIVE_SESSION_GRACE_MS);
 
-    // Check if user has an active session
-    const activeSession = await prisma.session.findFirst({
-      where: {
-        userId,
-        state: "active",
-      },
-    });
-
-    const status: "focus_session" | "afk" = activeSession ? "focus_session" : "afk";
-
-    // Get contribution (total focus minutes for completed sessions)
-    const contributionResult = await prisma.session.aggregate({
-      where: {
-        userId,
-        state: "completed",
-      },
+  const [activeSessions, contributions] = await Promise.all([
+    prisma.session.findMany({
+      where: { userId: { in: memberUserIds }, state: "active", expectedEndAt: { gte: focusCutoff } },
+      select: { userId: true },
+    }),
+    prisma.session.groupBy({
+      by: ["userId"],
+      where: { userId: { in: memberUserIds }, state: "completed" },
       _sum: { focusMinutes: true },
-    });
-    const contribution = contributionResult._sum.focusMinutes ?? 0;
+    }),
+  ]);
 
-    members.push({
-      userId,
-      name: member.user.name,
-      avatarUrl: member.user.avatarUrl,
-      status,
-      personalStreak: member.user.streak?.currentStreak ?? 0,
-      contribution,
-    });
-  }
+  const focusing = new Set(activeSessions.map((s) => s.userId));
+  const minutesByUser = new Map(contributions.map((c) => [c.userId, c._sum.focusMinutes ?? 0]));
+
+  const members: MemberStatus[] = group.members.map((member) => ({
+    userId: member.user.id,
+    name: member.user.name,
+    avatarUrl: member.user.avatarUrl,
+    status: focusing.has(member.user.id) ? "focus_session" : "afk",
+    personalStreak: member.user.streak?.currentStreak ?? 0,
+    contribution: minutesByUser.get(member.user.id) ?? 0,
+  }));
 
   return { ok: true, members };
 }
@@ -703,11 +637,8 @@ export async function deleteGroup(
     return { ok: false, error: { code: "NOT_GROUP_ADMIN" } };
   }
 
-  // Delete group_members first (foreign key constraint), then group
-  await prisma.$transaction([
-    prisma.groupMember.deleteMany({ where: { groupId } }),
-    prisma.group.delete({ where: { id: groupId } }),
-  ]);
+  // group_members rows go with it (ON DELETE CASCADE).
+  await prisma.group.delete({ where: { id: groupId } });
 
   return { ok: true };
 }

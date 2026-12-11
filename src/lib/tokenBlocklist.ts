@@ -1,6 +1,6 @@
 import { createHash } from "crypto";
 import jwt from "jsonwebtoken";
-import { redisConnection } from "./queue";
+import { redisConnection, isRedisReady } from "./queue";
 
 /**
  * Revoked-token blocklist.
@@ -11,8 +11,9 @@ import { redisConnection } from "./queue";
  * token, which would put a live credential in Redis), with a TTL that expires
  * the entry exactly when the token itself expires.
  *
- * Without Redis configured this degrades to a no-op: the cookie is still
- * cleared on logout, the token simply remains valid until it expires.
+ * Without Redis (unconfigured, or mid-outage) this degrades to a no-op: the
+ * cookie is still cleared on logout, the token simply remains valid until it
+ * expires. It must never block a request waiting for Redis to come back.
  */
 
 const PREFIX = "bl:";
@@ -36,7 +37,7 @@ function ttlFor(token: string): number {
 }
 
 export async function revokeToken(token: string): Promise<void> {
-  if (!redisConnection) return;
+  if (!redisConnection || !isRedisReady()) return;
   try {
     const ttl = ttlFor(token);
     if (ttl <= 0) return; // already expired — nothing to revoke
@@ -47,7 +48,7 @@ export async function revokeToken(token: string): Promise<void> {
 }
 
 export async function isTokenRevoked(token: string): Promise<boolean> {
-  if (!redisConnection) return false;
+  if (!redisConnection || !isRedisReady()) return false;
   try {
     const exists = await redisConnection.exists(keyFor(token));
     return exists === 1;

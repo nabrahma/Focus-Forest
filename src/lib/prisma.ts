@@ -1,4 +1,9 @@
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
+
+/** True when `err` is a unique-constraint violation (two racing inserts). */
+export function isUniqueViolation(err: unknown): boolean {
+  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
+}
 
 // Singleton pattern: reuse the same Prisma Client instance in development
 // to avoid exhausting DB connections during hot-reload with ts-node-dev.

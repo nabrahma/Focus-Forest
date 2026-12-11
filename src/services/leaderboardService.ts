@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { redis } from "../lib/redis";
 import { prisma } from "../lib/prisma";
 
@@ -127,52 +128,43 @@ export async function getSoloLeaderboard(
 
   // Private users opted out of rankings — except that you always see yourself
   // among your friends.
-  const where =
+  const friendIds = scope === "friends" ? await getFriendIds(requesterId) : [];
+  const where: Prisma.UserWhereInput =
     scope === "friends"
-      ? {
-          id: { in: await getFriendIds(requesterId) },
-          OR: [{ isPrivate: false }, { id: requesterId }],
-        }
+      ? { id: { in: friendIds }, OR: [{ isPrivate: false }, { id: requesterId }] }
       : { isPrivate: false };
+  const filter =
+    scope === "friends"
+      ? Prisma.sql`u.id IN (${Prisma.join(friendIds)}) AND (u.is_private = false OR u.id = ${requesterId})`
+      : Prisma.sql`u.is_private = false`;
 
-  const users = await prisma.user.findMany({
-    where,
-    select: {
-      id: true,
-      name: true,
-      avatarUrl: true,
-      streak: { select: { currentStreak: true } },
-    },
-  });
+  const offset = (page - 1) * limit;
 
-  if (users.length === 0) return { entries: [], total: 0 };
+  // Ranked and paged in the database: only one page of rows leaves Postgres,
+  // instead of every public user on every request. Ties break on streak, then
+  // name, then id, so pagination is stable.
+  const [rows, total] = await Promise.all([
+    prisma.$queryRaw<Omit<SoloLeaderboardEntry, "rank" | "isCurrentUser">[]>`
+      SELECT u.id AS "userId",
+             u.name,
+             u.avatar_url AS "avatarUrl",
+             (SELECT COUNT(*) FROM daily_trees t WHERE t.user_id = u.id AND t.stage = 4)::int AS "totalTrees",
+             COALESCE(s.current_streak, 0)::int AS "currentStreak"
+      FROM users u
+      LEFT JOIN streaks s ON s.user_id = u.id
+      WHERE ${filter}
+      ORDER BY "totalTrees" DESC, "currentStreak" DESC, u.name ASC, u.id ASC
+      LIMIT ${limit} OFFSET ${offset}`,
+    prisma.user.count({ where }),
+  ]);
 
-  const treeCounts = await getCompletedTreeCounts(users.map((u) => u.id));
+  const entries = rows.map((row, idx) => ({
+    rank: offset + idx + 1,
+    ...row,
+    isCurrentUser: row.userId === requesterId,
+  }));
 
-  const ranked = users
-    .map((u) => ({
-      userId: u.id,
-      name: u.name,
-      avatarUrl: u.avatarUrl,
-      totalTrees: treeCounts.get(u.id) ?? 0,
-      currentStreak: u.streak?.currentStreak ?? 0,
-      isCurrentUser: u.id === requesterId,
-    }))
-    // Trees first, then streak, then name — a stable order so pagination
-    // does not shuffle rows between pages.
-    .sort(
-      (a, b) =>
-        b.totalTrees - a.totalTrees ||
-        b.currentStreak - a.currentStreak ||
-        a.name.localeCompare(b.name)
-    );
-
-  const start = (page - 1) * limit;
-  const entries = ranked
-    .slice(start, start + limit)
-    .map((entry, idx) => ({ rank: start + idx + 1, ...entry }));
-
-  return { entries, total: ranked.length };
+  return { entries, total };
 }
 
 // ---------------------------------------------------------------------------

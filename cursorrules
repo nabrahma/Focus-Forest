@@ -1,42 +1,48 @@
-# FocusForest — Cursor Rules
+# FocusForest — Project Rules
 
 ## Project
-FocusForest backend. Node.js + Express + TypeScript + Prisma + Supabase + Redis.
-Building backend only. No frontend yet.
+Monorepo: Express 5 + TypeScript + Prisma API at the root (`src/`), React + Vite
+client in `client/` (npm workspace). In production Express serves the built
+client (Render); the client can also be deployed alone on Vercel, which proxies
+`/api/*` to the API.
 
 ## Core mechanic (never get this wrong)
-One tree per day. Stage progress = (focus_minutes / 25) × task_multiplier.
+One tree per day, keyed on the user's LOCAL day (utc_offset minutes).
+Stage progress = (focus_minutes / 25) × task_multiplier.
 task_multiplier: completed=1.5, carried=1.0, none=1.0.
-This formula runs SERVER-SIDE ONLY. Never suggest putting it on the client.
+This formula runs SERVER-SIDE ONLY. Never put it on the client.
 
 ## Non-negotiable rules
-- Score engine is server-side only
-- JWT tokens go in httpOnly cookies, never localStorage
-- Every POST body validated with Zod before touching Prisma
-- All session submissions include client_session_id (UUID) for deduplication
-- Midnight cron batches by user utc_offset — never a single UTC cron
-- Use Prisma for all DB queries
+- Score engine is server-side only.
+- A session only counts if the server saw it start (POST /sessions/start) and
+  80% of its focus time elapse before POST /sessions/:id/complete. Never add an
+  endpoint that accepts a finished session from the client.
+- One active session per user; starting another abandons the old one.
+- JWTs live in httpOnly cookies, never localStorage.
+- Every request body is validated with Zod (`validate()` middleware).
+- Every error response uses `apiError()` — `{ error: { code, message } }`.
+- Concurrency: enforce limits with conditional updates / unique indexes inside a
+  transaction, not with a read-then-write check.
+- Redis is optional and may be down: never block a request on it
+  (check `isRedisReady()`).
+- Midnight job runs every 15 minutes and must stay idempotent.
+- Use Prisma for DB access; raw SQL only via tagged `$queryRaw` templates.
 
 ## Stack
-- Node.js 20, Express 4, TypeScript 5
-- Prisma 5 → Supabase PostgreSQL
-- Supabase Auth (JWT)
-- Supabase Realtime (group live sessions)
-- Redis via Upstash (leaderboard sorted sets + BullMQ)
-- node-cron (midnight reset job)
-- BullMQ (push notification queue)
-- Railway (hosting)
+- Node.js 20+, Express 5, TypeScript 5, Zod 4
+- Prisma 5 → Supabase PostgreSQL; Supabase Auth
+- Redis (optional): ioredis for BullMQ + token blocklist, Upstash REST for the
+  leaderboard cache
+- node-cron (midnight job)
+- Client: React 18, React Router 7, TanStack Query, Zustand, Tailwind,
+  framer-motion, GSAP
 
-## Key tables
-users, sessions, daily_trees, streaks, groups, group_members, push_subscriptions
+## Tests
+- `npm test` — pure logic.
+- `npm run test:integration` — routes against a disposable Postgres
+  (`TEST_DATABASE_URL`; the suite wipes every table).
+- `npm run typecheck` — API and client.
 
-## API base
-/api/v1 — all routes require Bearer JWT except /auth/signup and /auth/login
-
-## When generating code
-- Always check if a Prisma schema exists before writing queries
-- Always add Zod schema before the route handler
-- Prefer async/await over .then()
-- Use try/catch with typed errors
-- Never suggest client-side score calculation
-- Never use any — use proper TypeScript types
+## API
+Base `/api/v1`. Everything requires auth except `/auth/signup`, `/auth/login`,
+`/auth/refresh`.
