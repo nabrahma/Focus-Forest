@@ -7,21 +7,23 @@ import { useAuthStore } from '../stores/authStore';
 import { useSessionStore } from '../stores/sessionStore';
 import { useStatsSummary, useStreak, useTreeCalendar } from '../hooks/useForestData';
 import { Avatar, Band, Button, Spinner, Stat, Toggle } from '../components/ui';
-import { PageContainer } from '../components/layout/Brand';
 import DayCard, { RARITIES, rarityOf } from '../components/pixel/DayCard';
 import { useDayNumber } from '../components/garden/DayModal';
 import { localDateOf, monthName, parseDateStr } from '../lib/forest';
 
-/** Me — who you are on the board, your best card, and a handful of settings. */
+/**
+ * Me — who you are on the board, your settings and your rarest card, side by
+ * side in one screen on desktop (no scrolling); stacked on phones.
+ */
 export default function MePage() {
   return (
-    <PageContainer narrow>
-      <Identity />
-      <div className="grid md:grid-cols-[minmax(0,1fr)_auto] gap-6 mt-6 items-start">
+    <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-6 pt-5 pb-[calc(var(--ff-bottom)+20px)] md:pb-5 md:h-[calc(100dvh-var(--ff-top)-var(--ff-bottom))]">
+      <div className="grid gap-5 md:h-full md:grid-cols-[minmax(0,330px)_minmax(0,1fr)_auto] md:items-start md:content-center">
+        <Identity />
         <Settings />
         <Showcase />
       </div>
-    </PageContainer>
+    </div>
   );
 }
 
@@ -70,11 +72,12 @@ function Identity() {
     }
   };
 
+  const trees = summary?.treesCompleted ?? 0;
   return (
-    <section className="ff-panel-flat">
-      <div className="flex items-center gap-4 sm:gap-5 px-4 sm:px-5 pt-4 pb-4">
+    <section className="ff-panel flex flex-col">
+      <div className="flex items-center gap-4 px-4 pt-4 pb-4">
         <button onClick={() => fileRef.current?.click()} className="relative group shrink-0" aria-label="Change profile photo">
-          <Avatar name={user.name} url={user.avatarUrl} size={84} />
+          <Avatar name={user.name} url={user.avatarUrl} size={72} />
           <span className="absolute inset-0 bg-ink/70 text-lime flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">
             {uploading ? <Spinner size={20} /> : <Camera size={20} />}
           </span>
@@ -95,21 +98,37 @@ function Identity() {
             </form>
           ) : (
             <button onClick={() => setEditing(true)} className="group flex items-center gap-2 max-w-full text-left">
-              <h1 className="ff-title truncate">{user.name}</h1>
+              <h1 className="ff-title !text-[30px] truncate">{user.name}</h1>
               <Pencil size={16} className="text-ink-muted group-hover:text-ink shrink-0" />
             </button>
           )}
-          <p className="font-mono text-[12px] text-ink-muted mt-2 truncate">
-            {user.email} · growing since {monthName(joined.getMonth())} {joined.getFullYear()}
+          <p className="font-mono text-[11px] text-ink-muted mt-1.5 truncate">{user.email}</p>
+          <p className="font-mono text-[11px] text-ink-muted truncate">
+            growing since {monthName(joined.getMonth())} {joined.getFullYear()}
           </p>
         </div>
-        <span className="ff-kanji text-[44px] self-start hidden sm:block" aria-hidden>私</span>
       </div>
-      <Band>{streak?.currentStreak ?? 0} day streak + {summary?.treesCompleted ?? 0} full trees = {(summary?.treesCompleted ?? 0) >= 30 ? 'old growth' : (summary?.treesCompleted ?? 0) >= 7 ? 'a real forest' : 'a forest in progress'}</Band>
-      <div className="grid grid-cols-3 gap-5 px-4 sm:px-5 py-5 border-t-[3px] border-ink">
+      <Band>
+        {streak?.currentStreak ?? 0} day streak + {trees} trees = {trees >= 30 ? 'old growth' : trees >= 7 ? 'a real forest' : 'a forest in progress'}
+      </Band>
+      <div className="grid grid-cols-3 gap-4 px-4 py-4 border-t-[3px] border-ink">
         <Stat label="Streak" value={streak?.currentStreak ?? 0} suffix="d" tone="cobalt" />
-        <Stat label="Best streak" value={streak?.longestStreak ?? 0} suffix="d" />
-        <Stat label="Full trees" value={summary?.treesCompleted ?? 0} tone="cobalt" />
+        <Stat label="Best" value={streak?.longestStreak ?? 0} suffix="d" />
+        <Stat label="Trees" value={trees} tone="cobalt" />
+      </div>
+      {summary && (
+        <div className="grid grid-cols-2 gap-4 px-4 pb-4">
+          <Stat label="Focused" value={Math.round(summary.totalMinutes / 60)} suffix="h" />
+          <Stat label="Sessions" value={summary.sessions} />
+        </div>
+      )}
+      <div className="flex items-center justify-between gap-3 px-4 py-3 border-t-[3px] border-ink">
+        <span className="ff-kanji text-[30px] leading-none" aria-hidden>
+          私
+        </span>
+        <Button variant="secondary" size="sm" icon={<LogOut size={14} />} onClick={() => useAuthStore.getState().logout()}>
+          Log out
+        </Button>
       </div>
     </section>
   );
@@ -146,8 +165,13 @@ function Settings() {
   };
 
   return (
-    <section className="ff-panel p-4 sm:p-5">
-      <div className="flex items-end justify-between mb-1"><h2 className="ff-h2">Settings</h2><span className="text-[18px] text-ink-muted" aria-hidden>設定</span></div>
+    <section className="ff-panel p-4 sm:px-5 min-h-0 md:overflow-y-auto">
+      <div className="flex items-end justify-between">
+        <h2 className="ff-h2">Settings</h2>
+        <span className="text-[18px] text-ink-muted" aria-hidden>
+          設定
+        </span>
+      </div>
       <div className="divide-y-2 divide-ink/15">
         <Row title="Private mode" body="Hide your name and trees from the global board. Your squads still see you.">
           <Toggle checked={user.isPrivate} onChange={togglePrivate} label="Private mode" disabled={savingPrivacy} />
@@ -174,19 +198,16 @@ function Settings() {
           <span className="ff-chip">{tz}</span>
         </Row>
       </div>
-      <Button variant="secondary" size="sm" className="mt-6" icon={<LogOut size={14} />} onClick={() => useAuthStore.getState().logout()}>
-        Log out
-      </Button>
     </section>
   );
 }
 
 function Row({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-4">
+    <div className="flex items-center justify-between gap-4 py-3.5">
       <div className="min-w-0">
-        <div className="text-[19px] leading-none">{title}</div>
-        <div className="text-[14px] text-ink-muted mt-1.5 leading-snug">{body}</div>
+        <div className="text-[18px] leading-none">{title}</div>
+        <div className="text-[13px] text-ink-muted mt-1.5 leading-snug">{body}</div>
       </div>
       <div className="shrink-0">{children}</div>
     </div>
@@ -206,7 +227,7 @@ function Showcase() {
   if (!best) return null;
   return (
     <section className="flex flex-col items-center md:items-start">
-      <div className="ff-label mb-3">Rarest card</div>
+      <div className="ff-label mb-3">Rarest card · {rarityOf(best).name}</div>
       <DayCard day={best} number={dayNumber(best.date)} scale={2} tilt />
     </section>
   );

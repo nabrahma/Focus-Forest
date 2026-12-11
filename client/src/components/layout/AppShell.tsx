@@ -8,7 +8,8 @@ import { useStreak, useTreeCalendar, useTreeToday } from '../../hooks/useForestD
 import { POINTS_PER_TREE, formatClock } from '../../lib/forest';
 import { nextLandmark } from '../../world/world';
 import { Avatar, Meter, cx } from '../ui';
-import PixelIcon, { type PixelIconName } from '../pixel/PixelIcon';
+import Sprite from '../pixel/Sprite';
+import { drawNavIcon, type NavIconName } from '../../world/icons';
 import SessionEngine from '../session/SessionEngine';
 import { BrandMark, StreakChip, Wordmark } from './Brand';
 import DevPanel from './DevPanel';
@@ -17,11 +18,11 @@ import { preloadAllPages, preloadRoute } from '../../routes';
 import { isDevMode } from '../../dev/devMode';
 
 /** The whole app: four places, nothing else. */
-export const NAV: { to: string; label: string; kanji: string; icon: PixelIconName; end?: boolean }[] = [
+export const NAV: { to: string; label: string; kanji: string; icon: NavIconName; end?: boolean }[] = [
   { to: '/', label: 'Focus', kanji: '集中', icon: 'timer', end: true },
-  { to: '/forest', label: 'Forest', kanji: '森', icon: 'tree' },
-  { to: '/ranks', label: 'Ranks', kanji: '順位', icon: 'trophy' },
-  { to: '/me', label: 'Me', kanji: '私', icon: 'user' },
+  { to: '/forest', label: 'Forest', kanji: '森', icon: 'forest' },
+  { to: '/ranks', label: 'Ranks', kanji: '順位', icon: 'ranks' },
+  { to: '/me', label: 'Me', kanji: '私', icon: 'me' },
 ];
 
 /** Warm a page's code and data as soon as the pointer or focus heads its way. */
@@ -45,12 +46,12 @@ export default function AppShell() {
 
   // Full-bleed pages size themselves from these.
   const chrome = {
-    '--ff-top': immersive ? '0px' : '67px',
+    '--ff-top': immersive ? '0px' : '76px',
     '--ff-bottom': immersive ? '0px' : 'var(--ff-bottom-nav)',
   } as CSSProperties;
 
   return (
-    <div className="min-h-[100dvh] flex flex-col [--ff-bottom-nav:calc(68px+env(safe-area-inset-bottom))] md:[--ff-bottom-nav:39px]" style={chrome}>
+    <div className="min-h-[100dvh] flex flex-col [--ff-bottom-nav:calc(71px+env(safe-area-inset-bottom))] md:[--ff-bottom-nav:39px]" style={chrome}>
       <SessionEngine />
       {!immersive && <TopBar dev={dev} />}
       {!immersive && !onFocusPage && <RunningBanner />}
@@ -69,35 +70,40 @@ export default function AppShell() {
   );
 }
 
+/**
+ * The console strip: the stopwatch medallion and wordmark, the four places as
+ * keys in a dark tray (the current one pressed in and lit), then the streak
+ * flame and you.
+ */
 function TopBar({ dev }: { dev: boolean }) {
   const user = useAuthStore(s => s.user);
   return (
-    <header className="sticky top-0 z-40 bg-paper border-b-[3px] border-ink">
-      <div className="mx-auto max-w-[1400px] h-16 px-3 sm:px-5 flex items-center gap-4">
-        <Link to="/" className="flex items-center gap-2.5 shrink-0" aria-label="FocusForest home">
-          <BrandMark size={36} />
+    <header className="sticky top-0 z-40 bg-paper border-b-[3px] border-ink shadow-[0_3px_0_0_#84EE3E]">
+      <div className="mx-auto max-w-[1400px] h-[73px] px-3 sm:px-5 flex items-center gap-4">
+        <Link to="/" className="group flex items-center gap-3 shrink-0" aria-label="FocusForest home">
+          <BrandMark size={64} className="transition-transform duration-100 group-hover:-rotate-6" />
           <span className="hidden sm:inline">
-            <Wordmark size={22} />
+            <Wordmark size={24} tagline />
           </span>
         </Link>
 
-        <nav className="hidden md:flex items-center gap-1.5 mx-auto" aria-label="Main">
+        <nav className="hidden md:flex ff-keys mx-auto" aria-label="Main">
           {NAV.map(item => (
-            <NavLink key={item.to} to={item.to} end={item.end} {...prefetch(item.to)} className="ff-tab">
-              <PixelIcon name={item.icon} scale={1} />
+            <NavLink key={item.to} to={item.to} end={item.end} {...prefetch(item.to)} className="ff-key">
+              <Sprite buf={drawNavIcon(item.icon)} scale={2} className="-my-1" />
               <span>{item.label}</span>
-              <span className="text-[13px] opacity-60" aria-hidden>
+              <span className="text-[12px] text-ink-muted" aria-hidden>
                 {item.kanji}
               </span>
             </NavLink>
           ))}
         </nav>
 
-        <div className="ml-auto md:ml-0 flex items-center gap-2">
+        <div className="ml-auto md:ml-0 flex items-center gap-2.5">
           {dev && <DevPanel />}
-          <StreakChip />
-          <Link to="/me" {...prefetch('/me')} className="hidden md:inline-flex" aria-label="Your profile">
-            <Avatar name={user?.name} url={user?.avatarUrl} size={40} />
+          <StreakChip className="border-[3px] border-ink shadow-hard-sm" />
+          <Link to="/me" {...prefetch('/me')} className="hidden md:inline-flex border-[3px] border-ink shadow-hard-sm hover:-translate-y-px transition-transform" aria-label="Your profile">
+            <Avatar name={user?.name} url={user?.avatarUrl} size={44} />
           </Link>
         </div>
       </div>
@@ -136,20 +142,15 @@ function StatusBar() {
   );
 }
 
-/** Phones: a thumb-reach tab bar. */
+/** Phones: a thumb-reach tray of the same keys. */
 function BottomNav() {
   return (
-    <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-paper border-t-[3px] border-ink pb-[env(safe-area-inset-bottom)]" aria-label="Main">
-      <div className="grid grid-cols-4 h-[65px]">
+    <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-ink border-t-[3px] border-ink pb-[env(safe-area-inset-bottom)]" aria-label="Main">
+      <div className="grid grid-cols-4 gap-[3px] p-[3px] h-[68px]">
         {NAV.map(item => (
-          <NavLink key={item.to} to={item.to} end={item.end} {...prefetch(item.to)} className="relative flex flex-col items-center justify-center gap-1">
-            {({ isActive }) => (
-              <>
-                {isActive && <motion.span layoutId="nav-on" className="absolute inset-1 bg-ink" transition={{ type: 'spring', stiffness: 600, damping: 42 }} />}
-                <PixelIcon name={item.icon} scale={2} className={cx('relative', isActive ? 'text-lime' : 'text-ink')} />
-                <span className={cx('relative font-dot text-[13px] leading-none', isActive ? 'text-lime' : 'text-ink')}>{item.label}</span>
-              </>
-            )}
+          <NavLink key={item.to} to={item.to} end={item.end} {...prefetch(item.to)} className="ff-key !h-full !px-0 !gap-0.5 flex-col justify-center">
+            <Sprite buf={drawNavIcon(item.icon)} scale={2} className="-my-1" />
+            <span className="text-[13px] leading-none">{item.label}</span>
           </NavLink>
         ))}
       </div>

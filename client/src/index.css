@@ -188,6 +188,40 @@
   .ff-tab[aria-current='page'] {
     @apply bg-ink text-lime border-ink;
   }
+  /*
+   * Console keys: the menu's buttons. A pixel bevel (light top edge, dark
+   * bottom edge, no blur) makes each one a physical key; the current one is
+   * pressed in and lit lime. .ff-keys is the dark tray they sit in.
+   */
+  .ff-keys {
+    @apply inline-flex items-stretch gap-[3px] p-[3px] bg-ink border-[3px] border-ink shadow-hard;
+  }
+  .ff-key {
+    @apply relative inline-flex items-center gap-2 h-[50px] px-3.5 font-dot text-[17px] text-ink bg-paper select-none
+      transition-[background-color,transform] duration-100;
+    box-shadow: inset 0 3px 0 0 #ffffff, inset 0 -3px 0 0 #cfcec1;
+  }
+  .ff-key:hover {
+    @apply bg-white;
+  }
+  .ff-key:hover > img {
+    transform: translateY(-2px);
+  }
+  .ff-key > img {
+    transition: transform 80ms steps(1);
+  }
+  .ff-key:active,
+  .ff-key[aria-current='page'] {
+    @apply bg-lime translate-y-[2px];
+    box-shadow: inset 0 3px 0 0 #36b537, inset 0 -2px 0 0 #d7fba3;
+  }
+  .ff-key-dark {
+    @apply bg-cobalt-night text-paper;
+    box-shadow: inset 0 3px 0 0 #2244f2, inset 0 -3px 0 0 #0d0d14;
+  }
+  .ff-key-dark:hover {
+    @apply bg-cobalt-deep;
+  }
   /* Segmented "battery" meter. */
   .ff-meter {
     @apply inline-flex gap-[3px] p-[3px] border-[3px] border-ink bg-paper;

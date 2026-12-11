@@ -1,14 +1,19 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { FastForward, LogOut, RotateCcw, Wrench, X } from 'lucide-react';
+import { FastForward, LogOut, RotateCcw, Sprout, Wrench, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useAuthStore } from '../../stores/authStore';
 import { queryClient } from '../../lib/queryClient';
+import { beginFocus } from '../../lib/sessionEngine';
+import { resetStory } from '../../story/save';
+import { stopWarp, warp } from '../../dev/timeWarp';
 
 /**
- * Floating dev-mode console: skip the running timer, reset the mock data, or
- * leave dev mode. Only mounted while dev mode is on.
+ * Floating dev-mode console: watch a tree grow in fast-forward, skip the
+ * running timer, reset the demo (data and story), or leave dev mode. Only
+ * mounted while dev mode is on.
  */
 export default function DevPanel() {
   const [open, setOpen] = useState(false);
@@ -16,18 +21,44 @@ export default function DevPanel() {
   const exitDevMode = useAuthStore(s => s.exitDevMode);
   const timing = phase === 'focus' || phase === 'break' || phase === 'longBreak';
 
+  const navigate = useNavigate();
+  const userId = useAuthStore(s => s.user?.id ?? 'guest');
+  const idle = phase === 'idle';
+
   const finishTimer = () => {
+    stopWarp();
     useSessionStore.getState().set({ deadline: Date.now() + 200 });
     toast('Timer skipped to the end', { icon: '⏩' });
   };
 
+  /** Today's tree to a sapling, a 50-minute session, run ~90x fast: ~35 s to a full tree. */
+  const watchGrow = async () => {
+    setOpen(false);
+    const { setDevTodaySapling } = await import('../../dev/mockBackend');
+    setDevTodaySapling();
+    await queryClient.invalidateQueries({ queryKey: ['trees'] });
+    useSessionStore.getState().set({ variant: 'deep_work' });
+    navigate('/');
+    await beginFocus('Demo: sapling to full tree');
+    warp(90);
+  };
+
+  const speedUp = () => {
+    warp(90);
+    toast('Timer running 90× fast', { icon: '⏩' });
+  };
+
   const reset = async () => {
+    setOpen(false);
+    stopWarp();
     const { resetDevDb } = await import('../../dev/mockBackend');
     resetDevDb();
+    resetStory(userId);
     useSessionStore.getState().resetLoop();
-    useSessionStore.getState().set({ carryForwardTask: null, lastResult: null });
+    useSessionStore.getState().set({ carryForwardTask: null, lastResult: null, variant: 'classic' });
     await queryClient.invalidateQueries();
-    toast.success('Dev data reset');
+    navigate('/');
+    toast.success('Demo reset: story from the start, today’s tree a sapling');
   };
 
   return (
@@ -56,11 +87,17 @@ export default function DevPanel() {
             </div>
             <div className="p-3 space-y-2">
               <p className="text-[12px] leading-snug text-ink-muted">Dev mode: data is mocked and saved in this browser only.</p>
-              <button onClick={finishTimer} disabled={!timing} className="ff-btn ff-btn-primary ff-btn-sm w-full !justify-start !shadow-none">
+              <button onClick={() => void watchGrow()} disabled={!idle} className="ff-btn ff-btn-primary ff-btn-sm w-full !justify-start !shadow-none">
+                <Sprout size={14} /> Watch sapling → full tree
+              </button>
+              <button onClick={speedUp} disabled={phase !== 'focus'} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start !shadow-none">
+                <FastForward size={14} /> Fast-forward timer (90×)
+              </button>
+              <button onClick={finishTimer} disabled={!timing} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start !shadow-none">
                 <FastForward size={14} /> Finish timer now
               </button>
               <button onClick={reset} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start !shadow-none">
-                <RotateCcw size={14} /> Reset demo data
+                <RotateCcw size={14} /> Reset demo (data + story)
               </button>
               <button onClick={exitDevMode} className="ff-btn ff-btn-danger ff-btn-sm w-full !justify-start !shadow-none">
                 <LogOut size={14} /> Exit dev mode

@@ -104,8 +104,9 @@ function seed(): DB {
     trees[date] = treeFrom(date, day, { species: day.length ? species : null });
   }
   // Today: two sessions in, a sapling on its way.
-  // Today: one short sprint so far — a sprout with plenty of growing left to watch.
-  const todaySessions = [{ id: `seed-${n++}`, variant: 'sprint', focusMinutes: 15, taskText: 'Warm-up: inbox zero', taskStatus: 'none', stageProgress: 0.6, state: 'completed', createdAt: new Date(Date.now() - 2 * 3600_000).toISOString() }];
+  // Today: two classic sessions so far — a sapling, halfway. One 50-minute
+  // Deep Work session from here grows it into a full tree.
+  const todaySessions = [0, 1].map(k => ({ id: `seed-${n++}`, variant: 'classic', focusMinutes: 25, taskText: k ? 'Outline chapter 4' : null, taskStatus: 'none', stageProgress: 1, state: 'completed', createdAt: new Date(Date.now() - (3 - k) * 3600_000).toISOString() }));
   sessions.push(...todaySessions);
   const t = treeFrom(today, todaySessions, { finalisedAt: null, species: null }); // unplanted, so the picker is live
   const todayTree = { ...t, isBare: false, stageProgress: round2(todaySessions.filter(x => x.state === 'completed').reduce((a, x) => a + x.stageProgress, 0)) };
@@ -189,6 +190,14 @@ function save() {
   } catch {
     /* quota — state lives in memory for this tab */
   }
+}
+
+/** Put today's tree back to a sapling (2 of 4), so a Deep Work session grows it to full. */
+export function setDevTodaySapling() {
+  const d = load();
+  if (d.today.stageProgress >= 2 && d.today.stageProgress < 4) return;
+  Object.assign(d.today, { stage: 2, stageProgress: 2, totalSessions: Math.max(2, d.today.totalSessions), isBare: false });
+  save();
 }
 
 export function resetDevDb() {

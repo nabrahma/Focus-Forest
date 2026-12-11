@@ -7,7 +7,7 @@
  *  - Google Fonts: stale-while-revalidate.
  *  - The API is never cached here: focus sessions must hit the server.
  */
-const VERSION = 'ff-v1';
+const VERSION = 'ff-v2';
 const SHELL = `${VERSION}-shell`;
 const ASSETS = `${VERSION}-assets`;
 const FONTS = `${VERSION}-fonts`;
