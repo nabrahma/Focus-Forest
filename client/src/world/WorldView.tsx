@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { WorldRenderer, type Hit } from './renderer';
+import { CATALOG_BY_ID } from '../../../src/shared/island';
+import { WorldRenderer, type Editor, type Hit } from './renderer';
 import type { Plot, World } from './world';
 import { cardTitle } from './cards';
 import { shortDate } from '../lib/forest';
@@ -40,6 +41,8 @@ interface Props {
   companion?: 'island' | 'grove' | null;
   /** "!" over Mio: she has a new chapter to tell. */
   companionAlert?: boolean;
+  /** Build mode (see Editor in renderer.ts); null when not building. */
+  editor?: Editor | null;
   onCompanion?: () => void;
   onStageUp?: (stage: number) => void;
   /** Screen space covered by HUD panels, in CSS px. */
@@ -52,7 +55,7 @@ interface Props {
  * The island on a canvas, with a pixel tooltip for whatever is under the
  * pointer. Everything visual lives in the renderer; this only wires React in.
  */
-export default function WorldView({ world, className, interactive = true, focus, live, selected, onSelect, night = 'auto', label, children, onReady, insets, companion = null, companionAlert = false, onCompanion, onStageUp }: Props) {
+export default function WorldView({ world, className, interactive = true, focus, live, selected, onSelect, night = 'auto', label, children, onReady, insets, companion = null, companionAlert = false, editor = null, onCompanion, onStageUp }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const r = useRef<WorldRenderer | null>(null);
   const [tip, setTip] = useState<{ hit: Hit; x: number; y: number } | null>(null);
@@ -111,6 +114,10 @@ export default function WorldView({ world, className, interactive = true, focus,
     r.current?.setCompanionAlert(companionAlert);
   }, [companionAlert]);
 
+  useEffect(() => {
+    r.current?.setEditor(editor);
+  }, [editor]);
+
   const fKey = focus ? `${focus.date}@${focus.scale}` : 'all';
   useEffect(() => {
     if (!world || !r.current) return;
@@ -152,9 +159,10 @@ function Tooltip({ hit, x, y }: { hit: Hit; x: number; y: number }) {
   } else if (hit.companion) {
     title = 'Mio ミオ';
     sub = 'Tap to talk';
-  } else if (hit.landmark) {
-    title = hit.landmark.name;
-    sub = hit.landmark.blurb;
+  } else if (hit.prop) {
+    const item = hit.prop.item ? CATALOG_BY_ID[hit.prop.item] : null;
+    title = item ? item.name : 'Cabin';
+    sub = item ? item.blurb : 'Home base. Grandma built it.';
   }
   return (
     <div

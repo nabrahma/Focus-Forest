@@ -19,6 +19,11 @@ import type {
   WeekStats,
   UserPreferences,
   SessionVariant,
+  MyIsland,
+  VisitIsland,
+  IslandBoardEntry,
+  IslandLayout,
+  ItemId,
 } from '../types';
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
@@ -102,4 +107,16 @@ export const leaderboardApi = {
     apiClient.get<Paged<LeaderboardEntry>>('/leaderboard/solo', { params: { scope, page, limit: 20 } }).then(r => r.data),
   groups: (scope: LeaderboardScope, page = 1) =>
     apiClient.get<Paged<GroupLeaderboardEntry>>('/leaderboard/groups', { params: { scope, page, limit: 20 } }).then(r => r.data),
+};
+
+// ── Island building ───────────────────────────────────────────────────────────
+export const islandApi = {
+  mine: () => apiClient.get<MyIsland>('/island/me').then(r => r.data),
+  save: (layout: IslandLayout) => apiClient.put<MyIsland>('/island/me/layout', { layout }).then(r => r.data),
+  buy: (item: ItemId) => apiClient.post<{ uid: string; island: MyIsland }>('/island/me/buy', { item }).then(r => r.data),
+  sell: (uid: string) => apiClient.post<MyIsland>('/island/me/sell', { uid }).then(r => r.data),
+  visit: (userId: string) => apiClient.get<VisitIsland>(`/island/${encodeURIComponent(userId)}`).then(r => r.data),
+  like: (userId: string, liked: boolean) =>
+    (liked ? apiClient.put : apiClient.delete)<{ likesThisWeek: number; likedByMe: boolean }>(`/island/${encodeURIComponent(userId)}/like`).then(r => r.data),
+  board: () => apiClient.get<{ entries: IslandBoardEntry[] }>('/island/board').then(r => r.data.entries),
 };

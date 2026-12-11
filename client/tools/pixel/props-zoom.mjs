@@ -7,7 +7,7 @@ import * as LM from '../../src/world/landmarks.ts';
 const out = process.argv[2];
 const Z = Number(process.argv[3] || 8);
 const PAL = A.PAL_DAY.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
-const sprites = [LM.drawCabin(), LM.drawSign(), LM.drawLantern(), LM.drawBench(), LM.drawGate()];
+const sprites = [LM.drawCabin(), LM.drawSign(), LM.drawLantern(), LM.drawBench(), LM.drawGate(), LM.drawWell(), LM.drawFence('x'), LM.drawFence('y')];
 const W = sprites.reduce((s, b) => s + b.w + 4, 4), H = Math.max(...sprites.map(b => b.h)) + 8;
 const p = new PNG({ width: W * Z, height: H * Z });
 let x0 = 4;

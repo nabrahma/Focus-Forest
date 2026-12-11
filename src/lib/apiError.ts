@@ -33,7 +33,11 @@ export type ErrorCode =
   | "UPLOAD_FAILED"
   | "UPLOAD_ERROR"
   | "FILE_TOO_LARGE"
-  | "INVALID_FILE_TYPE";
+  | "INVALID_FILE_TYPE"
+  | "NOT_ENOUGH_LEAVES"
+  | "LIMIT_REACHED"
+  | "INVALID_LAYOUT"
+  | "CONFLICT";
 
 export function apiError(
   code: ErrorCode,

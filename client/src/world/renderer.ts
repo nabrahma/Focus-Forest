@@ -17,7 +17,8 @@ import type { Vfx } from './vfx';
 let vfxMod: typeof import('./vfx') | null = null;
 let vfxLoading: Promise<unknown> | null = null;
 const loadVfx = () => (vfxLoading ??= import('./vfx').then(m => (vfxMod = m)));
-import { type Drawable, LANDMARKS, type Landmark, type Plot, type World, drawables, paintGround, propSprite, tileAt, tileCenter } from './world';
+import { type Drawable, ITEM_PROP, type Plot, type Prop, type World, drawables, paintGround, propSprite, tileAt, tileCenter } from './world';
+import type { ItemId } from '../../../src/shared/island';
 
 export { bufToCanvas } from './canvas';
 import { bufToCanvas } from './canvas';
@@ -37,8 +38,24 @@ function makeSprite(buf: Buf, night: boolean): Sprite {
 
 export interface Hit {
   plot?: Plot;
-  landmark?: Landmark;
+  /** The cabin or anything the player placed. */
+  prop?: Prop;
   companion?: boolean;
+}
+
+/** What build mode has picked up: a tree (by its day) or a placed item. */
+export type Carry = { kind: 'tree'; date: string } | { kind: 'item'; uid: string; item: ItemId };
+
+/**
+ * Build mode. While set, tapping (or dragging) a tree or a placed item picks
+ * it up, a ghost follows the pointer snapped to tiles over a green or red
+ * tile, and tapping (or releasing) drops it. The page owns the rules.
+ */
+export interface Editor {
+  carry: Carry | null;
+  canPlace: (i: number, j: number) => boolean;
+  onPick: (c: Carry) => void;
+  onDrop: (i: number, j: number) => void;
 }
 
 export interface RendererOptions {
@@ -93,6 +110,9 @@ export class WorldRenderer {
   private running = false;
   private hover: Hit | null = null;
   private selected: string | null = null;
+  private editor: Editor | null = null;
+  private ghost: { i: number; j: number } | null = null;
+  private carryDrag: { x: number; y: number; moved: boolean } | null = null;
   private clouds: Cloud[] = [];
   private particles: Particle[] = [];
   private sparkles = new Map<string, Sparkle[]>();
@@ -252,6 +272,39 @@ export class WorldRenderer {
     }
   }
 
+  /** Turn build mode on (with its rules and callbacks) or off. */
+  setEditor(ed: Editor | null) {
+    if (!ed?.carry) this.ghost = null;
+    else if (!this.ghost) this.ghost = this.tileOf(ed.carry);
+    this.editor = ed;
+    this.hover = null;
+    this.dirty = true;
+  }
+
+  /** Where a carried thing stands now, if it is on the island. */
+  private tileOf(c: Carry): { i: number; j: number } | null {
+    if (!this.world) return null;
+    if (c.kind === 'tree') {
+      const p = this.world.plots.find(q => q.date === c.date);
+      return p ? { i: p.i, j: p.j } : null;
+    }
+    const pr = this.world.props.find(q => q.uid === c.uid);
+    if (pr) return { i: pr.i, j: pr.j };
+    return null;
+  }
+
+  private carryOfHit(hit: Hit | null): Carry | null {
+    if (hit?.plot) return { kind: 'tree', date: hit.plot.date };
+    if (hit?.prop?.uid && hit.prop.item) return { kind: 'item', uid: hit.prop.uid, item: hit.prop.item };
+    return null;
+  }
+
+  private isCarried(d: Drawable) {
+    const c = this.editor?.carry;
+    if (!c) return false;
+    return c.kind === 'tree' ? d.plot?.date === c.date : d.prop?.uid === c.uid;
+  }
+
   setSelected(date: string | null) {
     this.selected = date;
     this.dirty = true;
@@ -326,6 +379,14 @@ export class WorldRenderer {
     }
     if (animate && !this.still) this.goal = target;
     else this.cam = target;
+    this.dirty = true;
+  }
+
+  /** Glide to a tile at `scale` CSS px per art px (build mode starts at the cabin). */
+  lookAt(i: number, j: number, scale = 4) {
+    const c = tileCenter(i, j);
+    this.goal = { x: c.x, y: c.y - 8, z: this.clampZ(Math.round(scale * this.dpr)) };
+    this.userMoved = true;
     this.dirty = true;
   }
 
@@ -660,7 +721,18 @@ export class WorldRenderer {
       this.blit(s, c.x - 16, c.y - 8, tx, oy);
       ctx.globalAlpha = 1;
     }
-    const hoverPlot = this.hover?.plot;
+    // build mode: a faint grid over the land you can build on
+    if (this.editor) {
+      const g = this.sprite('diamond:grid', () => diamond(C.WHITE));
+      ctx.globalAlpha = 0.22;
+      for (const k of this.world.tiles.keys()) {
+        const [i, j] = k.split(',').map(Number);
+        const c = tileCenter(i, j);
+        this.blit(g, c.x - 16, c.y - 8, tx, oy);
+      }
+      ctx.globalAlpha = 1;
+    }
+    const hoverPlot = this.editor ? null : this.hover?.plot;
     if (hoverPlot) ring(hoverPlot, C.WHITE);
     const sel = this.selected ? this.world.plots.find(p => p.date === this.selected) : null;
     if (sel) ring(sel, C.INK);
@@ -672,6 +744,8 @@ export class WorldRenderer {
         this.drawMio(t, tx, oy);
         mioDrawn = true;
       }
+      const carried = this.isCarried(d);
+      if (carried) ctx.globalAlpha = 0.3; // the original stays, faded, until it lands
       if (d.kind === 'tree' && d.plot) {
         const p = d.plot;
         let sway: -1 | 0 | 1 = 0;
@@ -697,6 +771,7 @@ export class WorldRenderer {
           this.blit(bf, fx, fy, tx, oy);
         }
       }
+      if (carried) ctx.globalAlpha = 1;
     }
 
     if (!mioDrawn) this.drawMio(t, tx, oy);
@@ -721,6 +796,9 @@ export class WorldRenderer {
         this.blit(s, d.x - s.buf.ax, d.y - s.buf.ay, tx, oy);
       }
     }
+
+    // build mode: the carried thing, floating over the tile it would land on
+    if (this.editor?.carry && this.ghost) this.drawGhost(this.editor.carry, this.ghost, tx, oy, t);
 
     // today's marker
     const today = this.world.id === 'grove' ? null : this.world.plots.find(p => p.today);
@@ -755,6 +833,36 @@ export class WorldRenderer {
         ctx.fillRect(Math.round(fx) * z + tx, Math.round(fy) * z + oy, z, z);
       }
     }
+  }
+
+  private drawGhost(c: Carry, at: { i: number; j: number }, tx: number, oy: number, t: number) {
+    const ctx = this.ctx;
+    const ok = this.editor!.canPlace(at.i, at.j);
+    const tc = tileCenter(at.i, at.j);
+    const tileS = this.sprite(`diamond:ghost:${ok}`, () => diamond(ok ? C.WHITE : C.INK, ok ? C.LIMEL : C.ROSE));
+    ctx.globalAlpha = 0.7;
+    this.blit(tileS, tc.x - 16, tc.y - 8, tx, oy);
+    ctx.globalAlpha = ok ? 0.9 : 0.55;
+    const lift = this.still ? 0 : Math.round(Math.abs(Math.sin(t * 4)) * 2) + 1; // held just off the ground
+    if (c.kind === 'tree') {
+      const p = this.world!.plots.find(q => q.date === c.date);
+      if (p) {
+        const s = this.treeSprite(p, 0);
+        this.blit(s, tc.x - s.buf.ax, tc.y - s.buf.ay - lift, tx, oy);
+      }
+    } else {
+      const kind = ITEM_PROP[c.item];
+      if (kind) {
+        const pr: Prop = { kind, i: at.i, j: at.j, seed: kind === 'fence' ? 0 : 1, dx: 0, dy: 0 };
+        const s = this.sprite(`p:${kind}:${pr.seed}`, () => propSprite(pr));
+        this.blit(s, tc.x - s.buf.ax, tc.y - s.buf.ay - lift, tx, oy);
+      } else {
+        // a paving stone or a patch of water
+        const s = this.sprite(`diamond:tile:${c.item}`, () => diamond(c.item === 'pond' ? C.COBD : C.PAPER3, c.item === 'pond' ? C.COB : C.PAPER2));
+        this.blit(s, tc.x - 16, tc.y - 8 - lift, tx, oy);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   private mioSprite(t: number) {
@@ -830,14 +938,11 @@ export class WorldRenderer {
     for (let k = this.items.length - 1; k >= 0; k--) {
       const d = this.items[k];
       if (d.kind !== 'tree' || !d.plot) {
-        if (d.prop && (d.prop.kind === 'cabin' || d.prop.kind === 'gate' || d.prop.kind === 'lantern' || d.prop.kind === 'bench' || d.prop.kind === 'sign')) {
+        if (d.prop && (d.prop.kind === 'cabin' || d.prop.uid)) {
           const s = this.sprite(`p:${d.prop.kind}:${d.prop.seed}`, () => propSprite(d.prop!));
           const lx = Math.floor(x - (d.x - s.buf.ax));
           const ly = Math.floor(y - (d.y - s.buf.ay));
-          if (s.buf.get(lx, ly)) {
-            const lm = LANDMARKS.find(l => l.i === d.prop!.i && l.j === d.prop!.j);
-            if (lm) return { landmark: lm };
-          }
+          if (s.buf.get(lx, ly)) return { prop: d.prop };
         }
         continue;
       }
@@ -851,12 +956,36 @@ export class WorldRenderer {
     return plot ? { plot } : null;
   }
 
+  private moveGhost(clientX: number, clientY: number) {
+    const { x, y } = this.toArt(clientX, clientY);
+    const t = tileAt(Math.floor(x), Math.floor(y - 4));
+    if (!this.ghost || this.ghost.i !== t.i || this.ghost.j !== t.j) {
+      this.ghost = { i: t.i, j: t.j };
+      this.dirty = true;
+    }
+  }
+
   private bindInput() {
     const c = this.canvas;
     const down = (e: PointerEvent) => {
       if (!this.interactive) return;
       c.setPointerCapture(e.pointerId);
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.editor && this.pointers.size === 1) {
+        // build mode: pressing on a tree or an item picks it up (drag to move).
+        // While something is already in hand, only that thing can be grabbed;
+        // any other press is a tap to set it down (or a drag to pan).
+        const picked = this.carryOfHit(this.hitTest(e.clientX, e.clientY));
+        const held = this.editor.carry;
+        const same = held && picked && (held.kind === 'tree' ? picked.kind === 'tree' && picked.date === held.date : picked.kind === 'item' && picked.uid === held.uid);
+        if (picked && (!held || same)) {
+          this.editor.onPick(picked);
+          this.carryDrag = { x: e.clientX, y: e.clientY, moved: false };
+          this.ghost = this.tileOf(picked);
+          this.dirty = true;
+          return;
+        }
+      }
       if (this.pointers.size === 1) this.drag = { x: e.clientX, y: e.clientY, cx: this.cam.x, cy: this.cam.y, moved: false };
       if (this.pointers.size === 2) {
         const [a, b] = [...this.pointers.values()];
@@ -877,6 +1006,12 @@ export class WorldRenderer {
         }
         return;
       }
+      if (this.carryDrag) {
+        if (Math.hypot(e.clientX - this.carryDrag.x, e.clientY - this.carryDrag.y) > 5) this.carryDrag.moved = true;
+        this.moveGhost(e.clientX, e.clientY);
+        return;
+      }
+      if (this.editor?.carry && !this.drag && e.pointerType === 'mouse') this.moveGhost(e.clientX, e.clientY);
       if (this.drag) {
         const dx = e.clientX - this.drag.x;
         const dy = e.clientY - this.drag.y;
@@ -894,12 +1029,12 @@ export class WorldRenderer {
       }
       if (e.pointerType === 'mouse') {
         const hit = this.hitTest(e.clientX, e.clientY);
-        const same = hit?.plot?.date === this.hover?.plot?.date && hit?.landmark?.id === this.hover?.landmark?.id;
+        const same = hit?.plot?.date === this.hover?.plot?.date && hit?.prop === this.hover?.prop;
         if (!same) {
           this.hover = hit;
           this.dirty = true;
         }
-        c.style.cursor = hit?.plot || hit?.companion ? 'pointer' : 'grab';
+        c.style.cursor = this.editor ? (this.carryOfHit(hit) ? 'grab' : this.editor.carry ? 'crosshair' : 'grab') : hit?.plot || hit?.companion ? 'pointer' : 'grab';
         const r = c.getBoundingClientRect();
         this.opts.onHover?.(hit, hit ? { x: e.clientX - r.left, y: e.clientY - r.top } : null);
       }
@@ -907,13 +1042,28 @@ export class WorldRenderer {
     const up = (e: PointerEvent) => {
       const wasDrag = this.drag?.moved;
       this.pointers.delete(e.pointerId);
+      if (this.carryDrag) {
+        // released after dragging: drop it here; a plain tap keeps it in hand
+        if (this.carryDrag.moved && this.ghost) this.editor?.onDrop(this.ghost.i, this.ghost.j);
+        this.carryDrag = null;
+        this.drag = null;
+        return;
+      }
+      if (this.editor?.carry && this.drag && !wasDrag && this.pointers.size === 0) {
+        this.moveGhost(e.clientX, e.clientY);
+        if (this.ghost) this.editor.onDrop(this.ghost.i, this.ghost.j);
+        this.drag = null;
+        return;
+      }
       if (this.pointers.size < 2) this.pinch = null;
       if (this.pointers.size === 0) {
         if (this.drag && !wasDrag) {
           const hit = this.hitTest(e.clientX, e.clientY);
-          if (hit?.companion) this.opts.onCompanion?.();
+          if (this.editor) {
+            /* build mode: taps only pick up and drop */
+          } else if (hit?.companion) this.opts.onCompanion?.();
           else this.opts.onSelect?.(hit?.plot ?? null);
-          if (hit?.landmark) {
+          if (hit?.prop && !this.editor) {
             const r = c.getBoundingClientRect();
             this.opts.onHover?.(hit, { x: e.clientX - r.left, y: e.clientY - r.top });
           }

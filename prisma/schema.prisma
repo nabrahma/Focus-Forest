@@ -26,8 +26,40 @@ model User {
   pushSubscriptions PushSubscription[]
   sessions          Session[]
   streak            Streak?
+  island            Island?
+  islandLikesGiven  IslandLike[]       @relation("IslandLiker")
+  islandLikes       IslandLike[]       @relation("IslandOwner")
 
   @@map("users")
+}
+
+/// The island a user builds: where trees and bought items stand (see
+/// src/shared/island.ts for the layout shape and rules), the leaves spent so
+/// far, and the last computed score.
+model Island {
+  userId      String   @id @map("user_id")
+  layout      Json
+  leavesSpent Int      @default(0) @map("leaves_spent")
+  score       Int      @default(0)
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([score])
+  @@map("islands")
+}
+
+/// One like per visitor, per island, per ISO week ("2026-W50").
+model IslandLike {
+  likerId   String   @map("liker_id")
+  ownerId   String   @map("owner_id")
+  week      String
+  createdAt DateTime @default(now()) @map("created_at")
+  liker     User     @relation("IslandLiker", fields: [likerId], references: [id], onDelete: Cascade)
+  owner     User     @relation("IslandOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@id([likerId, ownerId, week])
+  @@index([ownerId, week])
+  @@map("island_likes")
 }
 
 model Session {

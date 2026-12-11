@@ -228,3 +228,51 @@ export function drawGate(): Buf {
   m.line([-P - 3.5, 2, 27], [P + 3.5, 2, 27], C.COBL);
   return done(b);
 }
+
+// ── Wishing well ─────────────────────────────────────────────────────────────
+/** A stone well with dark water, two timber posts, a little shingle roof and a bucket. */
+export function drawWell(): Buf {
+  const b = new Buf(34, 44);
+  const m = new Iso(b, 17, 32);
+  const R = 5.5;
+  // back posts first, so the roof and front posts overlap them correctly
+  m.box(-R + 0.5, -1, 7, -R + 2, 0.5, 19, TIMBER);
+  // stone ring: a box with water in its top, mortar courses on the sides
+  m.box(-R, -R, 0, R, R, 7, {
+    top: (x, y) => (Math.abs(x) < R - 1.5 && Math.abs(y) < R - 1.5 ? (x + y < -3 ? C.COBL : C.COBD) : C.PAPER),
+    left: (x, _y, z) => (Math.abs(z - 3.5) < 0.5 || (Math.abs(((x + (z > 3.5 ? 2 : 0)) % 4 + 4) % 4) < 0.6 && z > 0.5) ? C.PAPER3 : C.PAPER2),
+    right: (_x, y, z) => (Math.abs(z - 3.5) < 0.5 || (Math.abs(((y + (z > 3.5 ? 2 : 0)) % 4 + 4) % 4) < 0.6 && z > 0.5) ? C.COBDD : C.PAPER3),
+  });
+  // crossbar with the rope and a bucket hanging over the water
+  m.box(-R + 1, -0.5, 17, R - 1, 0.5, 18, DARK);
+  m.line([0, 0, 17], [0, 0, 11], C.PAPER2);
+  m.box(-1.2, -1.2, 9, 1.2, 1.2, 11, PAPER_BOX(C.COBL, C.COB, C.COBD));
+  m.box(R - 2, -1, 7, R - 0.5, 0.5, 19, TIMBER);
+  // a small gabled roof, ridge along X
+  const H = 19;
+  const A = 23.5;
+  const E = 3.5;
+  m.poly([[-R - 1, -E, H], [R + 1, -E, H], [R + 1, 0, A], [-R - 1, 0, A]], C.COBD);
+  m.poly([[-R - 1, 0, A], [R + 1, 0, A], [R + 1, E, H], [-R - 1, E, H]], (x, y) => (y < 0.8 ? C.COBL : y > E - 0.8 ? C.COBDD : ((x % 2) + 2) % 2 < 0.5 ? C.COBD : C.COB));
+  m.poly([[R + 1, -E, H], [R + 1, 0, A], [R + 1, E, H]], C.COBDD);
+  return done(b);
+}
+
+// ── Fence ────────────────────────────────────────────────────────────────────
+/**
+ * One tile of fence: two posts and two rails, along X or along Y. The world
+ * turns each tile to follow its fence neighbours, so runs of fence join up.
+ */
+export function drawFence(axis: 'x' | 'y'): Buf {
+  const b = new Buf(26, 22);
+  const m = new Iso(b, 13, 15);
+  const along = (u0: number, u1: number, v0: number, v1: number, z0: number, z1: number) =>
+    axis === 'x' ? m.box(u0, v0, z0, u1, v1, z1, LACQUER) : m.box(v0, u0, z0, v1, u1, z1, LACQUER);
+  const post = (u: number) => (axis === 'x' ? m.box(u - 0.75, -0.75, 0, u + 0.75, 0.75, 7.5, TIMBER) : m.box(-0.75, u - 0.75, 0, 0.75, u + 0.75, 7.5, TIMBER));
+  // the far post, the rails, then the near post (draw order = depth)
+  post(-7);
+  along(-8, 8, -0.4, 0.4, 5, 6);
+  along(-8, 8, -0.4, 0.4, 2.5, 3.5);
+  post(7);
+  return done(b);
+}

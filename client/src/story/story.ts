@@ -7,6 +7,10 @@
  * Trees here only grow from someone's focused time, and she can't give it to
  * herself. You can. Every session is rain for the roots.
  *
+ * Building: every tree drops leaves, and the island trades leaves for
+ * lanterns, ponds, gates and more. Mio and the keeper rebuild it together,
+ * and keepers on other islands can visit and leave a like.
+ *
  * Pacing: a chapter needs its goal (days grown, a streak) AND a finished focus
  * session since the last chapter was read. So the story is told one chapter
  * at a time, each one a reward for sitting down to focus, never a binge.
@@ -60,7 +64,10 @@ export const CHAPTERS: Chapter[] = [
       { who: 'mio', face: 'surprised', text: 'It— it moved. The soil cracked open while you were working. I saw it!' },
       { who: 'mio', face: 'joy', text: 'A sprout! A real one! I’ve been talking to dirt for a week and now there’s a sprout!' },
       { who: 'mio', face: 'calm', text: 'The ground under the cabin stopped trembling, too. For the first time I slept without holding the bedframe.' },
-      { who: 'mio', face: 'smile', text: 'So it’s true. Your focus is the rain. …Thank you. Come back tomorrow? I’ll keep it company.' },
+      { who: 'mio', face: 'surprised', text: 'Oh — it dropped something. A leaf, but it’s warm, and it hums a little when I hold it.' },
+      { who: 'journal', text: '“Keeper’s leaves. Every tree gives them back for the time it was given. The island will trade them for anything a home needs.”' },
+      { who: 'mio', face: 'determined', text: 'Anything a home needs… Paths. Lanterns. A bench to sit on. We could rebuild this place, you and me.' },
+      { who: 'mio', face: 'smile', text: 'Your focus is the rain, and the leaves are how we build. …Thank you. Come back tomorrow? I’ll keep it company.' },
     ],
   },
   {
@@ -85,10 +92,10 @@ export const CHAPTERS: Chapter[] = [
     need: { bestStreak: 3 },
     unlock: 'Reach a 3-day streak',
     lines: [
-      { who: 'narrator', text: 'Three days in a row. That night, an old stone lantern pushed up through the grass by the path — and lit itself.' },
-      { who: 'mio', face: 'surprised', text: 'Grandma wrote about these! They only light when someone keeps coming back. Not once — again and again.' },
+      { who: 'narrator', text: 'Three days in a row. Mio has Grandma’s journal open at a page of stone lanterns, drawn with great care.' },
+      { who: 'mio', face: 'surprised', text: 'She built these! They only stay lit while someone keeps coming back. Not once — again and again.' },
       { who: 'mio', face: 'sad', text: 'She said the lanterns went out across Amagi long before the islands fell. That’s how people knew.' },
-      { who: 'mio', face: 'smile', text: 'Ours is on now. I can see the whole path from the cabin. It feels like… someone is home.' },
+      { who: 'mio', face: 'smile', text: 'Let’s build one by the path, with the leaves. Then anyone out there in the clouds can see… someone is home.' },
     ],
   },
   {
@@ -99,7 +106,7 @@ export const CHAPTERS: Chapter[] = [
     need: { grownDays: 5 },
     unlock: 'Grow 5 days',
     lines: [
-      { who: 'narrator', text: 'Roots run deep enough now to find water. A pond opens beside the cabin, still as glass.' },
+      { who: 'narrator', text: 'Roots run deep enough now to find water. Wherever you dig a pond, it fills, still as glass.' },
       { who: 'mio', face: 'calm', text: 'I looked into it this morning and for a second I saw a boy behind me. Messy hair. Paper cranes on his bag.' },
       { who: 'mio', face: 'surprised', text: 'Sora. My brother. I remember now — he left on the last glider to find the other islands, before ours started sinking.' },
       { who: 'mio', face: 'sad', text: 'He promised he’d send a crane when he found somewhere safe. I waited at the edge every evening. It never came.' },
@@ -114,11 +121,11 @@ export const CHAPTERS: Chapter[] = [
     need: { bestStreak: 7 },
     unlock: 'Reach a 7-day streak',
     lines: [
-      { who: 'narrator', text: 'Seven days without a break. A gate rises at the end of the path, facing the open sky.' },
-      { who: 'mio', face: 'surprised', text: 'There’s nothing behind it. Just clouds. But when the wind blows through it, I can hear… voices?' },
+      { who: 'narrator', text: 'Seven days without a break. The last pages of the journal show a gate at the end of a path, facing the open sky.' },
+      { who: 'mio', face: 'surprised', text: 'She wrote “sky gate” under it. Nothing behind it but clouds… yet when the wind blows through the drawing, I swear I hear voices.' },
       { who: 'journal', text: '“The gates join islands whose keepers do not give up. Steady hearts find each other.”' },
       { who: 'mio', face: 'determined', text: 'Other islands. Other keepers. If they’re out there, they’re growing forests too. We’re not the only ones!' },
-      { who: 'mio', face: 'smile', text: 'You have friends, right? If they grow trees with you, maybe their islands will drift close enough to see.' },
+      { who: 'mio', face: 'smile', text: 'You have friends, right? If they grow trees with you, their islands drift close enough to visit. Let’s make ours worth the trip.' },
     ],
   },
   {
@@ -144,7 +151,7 @@ export const CHAPTERS: Chapter[] = [
     need: { grownDays: 20 },
     unlock: 'Grow 20 days',
     lines: [
-      { who: 'narrator', text: 'Twenty days. A second lantern lights at the gate. Far off in the clouds, very faint, another light blinks back.' },
+      { who: 'narrator', text: 'Twenty days. Mio lights every lantern on the island at once. Far off in the clouds, very faint, another light blinks back.' },
       { who: 'mio', face: 'surprised', text: 'Did you see that?! Over there — no, left — it blinked! Twice! That’s an answer!' },
       { who: 'mio', face: 'joy', text: 'Someone else is keeping an island alive. Someone else is doing this too!' },
       { who: 'mio', face: 'smile', text: 'I lit ours three times back. I don’t know if they understood. I think they did.' },

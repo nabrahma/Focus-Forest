@@ -1,16 +1,22 @@
 import { useMemo } from 'react';
-import { useStreak, useTreeCalendar, useTreeToday } from '../hooks/useForestData';
+import { useMyIsland, useStreak, useTreeCalendar, useTreeToday } from '../hooks/useForestData';
+import type { IslandLayout } from '../types';
 import { useAuthStore } from '../stores/authStore';
 import { useSessionStore } from '../stores/sessionStore';
 import { todayStr } from '../lib/forest';
 import { type DayInput, type Progress, buildWorld } from './world';
 
 /**
- * The user's island, built from their whole tree history. `liveStage`
+ * The user's island, built from their whole tree history and their saved
+ * layout (or `layoutOverride`, the working copy while building). `liveStage`
  * overrides today's tree while a session is running, so it grows on screen.
  */
-export function useIsland(live?: { stage: number; glow?: number } | null) {
+export function useIsland(live?: { stage: number; glow?: number } | null, layoutOverride?: IslandLayout | null) {
   const { data: trees, isLoading } = useTreeCalendar();
+  const mine = useMyIsland();
+  // wait for the layout (or give up on it) so the island doesn't jump once it loads
+  const layout = layoutOverride ?? mine.data?.layout;
+  const layoutReady = !!layoutOverride || !mine.isLoading;
   const { data: todayTree } = useTreeToday();
   const { data: streak } = useStreak();
   const userId = useAuthStore(s => s.user?.id ?? 'guest');
@@ -29,7 +35,7 @@ export function useIsland(live?: { stage: number; glow?: number } | null) {
   const liveGlow = live?.glow;
 
   const world = useMemo(() => {
-    if (!trees) return null;
+    if (!trees || !layoutReady) return null;
     const days: DayInput[] = trees
       .filter(t => t.date !== today)
       .map(t => ({ date: t.date, stage: t.stage, glow: t.glowLevel, sessions: t.totalSessions, bare: t.isBare, species: t.species }));
@@ -45,8 +51,8 @@ export function useIsland(live?: { stage: number; glow?: number } | null) {
       // until the first session fixes it, today's tree previews the picked species
       species: t?.species ?? picked,
     });
-    return buildWorld(days, today, progress, userId);
-  }, [trees, todayTree, today, progress, userId, liveStage, liveGlow, picked]);
+    return buildWorld(days, today, progress, userId, layout);
+  }, [trees, todayTree, today, progress, userId, liveStage, liveGlow, picked, layout, layoutReady]);
 
   return { world, progress, isLoading, today };
 }

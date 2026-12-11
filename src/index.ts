@@ -18,6 +18,7 @@ import groupsRouter from "./routes/groups";
 import leaderboardRouter from "./routes/leaderboard";
 import timerRouter from "./routes/timer";
 import userPreferencesRouter from "./routes/userPreferences";
+import islandRouter from "./routes/island";
 import { startMidnightCron, runMidnightReset } from "./jobs/midnightReset";
 import { apiError } from "./lib/apiError";
 
@@ -142,6 +143,7 @@ app.use("/api/v1/groups", groupsRouter);
 app.use("/api/v1/leaderboard", leaderboardRouter);
 app.use("/api/v1/timer", timerRouter);
 app.use("/api/v1/user", userPreferencesRouter);
+app.use("/api/v1/island", islandRouter);
 
 // Express Monolith: serve the built React app.
 // __dirname is <repo>/dist at runtime (tsc outDir), so the client build sits at

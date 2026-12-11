@@ -7,7 +7,7 @@ import { drawLogo } from '../../src/world/logo.ts';
 
 const out = process.argv[2];
 const PAL = A.PAL_DAY.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
-const sprites = [...['timer', 'forest', 'ranks', 'me', 'flame', 'flame-cold'].map(drawNavIcon), drawLogo()];
+const sprites = [...['timer', 'forest', 'ranks', 'me', 'flame', 'flame-cold', 'leaf', 'hammer'].map(drawNavIcon), drawLogo()];
 const scales = [1, 2, 4];
 const pad = 8;
 const rowH = s => Math.max(...sprites.map(b => b.h)) * s + pad;

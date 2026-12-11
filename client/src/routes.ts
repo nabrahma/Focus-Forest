@@ -44,6 +44,7 @@ const loaders = {
   ranks: () => import('./pages/RanksPage'),
   squad: () => import('./pages/SquadPage'),
   me: () => import('./pages/MePage'),
+  visit: () => import('./pages/VisitPage'),
   join: () => import('./pages/JoinGroupPage'),
   notFound: () => import('./pages/NotFoundPage'),
 } satisfies Record<string, Loader>;
@@ -57,6 +58,7 @@ export const Pages = {
   Ranks: lazyPage(loaders.ranks),
   Squad: lazyPage(loaders.squad),
   Me: lazyPage(loaders.me),
+  Visit: lazyPage(loaders.visit),
   Join: lazyPage(loaders.join),
   NotFound: lazyPage(loaders.notFound),
 };

@@ -1,3 +1,4 @@
+import { islandRoute } from './mockIsland';
 import { AxiosError, AxiosHeaders, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 
 /**
@@ -30,6 +31,8 @@ interface DB {
   prefs: Json;
   groups: Json[];
   active: Json | null;
+  /** Island building (see mockIsland.ts); created on first use. */
+  island?: Json;
 }
 
 // ── Seed data ────────────────────────────────────────────────────────────────
@@ -251,6 +254,9 @@ function route(method: string, path: string, q: Record<string, string>, body: Js
   const d = load();
   const is = (m: string, re: RegExp) => method === m && re.test(path);
   const match = (re: RegExp) => path.match(re) ?? [];
+
+  const island = islandRoute(method, path, body, d);
+  if (island) return island;
 
   // Auth
   if (is('POST', /^\/auth\/(login|signup)$/)) {

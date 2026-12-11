@@ -7,7 +7,7 @@
  */
 import { Buf, C, outline } from './art.ts';
 
-export type NavIconName = 'timer' | 'forest' | 'ranks' | 'me' | 'flame' | 'flame-cold';
+export type NavIconName = 'timer' | 'forest' | 'ranks' | 'me' | 'flame' | 'flame-cold' | 'leaf' | 'hammer';
 /** Art is drawn on 16x16; the sprite is 18x18 so the outline has room. */
 export const NAV_ICON_SIZE = 18;
 
@@ -149,6 +149,51 @@ function flame(b: Buf, cold: boolean) {
   );
 }
 
+/** The currency: a lime leaf with a white vein, lit from the upper left. */
+function leaf(b: Buf) {
+  b.pattern(
+    [
+      '.........aa..',
+      '.......aabb..',
+      '.....aabbbbc.',
+      '....abbwbbbc.',
+      '...abbwbbbcc.',
+      '..abbwbbbcc..',
+      '..abwbbbcc...',
+      '.abwbbbcc....',
+      '.awbbcc......',
+      '.wbcc........',
+      'w............',
+      'w............',
+    ],
+    1,
+    2,
+    { a: C.LIMEL, b: C.LIME, c: C.LIMED, w: C.WHITE }
+  );
+}
+
+/** Build mode: a mallet with a cobalt head on a paper handle. */
+function hammer(b: Buf) {
+  b.pattern(
+    [
+      '...aaaaab.....',
+      '..aaaaaabb....',
+      '..cccccbbb....',
+      '...ccccbb.....',
+      '......pq......',
+      '.....pq.......',
+      '....pq........',
+      '...pq.........',
+      '..pq..........',
+      '.pq...........',
+      'pq............',
+    ],
+    1,
+    3,
+    { a: C.COBL, b: C.COBD, c: C.COB, p: C.PAPER, q: C.PAPER3 }
+  );
+}
+
 const cache = new Map<NavIconName, Buf>();
 
 export function drawNavIcon(name: NavIconName): Buf {
@@ -159,6 +204,8 @@ export function drawNavIcon(name: NavIconName): Buf {
   else if (name === 'forest') forest(art);
   else if (name === 'ranks') ranks(art);
   else if (name === 'me') me(art);
+  else if (name === 'leaf') leaf(art);
+  else if (name === 'hammer') hammer(art);
   else flame(art, name === 'flame-cold');
   b = new Buf(NAV_ICON_SIZE, NAV_ICON_SIZE);
   b.blit(art, 1, 1);

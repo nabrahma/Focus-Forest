@@ -5,6 +5,7 @@ import { computeStageProgress } from "../src/services/scoreEngine";
 import { isLocalMidnight, CRON_INTERVAL_MINUTES } from "../src/jobs/midnightReset";
 import { localDateKey } from "../src/services/treeService";
 import { isoWeekId } from "../src/services/statsService";
+import * as Island from "../src/shared/island";
 
 const progress = (focusMinutes: number, taskStatus: "completed" | "carried" | "none") =>
   computeStageProgress({ focusMinutes, taskStatus }).stageProgress;
@@ -66,4 +67,60 @@ test("ISO week ids", () => {
   assert.equal(isoWeekId(new Date("2026-01-01T00:00:00Z")), "2026-W01");
   assert.equal(isoWeekId(new Date("2027-01-01T00:00:00Z")), "2026-W53");
   assert.equal(isoWeekId(new Date("2026-09-21T00:00:00Z")), "2026-W39");
+});
+
+test("island: leaves per day", () => {
+  assert.equal(Island.leavesForDay(0, 0), 0);
+  assert.equal(Island.leavesForDay(2.7, 3), 2); // partial trees pay a leaf per stage
+  assert.equal(Island.leavesForDay(4, 0), 10);
+  assert.equal(Island.leavesForDay(4, 4), 14); // blossoms add one each
+  assert.equal(Island.leavesForDay(9, 9), 14); // clamped
+});
+
+test("island: layouts must match what you own", () => {
+  const owned: Island.PlacedItem[] = [
+    { uid: "a", item: "lantern", at: [1, 2] },
+    { uid: "b", item: "path", at: null },
+  ];
+  const trees = new Set(["2026-12-01"]);
+  const ok: Island.IslandLayout = { v: 1, trees: { "2026-12-01": [3, 0] }, items: [{ ...owned[0], at: [2, 2] }, { ...owned[1], at: [0, 1] }] };
+  assert.equal(Island.layoutProblem(ok, owned, trees), null);
+  // can't conjure items by saving
+  assert.match(Island.layoutProblem({ ...ok, items: [...ok.items, { uid: "c", item: "gate", at: [5, 5] }] }, owned, trees)!, /match/);
+  assert.match(Island.layoutProblem({ ...ok, items: [{ ...owned[0], item: "gate" }, owned[1]] }, owned, trees)!, /match/);
+  // one thing per tile, never on the cabin, only your own days
+  assert.match(Island.layoutProblem({ ...ok, trees: { "2026-12-01": [2, 2] } }, owned, trees)!, /Two things/);
+  assert.match(Island.layoutProblem({ ...ok, trees: { "2026-12-01": [0, 0] } }, owned, trees)!, /Two things/);
+  assert.match(Island.layoutProblem({ ...ok, trees: { "2026-11-30": [4, 4] } }, owned, trees)!, /No tree/);
+  assert.match(Island.layoutProblem({ ...ok, trees: { "2026-12-01": [99, 0] } }, owned, trees)!, /reach/);
+});
+
+test("island: score counts trees, variety and what is placed", () => {
+  const layout: Island.IslandLayout = {
+    v: 1,
+    trees: {},
+    items: [
+      { uid: "a", item: "lantern", at: [1, 2] },
+      { uid: "b", item: "lantern", at: [2, 2] },
+      { uid: "c", item: "gate", at: null }, // in storage: doesn't count
+    ],
+  };
+  const s = Island.islandScore([{ species: "oak" }, { species: "oak" }, { species: "pine" }], layout);
+  assert.deepEqual(s, { trees: 6, variety: 50, decor: 60, kinds: 15, total: 131 });
+});
+
+test("island: starter kit keeps what older islands had", () => {
+  const kinds = (g: number, b: number) => Island.starterItems(g, b).map(i => i.item).sort().join(",");
+  assert.equal(kinds(0, 0), "path,path,sign");
+  assert.equal(Island.starterItems(30, 9).filter(i => i.item === "lantern").length, 2);
+  assert.equal(Island.starterItems(30, 9).filter(i => i.item === "gate").length, 1);
+  // starter positions never collide
+  const tiles = Island.starterItems(30, 9).map(i => i.at!.join(","));
+  assert.equal(new Set(tiles).size, tiles.length);
+});
+
+test("island: species derivation matches the client", () => {
+  assert.equal(Island.treeSpecies("2026-01-01", "palm", "u1"), "palm");
+  assert.equal(Island.treeSpecies("2026-01-01", "nonsense", "u1"), Island.derivedSpecies("2026-01-01", Island.hashStr("u1")));
+  assert.equal(Island.weekId(new Date("2026-12-12T10:00:00Z")), isoWeekId(new Date("2026-12-12T10:00:00Z")));
 });

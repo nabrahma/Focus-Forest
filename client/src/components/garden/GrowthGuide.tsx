@@ -5,6 +5,7 @@ import Sprite from '../pixel/Sprite';
 import { drawNavIcon } from '../../world/icons';
 import { POINTS_PER_TREE, STAGE_NAMES, growthPreview } from '../../lib/forest';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { LEAVES_FULL_TREE } from '../../../../src/shared/island';
 
 /**
  * "How growing works": the point system on one card, with the five stages
@@ -85,6 +86,18 @@ export default function GrowthGuide({ open, onClose }: { open: boolean; onClose:
           </Rule>
         </div>
 
+        <div className="flex gap-3 items-start border-[3px] border-ink bg-lime-light p-3">
+          <Sprite buf={drawNavIcon('leaf')} scale={2} />
+          <div>
+            <div className="text-[17px] leading-tight">Trees pay leaves. Leaves build your island.</div>
+            <p className="mt-1.5 text-[13px] leading-snug text-ink-soft">
+              Each day's tree pays 1 leaf per stage, or {LEAVES_FULL_TREE} for a full tree plus 1 per blossom. Spend leaves on lanterns, a well,
+              ponds, paths and fences in <b className="font-normal">Forest → Build</b>, and move your trees anywhere. Trees are never spent.
+              Keepers visit and like each other's islands; the best of the week top the Islands board.
+            </p>
+          </div>
+        </div>
+
         <div className="grid sm:grid-cols-3 gap-3">
           <Fact icon="flame" title="Streak">
             Any finished session counts the day. Days in a row light lanterns and raise the gate.
@@ -93,7 +106,7 @@ export default function GrowthGuide({ open, onClose }: { open: boolean; onClose:
             The global board counts your full trees. Squads add up everyone's.
           </Fact>
           <Fact icon="forest" title="Island">
-            Days grown unlock landmarks and chapters of Mio's story.
+            Your score: trees, species variety and everything you build. Days grown unlock Mio's story.
           </Fact>
         </div>
       </div>
