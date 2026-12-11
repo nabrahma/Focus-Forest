@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion, type MotionStyle } from 'framer-motion';
 import { DriftingClouds } from '../forest/Ambient';
 
 /**
@@ -51,7 +51,7 @@ export function Window({ title, actions, children, className, bodyClassName, del
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.32, delay, ease: [0.22, 1, 0.36, 1] }}
       className={cx('ff-window', className)}
-      style={style}
+      style={style as MotionStyle}
     >
       <TitleBar title={title} actions={actions} />
       <div className={cx('flex-1 min-h-0', bodyClassName)}>{children}</div>

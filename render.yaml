@@ -2,8 +2,10 @@ services:
   - type: web
     name: focusforest-backend
     runtime: node
-    buildCommand: npm ci && npm run build && node node_modules/.bin/prisma generate
+    # build:backend already runs `prisma generate`.
+    buildCommand: npm ci && npm run build
     startCommand: npm start
+    healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production

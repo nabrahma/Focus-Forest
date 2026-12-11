@@ -80,6 +80,8 @@ const PATH_LOADERS: Record<string, Loader> = {
 // Same keys and fetchers as hooks/useForestData, so a prefetch fills the exact
 // cache entry the page reads.
 const fresh = { staleTime: 30_000 };
+// A prefetch only warms the first page; the page's own hook pages onward.
+const firstPageOnly = () => undefined;
 const PATH_DATA: Record<string, () => void> = {
   '/dashboard': () => {
     queryClient.prefetchQuery({ queryKey: ['trees', 'today'], queryFn: treeApi.today, ...fresh });
@@ -92,6 +94,7 @@ const PATH_DATA: Record<string, () => void> = {
       queryKey: ['sessions', 'history', 20],
       queryFn: ({ pageParam }) => sessionApi.list({ limit: 20, offset: pageParam as number }),
       initialPageParam: 0,
+      getNextPageParam: firstPageOnly,
       ...fresh,
     });
   },
@@ -107,6 +110,7 @@ const PATH_DATA: Record<string, () => void> = {
       queryKey: ['leaderboard', 'solo', 'global'],
       queryFn: ({ pageParam }) => leaderboardApi.solo('global', pageParam as number),
       initialPageParam: 1,
+      getNextPageParam: firstPageOnly,
       ...fresh,
     });
   },

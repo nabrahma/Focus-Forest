@@ -1,4 +1,4 @@
-import cron from "node-cron";
+import cron, { type ScheduledTask } from "node-cron";
 import { prisma } from "../lib/prisma";
 import { upsertStreak, resetStreak, toUtcMidnight } from "../services/streakService";
 import { updateSoloLeaderboard, updateGroupsLeaderboard } from "../services/leaderboardService";
@@ -230,41 +230,12 @@ async function autoAbandonStaleSessions(): Promise<void> {
   const now = new Date();
   const cutoffTime = new Date(now.getTime() - 60 * 60 * 1000); // 60 minutes ago
 
-  // Find all active sessions where expectedEndAt + 60 minutes has passed
-  const staleSessions = await prisma.session.findMany({
-    where: {
-      state: "active",
-      expectedEndAt: {
-        lte: cutoffTime,
-      },
-    },
-    select: { id: true, userId: true, expectedEndAt: true },
+  const { count } = await prisma.session.updateMany({
+    where: { state: "active", expectedEndAt: { lte: cutoffTime } },
+    data: { state: "abandoned", abandonedAt: now },
   });
 
-  if (staleSessions.length === 0) {
-    console.log(`[midnightReset] No stale sessions to auto-abandon.`);
-    return;
-  }
-
-  console.log(`[midnightReset] Auto-abandoning ${staleSessions.length} stale session(s).`);
-
-  // Update all stale sessions to abandoned
-  for (const session of staleSessions) {
-    try {
-      await prisma.session.update({
-        where: { id: session.id },
-        data: {
-          state: "abandoned",
-          abandonedAt: now,
-        },
-      });
-      console.log(
-        `[midnightReset] Auto-abandoned session ${session.id} for user ${session.userId} (expected end: ${session.expectedEndAt?.toISOString()}).`
-      );
-    } catch (err) {
-      console.error(`[midnightReset] Failed to auto-abandon session ${session.id}:`, err);
-    }
-  }
+  console.log(`[midnightReset] Auto-abandoned ${count} stale session(s).`);
 }
 
 /** Maximum number of past local days a single run will backfill. */
@@ -319,6 +290,20 @@ async function processUserMidnight(
 
   const pendingDays = buildPendingDays(todayStr, yesterdayStr, createdAt, utcOffset);
 
+  // One query for the whole catch-up window instead of one lookup per day.
+  const treesByDay = new Map(
+    pendingDays.length === 0
+      ? []
+      : (
+          await prisma.dailyTree.findMany({
+            where: {
+              userId,
+              date: { gte: toUtcMidnight(pendingDays[0]), lte: toUtcMidnight(yesterdayStr) },
+            },
+          })
+        ).map((t) => [t.date.toISOString().slice(0, 10), t])
+  );
+
   // ------------------------------------------------------------------
   // Step 1+2: finalise each unfinalised past day, oldest first, and move the
   // streak along with it. Order matters — upsertStreak only increments when the
@@ -327,13 +312,30 @@ async function processUserMidnight(
   for (const dayStr of pendingDays) {
     const dayDate = toUtcMidnight(dayStr);
 
-    const existingTree = await prisma.dailyTree.findUnique({
-      where: { userId_date: { userId, date: dayDate } },
-    });
+    const existingTree = treesByDay.get(dayStr);
 
     if (existingTree?.finalisedAt) {
       // Already finalised (double-fire, or an earlier catch-up run) — skip.
       continue;
+    }
+
+    // A session started late on this day may still be running (23:50 → 00:15).
+    // Finalising now would mark the day bare and zero the streak, and the late
+    // completion could only restart it at 1. Leave the day open; the catch-up
+    // window finalises it on the next run, once the session has ended.
+    if (!existingTree || existingTree.totalSessions === 0) {
+      const dayStartUtc = new Date(dayDate.getTime() - utcOffset * 60_000);
+      const stillRunning = await prisma.session.count({
+        where: {
+          userId,
+          state: "active",
+          createdAt: { gte: dayStartUtc, lt: new Date(dayStartUtc.getTime() + 86_400_000) },
+        },
+      });
+      if (stillRunning > 0) {
+        console.log(`[midnightReset] User ${userId}: ${dayStr} has a session in progress — deferring.`);
+        break; // later days must wait too, or the streak would be applied out of order
+      }
     }
 
     let hadSessions: boolean;
@@ -353,8 +355,10 @@ async function processUserMidnight(
       // No tree row at all — the day was missed entirely (bare soil).
       hadSessions = false;
 
-      await prisma.dailyTree.create({
-        data: {
+      await prisma.dailyTree.upsert({
+        where: { userId_date: { userId, date: dayDate } },
+        update: {},
+        create: {
           userId,
           date: dayDate,
           stage: 0,
@@ -393,25 +397,12 @@ async function processUserMidnight(
   // ------------------------------------------------------------------
   // Step 4: Seed today's tree (idempotent — skip if a session already created it)
   // ------------------------------------------------------------------
-  const todayExists = await prisma.dailyTree.findUnique({
+  await prisma.dailyTree.upsert({
     where: { userId_date: { userId, date: todayDate } },
+    update: {},
+    // finalisedAt stays null — this day is in progress
+    create: { userId, date: todayDate },
   });
-
-  if (!todayExists) {
-    await prisma.dailyTree.create({
-      data: {
-        userId,
-        date: todayDate,
-        stage: 0,
-        glowLevel: 0,
-        totalSessions: 0,
-        sessionsWithTask: 0,
-        isBare: false,
-        // finalisedAt is null — this day is in progress
-      },
-    });
-    console.log(`[midnightReset] User ${userId}: seeded new tree for ${todayStr}.`);
-  }
 
   // ------------------------------------------------------------------
   // Step 5: Weekly forest completion check
@@ -424,24 +415,36 @@ async function processUserMidnight(
 // ---------------------------------------------------------------------------
 
 /**
- * Starts the midnight cron job.
- * Fires at the top of every hour ("0 * * * *") — processes users in the batch
- * whose local time is currently 00:00.
+ * Starts the midnight cron job and returns it (stopped on shutdown).
  *
- * Called once during server startup from src/index.ts.
+ * Fires every 15 minutes — half-hour and quarter-hour timezones (IST +330,
+ * Nepal +345, Chatham +765) never see local midnight on an hourly tick — and
+ * processes the users whose local clock just passed 00:00.
+ *
+ * Every step is idempotent (finalisedAt guards, upserts), so an overlapping or
+ * duplicated run cannot double-count. Still, a run that outlasts the interval
+ * is skipped rather than started twice in one process.
  */
-export function startMidnightCron(): void {
-  // Every 15 minutes — half-hour and quarter-hour timezones (IST +330,
-  // Nepal +345, Chatham +765) never see local midnight on an hourly tick.
-  cron.schedule(`*/${CRON_INTERVAL_MINUTES} * * * *`, async () => {
+let running = false;
+
+export function startMidnightCron(): ScheduledTask {
+  const task = cron.schedule(`*/${CRON_INTERVAL_MINUTES} * * * *`, async () => {
+    if (running) {
+      console.warn("[midnightReset] Previous run still in progress — skipping this tick.");
+      return;
+    }
+    running = true;
     try {
       await runMidnightReset();
     } catch (err) {
       console.error("[midnightReset] Unhandled error in cron:", err);
+    } finally {
+      running = false;
     }
   });
 
   console.log(
     `[midnightCron] Midnight reset cron scheduled (fires every ${CRON_INTERVAL_MINUTES} minutes).`
   );
+  return task;
 }

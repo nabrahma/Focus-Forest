@@ -28,11 +28,12 @@ export type ErrorCode =
   | "NOT_GROUP_ADMIN"
   | "INTERNAL_ERROR"
   | "RATE_LIMITED"
-  | "OAUTH_INIT_FAILED"
-  | "AUTH_FAILED"
-  | "OTP_SEND_FAILED"
-  | "INVALID_OTP"
-  | "INVALID_TOKEN";
+  | "SERVICE_UNAVAILABLE"
+  | "NO_FILE"
+  | "UPLOAD_FAILED"
+  | "UPLOAD_ERROR"
+  | "FILE_TOO_LARGE"
+  | "INVALID_FILE_TYPE";
 
 export function apiError(
   code: ErrorCode,

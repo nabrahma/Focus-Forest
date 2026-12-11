@@ -1,5 +1,6 @@
 import { Router, Request, Response } from "express";
 import { z } from "zod";
+import { rateLimit } from "express-rate-limit";
 import { requireAuth } from "../middleware/auth";
 import { validate } from "../middleware/validate";
 import { apiError } from "../lib/apiError";
@@ -13,6 +14,7 @@ import {
   getGroupStats,
   getMemberStatus,
   deleteGroup,
+  MAX_GROUP_MEMBERS,
 } from "../services/groupService";
 
 const router = Router();
@@ -63,6 +65,17 @@ router.post(
 // Join a group via 6-digit invite code.
 // IMPORTANT: must be registered before GET /:id to avoid "join" matching as an ID.
 // ---------------------------------------------------------------------------
+// Invite codes are the only thing gating a group — throttle guessing.
+const joinLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  // Runs after requireAuth, so limit per account rather than per IP.
+  keyGenerator: (req) => req.userId,
+  message: apiError("RATE_LIMITED", "Too many join attempts. Try again in a few minutes."),
+});
+
 const joinGroupSchema = z.object({
   inviteCode: z.string().length(6).toUpperCase(),
 });
@@ -70,6 +83,7 @@ const joinGroupSchema = z.object({
 router.post(
   "/join",
   requireAuth,
+  joinLimiter,
   validate(joinGroupSchema),
   async (req: Request, res: Response): Promise<void> => {
     const { inviteCode } = req.body as z.infer<typeof joinGroupSchema>;
@@ -85,7 +99,7 @@ router.post(
           res.status(409).json(apiError("ALREADY_MEMBER", "You are already a member of this group."));
           return;
         case "GROUP_FULL":
-          res.status(403).json(apiError("GROUP_FULL", "This group is full (maximum 5 members)."));
+          res.status(403).json(apiError("GROUP_FULL", `This group is full (maximum ${MAX_GROUP_MEMBERS} members).`));
           return;
       }
     }

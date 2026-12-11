@@ -6,8 +6,8 @@ import { prisma } from "../lib/prisma";
 import { requireAuth } from "../middleware/auth";
 import { validate } from "../middleware/validate";
 import { apiError } from "../lib/apiError";
-import rateLimit from "express-rate-limit";
-import { leaderboardQueue } from "../lib/queue";
+import { rateLimit } from "express-rate-limit";
+import { leaderboardQueue, isRedisReady } from "../lib/queue";
 import { revokeToken } from "../lib/tokenBlocklist";
 import { updateSoloLeaderboard } from "../services/leaderboardService";
 
@@ -50,6 +50,16 @@ function clearSessionCookies(res: Response): void {
 }
 
 
+/** 503 when the database is unreachable, 500 otherwise — in the standard envelope. */
+function sendServerError(res: Response, err: unknown): void {
+  const name = (err as { name?: string } | null)?.name;
+  if (name === "PrismaClientInitializationError" || name === "PrismaClientKnownRequestError") {
+    res.status(503).json(apiError("SERVICE_UNAVAILABLE", "Database connection failed. Please try again."));
+  } else {
+    res.status(500).json(apiError("INTERNAL_ERROR", "An unexpected error occurred."));
+  }
+}
+
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
@@ -73,404 +83,10 @@ const signupSchema = z.object({
   utcOffset: z.number().int().min(-720).max(840).default(0),
 });
 
-// ── NEW OAUTH / OTP SCHEMAS & LIMITERS ────────────────────────────────────────
-
-const googleCallbackSchema = z.object({
-  code: z.string().min(1, "Authorization code is required"),
-});
-
-const phoneOtpSchema = z.object({
-  phone: z.string().regex(/^\+[1-9]\d{6,14}$/, "Invalid phone number format"),
-});
-
-const verifyOtpSchema = z.object({
-  phone: z.string().regex(/^\+[1-9]\d{6,14}$/, "Invalid phone number format"),
-  otp: z.string().length(6, "OTP must be 6 digits"),
-});
-
-const otpSendLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  limit: 3,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: apiError("RATE_LIMITED", "Too many OTP requests. Try again in a minute."),
-});
-
-const otpVerifyLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 5,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: apiError("RATE_LIMITED", "Too many attempts. Try again later."),
-});
-
-// ── GOOGLE OAUTH ROUTES ──────────────────────────────────────────────────────
-
-/**
- * 1. SUPABASE DASHBOARD CONFIGURATION (MANUAL STEP):
- * - Go to Supabase Dashboard -> Authentication -> Providers -> Enable "Google"
- * - Add Google Client ID & Secret
- * - Set Google Authorized Redirect URI: https://<project>.supabase.co/auth/v1/callback
- * - Add http://localhost:5173/auth/callback to "Redirect URLs" under Authentication -> URL Configuration
- */
-router.post("/google", async (req: Request, res: Response): Promise<void> => {
-  try {
-    const redirectTo =
-      process.env.GOOGLE_REDIRECT_URL ||
-      `${process.env.CLIENT_URL || "http://localhost:5173"}/auth/callback`;
-
-    const { data, error } = await supabaseAdmin.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo,
-        queryParams: {
-          access_type: "offline",
-          prompt: "consent",
-        },
-        // IMPORTANT: skipBrowserRedirect=true so Supabase returns the URL
-        // instead of trying to redirect (we're server-side)
-        skipBrowserRedirect: true,
-      },
-    });
-
-    if (error || !data.url) {
-      console.error("Google OAuth initiation error:", error);
-      res.status(400).json(apiError("OAUTH_INIT_FAILED", "Failed to initiate Google sign-in."));
-      return;
-    }
-
-    res.status(200).json({
-      status: "success",
-      data: { url: data.url },
-    });
-  } catch (err) {
-    console.error("Google OAuth error:", err);
-    res.status(500).json(apiError("INTERNAL_ERROR", "An unexpected error occurred."));
-  }
-});
-
-router.post(
-  "/callback",
-  validate(googleCallbackSchema),
-  async (req: Request, res: Response): Promise<void> => {
-    try {
-      const { code } = req.body as z.infer<typeof googleCallbackSchema>;
-
-      // NOTE: exchangeCodeForSession requires the PKCE verifier that was stored
-      // in the browser during the OAuth initiation. When using supabaseAnon
-      // server-side the verifier won't exist — Supabase will likely reject this.
-      // The /token-callback route below handles the more reliable hash-fragment flow.
-      const { data, error } = await supabaseAnon.auth.exchangeCodeForSession(code);
-
-      if (error) {
-        console.error("OAuth /callback code exchange error:", error.message);
-        res.status(401).json(apiError("AUTH_FAILED", "Failed to authenticate with Google. " + error.message));
-        return;
-      }
-
-      const { session, user: supabaseUser } = data;
-
-      if (!session || !supabaseUser) {
-        res.status(401).json(apiError("AUTH_FAILED", "Authentication failed."));
-        return;
-      }
-
-      let user = await prisma.user.findUnique({
-        where: { id: supabaseUser.id },
-      });
-
-      if (!user) {
-        user = await prisma.user.create({
-          data: {
-            id: supabaseUser.id,
-            email: supabaseUser.email || "",
-            name:
-              supabaseUser.user_metadata?.full_name ||
-              supabaseUser.user_metadata?.name ||
-              supabaseUser.email?.split("@")[0] ||
-              "User",
-            avatarUrl:
-              supabaseUser.user_metadata?.avatar_url ||
-              supabaseUser.user_metadata?.picture ||
-              null,
-            utcOffset: 0,
-            default_variant: "classic",
-            auth_provider: "google",
-          },
-        });
-
-        // NOTE: no streak row is seeded here. upsertStreak() creates it on the
-        // user's first completed session — seeding one with lastActiveDate =
-        // today made that first day look "already counted" and pinned the
-        // streak at 0.
-      } else {
-        if (!user.avatarUrl && supabaseUser.user_metadata?.avatar_url) {
-          await prisma.user.update({
-            where: { id: user.id },
-            data: { avatarUrl: supabaseUser.user_metadata.avatar_url },
-          });
-        }
-      }
-
-      setSessionCookies(res, session.access_token, session.refresh_token);
-
-      res.status(200).json({
-        status: "success",
-        data: {
-          user: {
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            avatarUrl: user.avatarUrl,
-            phone: user.phone,
-            authProvider: user.auth_provider,
-          },
-        },
-      });
-    } catch (err: any) {
-      console.error("OAuth callback error:", err);
-      res.status(500).json(apiError("INTERNAL_ERROR", "An unexpected error occurred."));
-    }
-  }
-);
-
-// ── TOKEN-CALLBACK: receives hash-fragment tokens from browser PKCE flow ───────
-const tokenCallbackSchema = z.object({
-  access_token: z.string().min(1, "access_token is required"),
-  refresh_token: z.string().min(1, "refresh_token is required"),
-});
-
-router.post(
-  "/token-callback",
-  validate(tokenCallbackSchema),
-  async (req: Request, res: Response): Promise<void> => {
-    console.log("\n🔑 /token-callback hit");
-    try {
-      const { access_token, refresh_token } = req.body as z.infer<typeof tokenCallbackSchema>;
-      console.log("🔑 Step 1: tokens received — access_token present:", !!access_token, "| refresh_token present:", !!refresh_token);
-
-      // Step 2: Verify the access token with Supabase Admin
-      console.log("🔑 Step 2: calling supabaseAdmin.auth.getUser...");
-      const { data: { user: supabaseUser }, error } = await supabaseAdmin.auth.getUser(access_token);
-      console.log("🔑 Step 2 done — userId:", supabaseUser?.id, "| error:", error?.message ?? "none");
-
-      if (error || !supabaseUser) {
-        console.warn("🔑 Step 2 FAILED — invalid token:", error?.message);
-        res.status(401).json(apiError("INVALID_TOKEN", "Invalid or expired token."));
-        return;
-      }
-
-      // Step 3: Look up or create user in Prisma DB (with explicit 8s timeout)
-      const dbTimeout = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(Object.assign(new Error("Database connection timeout (ETIMEDOUT)"), { name: "PrismaClientUnknownRequestError" })), 8000)
-      );
-      console.log("🔑 Step 3: prisma.user.findUnique for id:", supabaseUser.id);
-      let user = await Promise.race([
-        prisma.user.findUnique({ where: { id: supabaseUser.id } }),
-        dbTimeout,
-      ]);
-      console.log("🔑 Step 3 done — existing user:", !!user);
-
-      if (!user) {
-        console.log("🔑 Step 4: creating new user in DB...");
-        user = await prisma.user.create({
-          data: {
-            id: supabaseUser.id,
-            email: supabaseUser.email || "",
-            name:
-              supabaseUser.user_metadata?.full_name ||
-              supabaseUser.user_metadata?.name ||
-              supabaseUser.email?.split("@")[0] ||
-              "User",
-            avatarUrl:
-              supabaseUser.user_metadata?.avatar_url ||
-              supabaseUser.user_metadata?.picture ||
-              null,
-            utcOffset: 0,
-            default_variant: "classic",
-            auth_provider: "google",
-          },
-        });
-        console.log("🔑 Step 4 done — user created:", user.id);
-
-        console.log("🔑 Step 4b: creating initial streak...");
-        // NOTE: no streak row is seeded here. upsertStreak() creates it on the
-        // user's first completed session — seeding one with lastActiveDate =
-        // today made that first day look "already counted" and pinned the
-        // streak at 0.
-        console.log("🔑 Step 4b done");
-      } else {
-        // Update avatar from Google if user doesn't have one yet
-        if (!user.avatarUrl && supabaseUser.user_metadata?.avatar_url) {
-          console.log("🔑 Step 4 (existing): updating avatar...");
-          await prisma.user.update({
-            where: { id: user.id },
-            data: { avatarUrl: supabaseUser.user_metadata.avatar_url },
-          });
-          user = { ...user, avatarUrl: supabaseUser.user_metadata.avatar_url };
-        }
-      }
-
-      // Step 5: Set httpOnly cookies
-      console.log("🔑 Step 5: setting cookies...");
-      setSessionCookies(res, access_token, refresh_token);
-
-      console.log("🔑 Step 6: sending 200 response for user:", user.email);
-
-      return res.status(200).json({
-        status: "success",
-        data: {
-          user: {
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            avatarUrl: user.avatarUrl,
-            phone: user.phone,
-            authProvider: user.auth_provider,
-          },
-        },
-      }) as any;
-    } catch (err: any) {
-      // Log the full error so we can diagnose exactly where it crashed
-      console.error("\n🔑 ❌ /token-callback CRASH at step above ↑");
-      console.error("🔑 Error name:", err?.name);
-      console.error("🔑 Error code:", err?.code);
-      console.error("🔑 Error message:", err?.message);
-
-      // Prisma DB connection errors (can't reach Supabase Postgres from local network)
-      const isPrismaErr =
-        err?.name === "PrismaClientInitializationError" ||
-        err?.name === "PrismaClientKnownRequestError" ||
-        err?.name === "PrismaClientUnknownRequestError" ||
-        String(err?.code ?? "").startsWith("P") ||
-        String(err?.message ?? "").includes("ETIMEDOUT") ||
-        String(err?.message ?? "").includes("ECONNREFUSED") ||
-        String(err?.message ?? "").includes("socket") ||
-        String(err?.message ?? "").includes("Can't reach database");
-
-      if (isPrismaErr) {
-        console.error("🔑 Prisma/DB error — DB may be unreachable from this network (port 6543 blocked?)");
-        res.status(503).json({ status: "error", code: "SERVICE_UNAVAILABLE", message: "Database connection failed. Please try again." });
-        return;
-      }
-
-      res.status(500).json(apiError("INTERNAL_ERROR", "An unexpected error occurred."));
-    }
-  }
-);
-
-// ── PHONE OTP ROUTES ──────────────────────────────────────────────────────────
-
-/**
- * 2. SUPABASE DASHBOARD CONFIGURATION (MANUAL STEP):
- * - Go to Supabase Dashboard -> Authentication -> Providers -> Enable "Phone"
- * - Select Twilio as Provider
- * - Configure Twilio Account SID, Auth Token, and Messaging Service SID
- */
-router.post(
-  "/phone/send-otp",
-  otpSendLimiter,
-  validate(phoneOtpSchema),
-  async (req: Request, res: Response): Promise<void> => {
-    try {
-      const { phone } = req.body as z.infer<typeof phoneOtpSchema>;
-
-      console.log('📱 OTP request for:', phone);
-
-      const { error } = await supabaseAdmin.auth.signInWithOtp({
-        phone: phone,
-      });
-
-      if (error) {
-        console.error('📱 Supabase OTP error:', error.message, error.status);
-        res.status(400).json(apiError("OTP_SEND_FAILED", error.message || "Failed to send OTP. Please try again."));
-        return;
-      }
-
-      console.log('📱 OTP sent successfully to:', phone);
-      res.status(200).json({
-        status: "success",
-        message: "OTP sent successfully.",
-      });
-    } catch (err) {
-      console.error("Phone OTP error:", err);
-      res.status(500).json(apiError("INTERNAL_ERROR", "An unexpected error occurred."));
-    }
-  }
-);
-
-router.post(
-  "/phone/verify-otp",
-  otpVerifyLimiter,
-  validate(verifyOtpSchema),
-  async (req: Request, res: Response): Promise<void> => {
-    try {
-      const { phone, otp } = req.body as z.infer<typeof verifyOtpSchema>;
-
-      const { data, error } = await supabaseAnon.auth.verifyOtp({
-        phone: phone,
-        token: otp,
-        type: "sms",
-      });
-
-      if (error) {
-        console.error("OTP verification error:", error);
-        res.status(401).json(apiError("INVALID_OTP", "Invalid or expired OTP. Please try again."));
-        return;
-      }
-
-      const { session, user: supabaseUser } = data;
-
-      if (!session || !supabaseUser) {
-        res.status(401).json(apiError("AUTH_FAILED", "Authentication failed."));
-        return;
-      }
-
-      let user = await prisma.user.findUnique({
-        where: { id: supabaseUser.id },
-      });
-
-      if (!user) {
-        user = await prisma.user.create({
-          data: {
-            id: supabaseUser.id,
-            email: supabaseUser.phone || "",
-            name: `User${supabaseUser.phone?.slice(-4) || ""}`,
-            avatarUrl: null,
-            phone: supabaseUser.phone,
-            utcOffset: 0,
-            default_variant: "classic",
-            auth_provider: "phone",
-          },
-        });
-
-        // NOTE: no streak row is seeded here. upsertStreak() creates it on the
-        // user's first completed session — seeding one with lastActiveDate =
-        // today made that first day look "already counted" and pinned the
-        // streak at 0.
-      }
-
-      setSessionCookies(res, session.access_token, session.refresh_token);
-
-      res.status(200).json({
-        status: "success",
-        data: {
-          user: {
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            avatarUrl: user.avatarUrl,
-            phone: user.phone,
-            authProvider: user.auth_provider,
-          },
-        },
-      });
-    } catch (err: any) {
-      console.error("Phone verify error:", err);
-      res.status(500).json(apiError("INTERNAL_ERROR", "An unexpected error occurred."));
-    }
-  }
-);
+// Google OAuth and phone OTP routes were removed: the client has both turned
+// off, and leaving them live exposed an SMS-sending endpoint (cost abuse) and
+// logged phone numbers and emails. Restore them from git history alongside a
+// client flow when those sign-in methods are actually shipped.
 
 router.post(
   "/signup",
@@ -497,14 +113,25 @@ router.post(
 
       const authUser = data.user;
 
-      const user = await prisma.user.create({
-        data: {
-          id: authUser.id,
-          email,
-          name,
-          utcOffset,
-        },
-      });
+      // Without this rollback a failed insert left an auth account with no
+      // profile: every retry then hit EMAIL_TAKEN and login hit "profile not
+      // found", locking the address out for good.
+      let user;
+      try {
+        user = await prisma.user.create({
+          data: {
+            id: authUser.id,
+            email,
+            name,
+            utcOffset,
+          },
+        });
+      } catch (createErr) {
+        await supabaseAdmin.auth.admin.deleteUser(authUser.id).catch((e) =>
+          console.error("Signup rollback failed:", e)
+        );
+        throw createErr;
+      }
 
       const { data: session, error: loginError } = await supabaseAnon.auth.signInWithPassword({
         email,
@@ -537,11 +164,7 @@ router.post(
       });
     } catch (err: any) {
       console.error("Signup Error:", err);
-      if (err?.name === "PrismaClientInitializationError" || err?.name === "PrismaClientKnownRequestError") {
-        res.status(503).json({ status: "error", code: "SERVICE_UNAVAILABLE", message: "Database connection failed. Please try again." });
-      } else {
-        res.status(500).json({ status: "error", code: "INTERNAL_ERROR", message: "An unexpected error occurred." });
-      }
+      sendServerError(res, err);
     }
   }
 );
@@ -590,11 +213,7 @@ router.post(
       });
     } catch (err: any) {
       console.error("Login Error:", err);
-      if (err?.name === "PrismaClientInitializationError" || err?.name === "PrismaClientKnownRequestError") {
-        res.status(503).json({ status: "error", code: "SERVICE_UNAVAILABLE", message: "Database connection failed. Please try again." });
-      } else {
-        res.status(500).json({ status: "error", code: "INTERNAL_ERROR", message: "An unexpected error occurred." });
-      }
+      sendServerError(res, err);
     }
   }
 );
@@ -667,11 +286,7 @@ router.post(
       res.status(200).json({ message: "Logged out" });
     } catch (err: any) {
       console.error("Logout Error:", err);
-      if (err?.name === "PrismaClientInitializationError" || err?.name === "PrismaClientKnownRequestError") {
-        res.status(503).json({ status: "error", code: "SERVICE_UNAVAILABLE", message: "Database connection failed. Please try again." });
-      } else {
-        res.status(500).json({ status: "error", code: "INTERNAL_ERROR", message: "An unexpected error occurred." });
-      }
+      sendServerError(res, err);
     }
   }
 );
@@ -704,18 +319,23 @@ router.get(
       });
     } catch (err: any) {
       console.error("Me Error:", err);
-      if (err?.name === "PrismaClientInitializationError" || err?.name === "PrismaClientKnownRequestError") {
-        res.status(503).json({ status: "error", code: "SERVICE_UNAVAILABLE", message: "Database connection failed. Please try again." });
-      } else {
-        res.status(500).json({ status: "error", code: "INTERNAL_ERROR", message: "An unexpected error occurred." });
-      }
+      sendServerError(res, err);
     }
   }
 );
 
+const AVATAR_URL_PREFIX = `${process.env.SUPABASE_URL}/storage/v1/object/public/avatars/`;
+
 const updateProfileSchema = z.object({
   name: z.string().min(1).max(50).optional(),
-  avatarUrl: z.string().nullable().optional(),
+  // Only images in our own avatars bucket (what POST /avatar returns), or null
+  // to clear. An arbitrary URL would be rendered to every group member and on
+  // the leaderboard — a tracking pixel at minimum.
+  avatarUrl: z
+    .string()
+    .refine((url) => url.startsWith(AVATAR_URL_PREFIX), "Upload avatars through /auth/avatar.")
+    .nullable()
+    .optional(),
   isPrivate: z.boolean().optional(),
   // Minutes east of UTC (IST = 330). Zod strips unknown keys, so leaving this
   // out meant every utcOffset update was silently discarded — OAuth and phone
@@ -752,9 +372,10 @@ router.patch(
       });
 
       if (willBePublic) {
-        // Queue the leaderboard sync when Redis is available; fall back to an
-        // inline update so going public still takes effect without it.
-        if (leaderboardQueue) {
+        // Queue the leaderboard sync when Redis is up; fall back to an inline
+        // update so going public still takes effect without it (and a Redis
+        // outage cannot hang the request).
+        if (leaderboardQueue && isRedisReady()) {
           await leaderboardQueue.add("sync-user", { userId }, {
             attempts: 3,
             backoff: { type: "exponential", delay: 1000 }
@@ -780,11 +401,7 @@ router.patch(
       });
     } catch (err: any) {
       console.error("Profile Error:", err);
-      if (err?.name === "PrismaClientInitializationError" || err?.name === "PrismaClientKnownRequestError") {
-        res.status(503).json({ status: "error", code: "SERVICE_UNAVAILABLE", message: "Database connection failed. Please try again." });
-      } else {
-        res.status(500).json({ status: "error", code: "INTERNAL_ERROR", message: "An unexpected error occurred." });
-      }
+      sendServerError(res, err);
     }
   }
 );
@@ -801,21 +418,33 @@ const avatarUpload = multer({
   }
 });
 
+let avatarBucketReady: Promise<void> | null = null;
+
+/** Creates the public avatars bucket on first upload; cached for the process. */
+function ensureAvatarBucket(): Promise<void> {
+  avatarBucketReady ??= (async () => {
+    const { data: buckets } = await supabaseAdmin.storage.listBuckets();
+    if (!buckets?.some((b) => b.name === "avatars")) {
+      await supabaseAdmin.storage.createBucket("avatars", { public: true });
+    }
+  })().catch((err) => {
+    avatarBucketReady = null; // retry on the next upload
+    throw err;
+  });
+  return avatarBucketReady;
+}
+
 router.post('/avatar', requireAuth, avatarUpload.single('avatar'), async (req: Request, res: Response, next: any) => {
   try {
     const userId = req.userId!;
     const file = req.file;
 
     if (!file) {
-      res.status(400).json({ status: 'error', code: 'NO_FILE', message: 'No image file provided.' });
+      res.status(400).json(apiError('NO_FILE', 'No image file provided.'));
       return;
     }
 
-    const { data: buckets } = await supabaseAdmin.storage.listBuckets()
-    const avatarBucket = buckets?.find(b => b.name === 'avatars')
-    if (!avatarBucket) {
-      await supabaseAdmin.storage.createBucket('avatars', { public: true })
-    }
+    await ensureAvatarBucket();
 
     const filePath = `${userId}`;
 
@@ -830,7 +459,7 @@ router.post('/avatar', requireAuth, avatarUpload.single('avatar'), async (req: R
 
     if (uploadError) {
       console.error('Supabase upload error:', uploadError);
-      res.status(500).json({ status: 'error', code: 'UPLOAD_FAILED', message: 'Failed to upload avatar.' });
+      res.status(500).json(apiError('UPLOAD_FAILED', 'Failed to upload avatar.'));
       return;
     }
 
@@ -848,21 +477,21 @@ router.post('/avatar', requireAuth, avatarUpload.single('avatar'), async (req: R
     res.status(200).json({ status: 'success', data: { avatar_url: publicUrl } });
   } catch (err) {
     console.error('Avatar upload error:', err);
-    res.status(500).json({ status: 'error', code: 'INTERNAL_ERROR', message: 'An unexpected error occurred.' });
+    res.status(500).json(apiError('INTERNAL_ERROR', 'An unexpected error occurred.'));
   }
 });
 
 router.use((err: any, req: Request, res: Response, next: any) => {
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
-      res.status(400).json({ status: 'error', code: 'FILE_TOO_LARGE', message: 'Image must be under 2MB.' });
+      res.status(400).json(apiError('FILE_TOO_LARGE', 'Image must be under 2MB.'));
       return;
     }
-    res.status(400).json({ status: 'error', code: 'UPLOAD_ERROR', message: err.message });
+    res.status(400).json(apiError('UPLOAD_ERROR', err.message));
     return;
   }
   if (err.message === 'Only JPEG, PNG, and WebP images are allowed') {
-    res.status(400).json({ status: 'error', code: 'INVALID_FILE_TYPE', message: err.message });
+    res.status(400).json(apiError('INVALID_FILE_TYPE', err.message));
     return;
   }
   next(err);

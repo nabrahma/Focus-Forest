@@ -8,35 +8,41 @@ import Redis from "ioredis";
  */
 export const isRedisConfigured = Boolean(process.env.REDIS_URL);
 
-/** Give up reconnecting after this many attempts (~1 minute of backoff). */
-const MAX_REDIS_RETRIES = 8;
-
+/**
+ * Reconnect forever with capped backoff (1s, 2s, 4s … 30s). Giving up after a
+ * few attempts — as this used to — left the connection closed for good after
+ * any outage longer than a minute: logout revocation and the queue stayed dead
+ * until the next restart. Callers on the request path must check
+ * `isRedisReady()` first (see tokenBlocklist), because BullMQ requires
+ * maxRetriesPerRequest: null, which makes commands wait while disconnected.
+ */
 export const redisConnection = isRedisConfigured
   ? new Redis(process.env.REDIS_URL as string, {
       maxRetriesPerRequest: null,
-      // Prevents the terminal being flooded with connection errors when Redis
-      // is unreachable from the local network (e.g., behind a firewall).
-      lazyConnect: true,
       connectTimeout: 5000,
-      retryStrategy: (times: number) => {
-        // Back off 1s, 2s, 4s ... then stop. An unreachable or placeholder
-        // REDIS_URL otherwise reconnects forever and floods the logs.
-        if (times > MAX_REDIS_RETRIES) return null;
-        return Math.min(2 ** (times - 1) * 1000, 30000);
-      },
-      reconnectOnError: () => false,
+      retryStrategy: (times: number) => Math.min(2 ** (times - 1) * 1000, 30_000),
     })
   : null;
 
-let _redisErrLogged = false;
-redisConnection?.on("error", (err: any) => {
-  if (!_redisErrLogged) {
-    _redisErrLogged = true;
+/** True while Redis is connected and accepting commands. */
+export function isRedisReady(): boolean {
+  return redisConnection?.status === "ready";
+}
+
+// Log an outage once, and its recovery once — not every retry.
+let redisDown = false;
+redisConnection?.on("error", (err: NodeJS.ErrnoException) => {
+  if (!redisDown) {
+    redisDown = true;
     console.warn(
-      `⚠️  Redis unavailable (${err.code ?? err.message}) — BullMQ queues and the ` +
-        `token blocklist are disabled. The API is otherwise unaffected.`
+      `⚠️  Redis unavailable (${err.code ?? err.message}) — queues and the token ` +
+        `blocklist are paused; retrying in the background. The API is otherwise unaffected.`
     );
   }
+});
+redisConnection?.on("ready", () => {
+  if (redisDown) console.log("✅ Redis reconnected.");
+  redisDown = false;
 });
 
 if (!isRedisConfigured) {

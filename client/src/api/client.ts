@@ -8,7 +8,10 @@ import { DEV_MODE_AVAILABLE, isDevMode } from '../dev/devMode';
 // (Vite proxy in dev, the Express monolith / Vercel rewrite in production), so
 // `withCredentials` is all that is needed to carry it.
 const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL,
+  // Same-origin by default; the env var only matters for a split deployment.
+  // (It used to be the only source, so a build without .env.production sent
+  // every request to "/auth/me" instead of "/api/v1/auth/me".)
+  baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
   withCredentials: true,
   timeout: 15000,
   headers: {
