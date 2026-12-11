@@ -1,5 +1,9 @@
 import { prisma } from "../lib/prisma";
 
+/** Tree species a user can plant. Purely cosmetic; validated so junk never lands in the DB. */
+export const TREE_SPECIES = ["oak", "pine", "birch", "maple", "palm"] as const;
+export type TreeSpecies = (typeof TREE_SPECIES)[number];
+
 // glow_level: 0–4 — PRD 3.5, tasks_completed / total_sessions_today → glow tier
 function computeGlowLevel(sessionsWithTask: number, totalSessions: number): number {
   if (totalSessions === 0) return 0;
@@ -23,6 +27,7 @@ export interface TreeState {
   stageProgress: number; // cumulative progress today
   totalSessions: number;
   sessionsWithTask: number;
+  species: string | null;
 }
 
 /**
@@ -50,7 +55,8 @@ export function localDateKey(at: Date, utcOffsetMinutes: number): Date {
  */
 export async function upsertDailyTree(
   userId: string,
-  sessionAt: Date = new Date()
+  sessionAt: Date = new Date(),
+  species: string | null = null
 ): Promise<TreeState> {
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
@@ -96,6 +102,7 @@ export async function upsertDailyTree(
       totalSessions,
       sessionsWithTask,
       isBare: false,
+      species,
     },
     update: {
       stage,
@@ -106,7 +113,16 @@ export async function upsertDailyTree(
     },
   });
 
+  // The first session that grows the tree decides its species; later ones
+  // can't change it (conditional update, so concurrent completes are safe).
+  let treeSpecies = updated.species;
+  if (!treeSpecies && species) {
+    await prisma.dailyTree.updateMany({ where: { id: updated.id, species: null }, data: { species } });
+    treeSpecies = (await prisma.dailyTree.findUnique({ where: { id: updated.id }, select: { species: true } }))?.species ?? species;
+  }
+
   return {
+    species: treeSpecies,
     date: todayDate,
     stage: updated.stage,
     glowLevel: updated.glowLevel,

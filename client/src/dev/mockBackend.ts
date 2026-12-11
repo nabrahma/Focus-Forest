@@ -6,7 +6,8 @@ import { AxiosError, AxiosHeaders, type AxiosResponse, type InternalAxiosRequest
  * so starting and completing sessions really grows today's tree.
  */
 
-const DB_KEY = 'ff-dev-db';
+// v2: data is internally consistent (trees derived from sessions) and has species.
+const DB_KEY = 'ff-dev-db-v2';
 const pad = (n: number) => String(n).padStart(2, '0');
 const toDateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const todayStr = () => toDateStr(new Date());
@@ -39,6 +40,27 @@ const PEOPLE = [
   { userId: 'u4', name: 'Elena Vance', avatarUrl: null, currentStreak: 27 },
 ];
 
+const SPECIES = ['oak', 'pine', 'birch', 'maple', 'palm'];
+const TASKS = ['Finish Chapter 4 notes', 'Linear algebra problem set', 'Read OS paper', 'Draft lab report', 'Revise DBMS unit 3', 'Flashcards — organic chem', 'Write essay intro', 'Physics past paper'];
+const VARIANT_MINS: [string, number][] = [['classic', 25], ['sprint', 15], ['deep_work', 50], ['classic', 25], ['flow', 90], ['classic', 25]];
+
+/** A day's tree, recomputed from its sessions exactly like the server does. */
+function treeFrom(date: string, daySessions: Json[], extra: Json = {}) {
+  const done = daySessions.filter(x => x.state === 'completed');
+  const progress = round2(done.reduce((n, x) => n + x.stageProgress, 0));
+  const withTask = done.filter(x => x.taskStatus === 'completed').length;
+  return {
+    date,
+    stage: progress >= 4 ? 4 : Math.floor(progress),
+    glowLevel: done.length ? Math.min(4, Math.floor((withTask / done.length) * 4)) : 0,
+    totalSessions: done.length,
+    sessionsWithTask: withTask,
+    isBare: done.length === 0,
+    finalisedAt: `${date}T23:59:00Z`,
+    ...extra,
+  };
+}
+
 function seed(): DB {
   let s = 7;
   const rnd = () => {
@@ -47,39 +69,60 @@ function seed(): DB {
   };
   const today = todayStr();
   const trees: Record<string, Json> = {};
+  const sessions: Json[] = [];
+  let n = 0;
+  const makeSessions = (date: string, count: number) => {
+    const list: Json[] = [];
+    for (let k = 0; k < count; k++) {
+      const [variant, focusMinutes] = VARIANT_MINS[Math.floor(rnd() * VARIANT_MINS.length)];
+      const taskText = rnd() < 0.75 ? TASKS[Math.floor(rnd() * TASKS.length)] : null;
+      const taskStatus = taskText ? (rnd() < 0.6 ? 'completed' : 'carried') : 'none';
+      const abandoned = rnd() < 0.06;
+      const [y, m, d] = date.split('-').map(Number);
+      const created = new Date(y, m - 1, d, 8 + Math.floor((k / Math.max(1, count)) * 13), Math.floor(rnd() * 60));
+      list.push({
+        id: `seed-${n++}`,
+        variant,
+        focusMinutes,
+        taskText,
+        taskStatus: abandoned ? 'none' : taskStatus,
+        stageProgress: abandoned ? 0 : round2((focusMinutes / 25) * (taskStatus === 'completed' ? 1.5 : 1)),
+        state: abandoned ? 'abandoned' : 'completed',
+        createdAt: created.toISOString(),
+      });
+    }
+    return list;
+  };
+
+  // ~6 months of history: mostly good days, a few missed ones, no gaps in the last 12.
   for (let i = 170; i >= 1; i--) {
     const date = addDays(today, -i);
-    const r = rnd();
-    if (r < 0.13 && i > 12) {
-      trees[date] = { date, stage: 0, glowLevel: 0, totalSessions: 0, sessionsWithTask: 0, isBare: true, finalisedAt: `${date}T23:59:00Z` };
-      continue;
-    }
-    const stage = i < 8 ? 4 - (i % 3 === 0 ? 1 : 0) : Math.min(4, 1 + Math.floor(rnd() * 4));
-    const totalSessions = stage + Math.floor(rnd() * 2);
-    const sessionsWithTask = Math.floor(totalSessions * rnd());
-    const glowLevel = Math.min(4, Math.floor((sessionsWithTask / totalSessions) * 4));
-    trees[date] = { date, stage, glowLevel, totalSessions, sessionsWithTask, isBare: false, finalisedAt: `${date}T23:59:00Z` };
+    const missed = rnd() < 0.12 && i > 12;
+    const day = missed ? [] : makeSessions(date, 1 + Math.floor(rnd() * 4));
+    sessions.push(...day);
+    const species = rnd() < 0.6 ? SPECIES[Math.floor(rnd() * SPECIES.length)] : null;
+    trees[date] = treeFrom(date, day, { species: day.length ? species : null });
   }
+  // Today: two sessions in, a sapling on its way.
+  const todaySessions = makeSessions(today, 2).map(x => ({ ...x, createdAt: new Date(Date.now() - 3 * 3600_000 + sessions.length * 1000).toISOString() }));
+  sessions.push(...todaySessions);
+  const t = treeFrom(today, todaySessions, { finalisedAt: null, species: null }); // unplanted, so the picker is live
+  const todayTree = { ...t, isBare: false, stageProgress: round2(todaySessions.filter(x => x.state === 'completed').reduce((a, x) => a + x.stageProgress, 0)) };
 
-  const TASKS = ['Finish Chapter 4 notes', 'Linear algebra problem set', 'Read OS paper', null, 'Draft lab report', 'Revise DBMS unit 3', null, 'Flashcards — organic chem'];
-  const VARIANTS: [string, number][] = [['classic', 25], ['sprint', 15], ['deep_work', 50], ['classic', 25], ['flow', 90]];
-  const sessions: Json[] = [];
-  for (let i = 0; i < 40; i++) {
-    const [variant, focusMinutes] = VARIANTS[i % VARIANTS.length];
-    const taskText = TASKS[i % TASKS.length];
-    const taskStatus = taskText ? (i % 3 === 0 ? 'carried' : 'completed') : 'none';
-    const created = new Date(Date.now() - (i * 7 + 20) * 3600 * 1000);
-    sessions.push({
-      id: `seed-${i}`,
-      variant,
-      focusMinutes,
-      taskText,
-      taskStatus,
-      stageProgress: round2((focusMinutes / 25) * (taskStatus === 'completed' ? 1.5 : 1)),
-      state: i === 5 ? 'abandoned' : 'completed',
-      createdAt: created.toISOString(),
-    });
+  // Streaks from the history itself.
+  let run = 0;
+  let longest = 0;
+  for (let i = 170; i >= 1; i--) {
+    const tr = trees[addDays(today, -i)];
+    run = tr && tr.totalSessions > 0 ? run + 1 : 0;
+    longest = Math.max(longest, run);
   }
+  const current = todayTree.totalSessions > 0 ? run + 1 : run;
+  longest = Math.max(longest, current);
+
+  sessions.sort((x, y) => (x.createdAt < y.createdAt ? 1 : -1));
+  const me = { userId: 'dev-me', name: 'Alex Rivera', avatarUrl: null, currentStreak: current };
+  const people = [me, ...PEOPLE.slice(1)];
 
   return {
     authed: false,
@@ -93,23 +136,28 @@ function seed(): DB {
       utcOffset: -new Date().getTimezoneOffset(),
       isPrivate: false,
       default_variant: 'classic',
-      createdAt: new Date(Date.now() - 175 * 86400000).toISOString(),
+      createdAt: new Date(Date.now() - 171 * 86400000).toISOString(),
     },
-    today: { ...freshToday(), stage: 2, glowLevel: 2, stageProgress: 2.5, totalSessions: 2, sessionsWithTask: 1 },
+    today: todayTree,
     trees,
     sessions,
-    streak: { currentStreak: 12, longestStreak: 19, lastActiveDate: addDays(today, -1) },
-    prefs: { selectedVariant: 'classic', alwaysUseVariant: false, leafCount: 38, lastTaskText: '' },
+    streak: { currentStreak: current, longestStreak: longest, lastActiveDate: todayTree.totalSessions ? today : addDays(today, -1) },
+    prefs: { selectedVariant: 'classic', alwaysUseVariant: false, leafCount: 0, lastTaskText: '' },
     groups: [
-      { id: 'g1', name: 'The Pine Nuts', inviteCode: 'PINE42', activeMemberCount: 3, adminUserId: 'dev-me', createdAt: '2026-05-01T00:00:00Z', members: PEOPLE },
-      { id: 'g2', name: 'Late Night Library', inviteCode: 'LIB777', activeMemberCount: 1, adminUserId: 'u2', createdAt: '2026-06-11T00:00:00Z', members: PEOPLE.slice(0, 3) },
+      { id: 'g1', name: 'The Pine Nuts', inviteCode: 'PINE42', activeMemberCount: 3, adminUserId: 'dev-me', createdAt: '2026-05-01T00:00:00Z', members: people },
+      { id: 'g2', name: 'Late Night Library', inviteCode: 'LIB777', activeMemberCount: 1, adminUserId: 'u2', createdAt: '2026-06-11T00:00:00Z', members: people.slice(0, 3) },
     ],
     active: null,
   };
 }
 
+/** Full trees grown so far (history + today). */
+function fullTrees(d: DB) {
+  return Object.values(d.trees).filter(t => t.stage >= 4).length + (d.today.stage >= 4 ? 1 : 0);
+}
+
 function freshToday() {
-  return { date: todayStr(), stage: 0, glowLevel: 0, stageProgress: 0, totalSessions: 0, sessionsWithTask: 0, isBare: false, finalisedAt: null };
+  return { date: todayStr(), stage: 0, glowLevel: 0, stageProgress: 0, totalSessions: 0, sessionsWithTask: 0, isBare: false, finalisedAt: null, species: null };
 }
 
 // ── Persistence ──────────────────────────────────────────────────────────────
@@ -262,13 +310,12 @@ function route(method: string, path: string, q: Record<string, string>, body: Js
     const status = body?.taskStatus ?? 'none';
     const delta = round2((mins / 25) * (status === 'completed' ? 1.5 : 1));
     const t = d.today;
-    const before = t.stage;
     t.stageProgress = round2(t.stageProgress + delta);
     t.stage = Math.min(4, Math.floor(t.stageProgress));
     t.totalSessions += 1;
     if (status === 'completed') t.sessionsWithTask += 1;
     t.glowLevel = Math.min(4, Math.floor((t.sessionsWithTask / t.totalSessions) * 4));
-    if (before < 4 && t.stage >= 4) d.prefs.leafCount += 1;
+    if (!t.species && d.active?.species) t.species = d.active.species;
     d.sessions.unshift({
       id,
       variant: d.active?.variant ?? 'classic',
@@ -286,7 +333,7 @@ function route(method: string, path: string, q: Record<string, string>, body: Js
     }
     d.active = null;
     return ok({
-      tree: { stage: t.stage, glowLevel: t.glowLevel, stageProgress: t.stageProgress, totalSessions: t.totalSessions, sessionsWithTask: t.sessionsWithTask },
+      tree: { stage: t.stage, glowLevel: t.glowLevel, stageProgress: t.stageProgress, totalSessions: t.totalSessions, sessionsWithTask: t.sessionsWithTask, species: t.species ?? null },
       streak: { currentStreak: d.streak.currentStreak, longestStreak: d.streak.longestStreak },
     });
   }
@@ -312,9 +359,9 @@ function route(method: string, path: string, q: Record<string, string>, body: Js
     const done = d.sessions.filter(s => s.state === 'completed');
     const withTask = done.filter(s => s.taskStatus !== 'none');
     return ok({
-      totalMinutes: 4200 + done.reduce((n, s) => n + s.focusMinutes, 0),
-      treesCompleted: d.prefs.leafCount,
-      sessions: 142 + done.length,
+      totalMinutes: done.reduce((n, s) => n + s.focusMinutes, 0),
+      treesCompleted: fullTrees(d),
+      sessions: done.length,
       taskCompletionRate: withTask.length ? round2(withTask.filter(s => s.taskStatus === 'completed').length / withTask.length) : 0,
     });
   }
@@ -348,7 +395,7 @@ function route(method: string, path: string, q: Record<string, string>, body: Js
       userId: name === d.me.name ? 'dev-me' : `x${i}`,
       name,
       avatarUrl: name === d.me.name ? d.me.avatarUrl : null,
-      totalTrees: name === d.me.name ? d.prefs.leafCount : 90 - i * 7,
+      totalTrees: name === d.me.name ? fullTrees(d) : 90 - i * 7,
       currentStreak: name === d.me.name ? d.streak.currentStreak : [42, 27, 12, 5, 8, 0, 14, 3, 21, 1, 9, 6][i],
       isCurrentUser: name === d.me.name,
     }));
@@ -424,9 +471,13 @@ function route(method: string, path: string, q: Record<string, string>, body: Js
       const days = [];
       for (let i = 0; i < 90; i++) {
         const date = addDays(todayStr(), -i);
+        const mine = i === 0 ? d.today : d.trees[date];
         const members = g.members
-          .filter((_: Json, j: number) => (i + j) % 3 !== 0)
-          .map((m: Json, j: number) => ({ userId: m.userId, name: m.name, avatarUrl: null, stage: 1 + ((i + j) % 4), glowLevel: (i * 3 + j) % 5, totalSessions: 1 + ((i + j) % 4), currentStreak: m.currentStreak }));
+          .filter((m: Json, j: number) => (m.userId === 'dev-me' ? mine && mine.totalSessions > 0 : (i + j) % 3 !== 0))
+          .map((m: Json, j: number) =>
+            m.userId === 'dev-me'
+              ? { userId: m.userId, name: m.name, avatarUrl: null, stage: mine.stage, glowLevel: mine.glowLevel, totalSessions: mine.totalSessions, currentStreak: d.streak.currentStreak, species: mine.species ?? null }
+              : { userId: m.userId, name: m.name, avatarUrl: null, stage: 1 + ((i + j) % 4), glowLevel: (i * 3 + j) % 5, totalSessions: 1 + ((i + j) % 4), currentStreak: m.currentStreak, species: SPECIES[(i + j * 2) % SPECIES.length] });
         if (members.length) days.push({ date, members });
       }
       return ok({ days });

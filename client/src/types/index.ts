@@ -32,6 +32,8 @@ export interface DailyTree {
   sessionsWithTask: number;
   isBare: boolean;
   finalisedAt: string | null;
+  /** Species picked for the day's tree; null = derived from the date. */
+  species?: string | null;
 }
 
 export interface WeekData {
@@ -61,6 +63,7 @@ export interface CompleteSessionResponse {
     stageProgress: number;
     totalSessions: number;
     sessionsWithTask: number;
+    species?: string | null;
   };
   streak: { currentStreak: number; longestStreak: number };
 }
@@ -145,6 +148,7 @@ export interface GroupCalendarMember {
   glowLevel: number;
   totalSessions: number;
   currentStreak: number;
+  species?: string | null;
 }
 
 export interface GroupCalendarDay {

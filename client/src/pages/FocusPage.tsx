@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Maximize2, Minimize2, Settings2 } from 'lucide-react';
 import { useSessionStore } from '../stores/sessionStore';
-import { useTreeCalendar, useTreeToday } from '../hooks/useForestData';
+import { useStreak, useTreeCalendar, useTreeToday } from '../hooks/useForestData';
+import toast from 'react-hot-toast';
+import { Lock } from 'lucide-react';
+import { MiniTree } from '../components/pixel/PixelTree';
+import { SPECIES_INFO, speciesUnlocked } from '../world/world';
 import { useCountdown } from '../hooks/useCountdown';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { abandonSession, beginFocus, endSet, skipBreak } from '../lib/sessionEngine';
@@ -204,8 +208,10 @@ function TimerPanel() {
         <SetDots done={s.completedInSet} className="mt-2.5 justify-center" />
       </div>
 
+      <SpeciesPicker />
+
       <form
-        className="px-4 pb-4 pt-4"
+        className="px-4 pb-4 pt-3"
         onSubmit={e => {
           e.preventDefault();
           start();
@@ -232,6 +238,70 @@ function TimerPanel() {
 
       <VariantPickerModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </section>
+  );
+}
+
+/** Pick the tree to plant today. Rarer species unlock with days grown and streaks. */
+function SpeciesPicker() {
+  const picked = useSessionStore(s => s.species);
+  const set = useSessionStore(s => s.set);
+  const { data: today } = useTreeToday();
+  const { data: trees } = useTreeCalendar();
+  const { data: streak } = useStreak();
+  const progress = { grownDays: (trees ?? []).filter(t => t.totalSessions > 0).length, bestStreak: streak?.longestStreak ?? 0 };
+  // The first session that grows today's tree fixes its species.
+  const planted = today && today.totalSessions > 0 && today.species ? today.species : null;
+  const shown = planted ?? picked;
+  const info = SPECIES_INFO.find(x => x.id === shown);
+
+  return (
+    <div className="px-4 pt-4">
+      <div className="flex items-center justify-between">
+        <span className="ff-label">{planted ? 'Planted today' : 'Plant'}</span>
+        <span className="text-[13px] text-ink-muted">
+          {info?.name} <span aria-hidden>{info?.kanji}</span>
+        </span>
+      </div>
+      <div className="grid grid-cols-5 gap-2 mt-2" role="radiogroup" aria-label="Tree species">
+        {SPECIES_INFO.map(sp => {
+          const open = speciesUnlocked(sp, progress);
+          const active = shown === sp.id;
+          const disabled = !!planted && !active;
+          return (
+            <button
+              key={sp.id}
+              role="radio"
+              aria-checked={active}
+              aria-label={`${sp.name}${open ? '' : ` — locked. ${sp.unlock}`}`}
+              title={open ? sp.name : sp.unlock}
+              disabled={disabled}
+              onClick={() => {
+                if (planted) return;
+                if (!open) return void toast(sp.unlock, { icon: '🔒' });
+                set({ species: sp.id });
+              }}
+              className={cx(
+                'relative h-[64px] border-[3px] border-ink flex flex-col items-center justify-end pb-1 transition-[transform,box-shadow]',
+                active ? 'bg-lime shadow-hard-sm -translate-x-px -translate-y-px' : open ? 'bg-paper hover:bg-lime-light' : 'bg-paper-2',
+                disabled && 'opacity-40'
+              )}
+            >
+              <span className={cx(!open && 'opacity-30 grayscale')}>
+                <MiniTree stage={4} species={sp.id} />
+              </span>
+              {!open && (
+                <span className="absolute inset-0 flex items-center justify-center">
+                  <span className="bg-ink text-paper p-1">
+                    <Lock size={12} strokeWidth={3} />
+                  </span>
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {planted && <p className="text-[13px] text-ink-muted mt-1.5">Every session today grows this {info?.name.toLowerCase()}. Pick again tomorrow.</p>}
+    </div>
   );
 }
 

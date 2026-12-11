@@ -6,7 +6,7 @@ import { useSessionStore } from '../../stores/sessionStore';
 import { dismissResult, endSet } from '../../lib/sessionEngine';
 import { stageName, POINTS_PER_TREE, todayStr } from '../../lib/forest';
 import { useAuthStore } from '../../stores/authStore';
-import { speciesFor } from '../../world/world';
+import { speciesOf } from '../../world/world';
 import { hashStr } from '../../world/art';
 
 /**
@@ -45,7 +45,7 @@ export default function ResultModal() {
     <Modal open onClose={dismissResult} width={480} eyebrow={treeDone ? 'Tree complete' : `Session ${completedInSet || 4} of 4`} title={headline} kanji={treeDone ? '樹' : '成長'}>
       <div className="flex flex-col items-center text-center">
         <div className="relative ff-grid border-[3px] border-ink w-full flex items-end justify-center h-[214px]">
-          <PixelTree stage={after.stage} glow={after.glowLevel} species={speciesFor(todayStr(), hashStr(userId))} scale={3} growKey={`grow-${after.stage}-${after.stageProgress}`} />
+          <PixelTree stage={after.stage} glow={after.glowLevel} species={speciesOf({ date: todayStr(), species: result.species }, hashStr(userId))} scale={3} growKey={`grow-${after.stage}-${after.stageProgress}`} />
           {(stagedUp || golden) && <GrowthFloat label={`+${delta}`} golden={golden} />}
         </div>
 

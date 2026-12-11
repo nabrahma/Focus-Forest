@@ -5,7 +5,7 @@ import { validate } from "../middleware/validate";
 import { apiError } from "../lib/apiError";
 import { prisma, isUniqueViolation } from "../lib/prisma";
 import { computeStageProgress } from "../services/scoreEngine";
-import { upsertDailyTree } from "../services/treeService";
+import { TREE_SPECIES, upsertDailyTree } from "../services/treeService";
 import { upsertStreak } from "../services/streakService";
 
 const router = Router();
@@ -23,6 +23,7 @@ const startSessionSchema = z.object({
   focusMinutes: z.number().int().min(1).max(240),
   taskText: z.string().max(200).nullish(),
   clientSessionId: z.string().uuid(),
+  species: z.enum(TREE_SPECIES).nullish(),
 });
 
 const completeSessionSchema = z.object({
@@ -72,6 +73,7 @@ router.post(
             taskStatus: "none", // set on completion
             stageProgress: 0, // computed on completion
             clientSessionId: body.clientSessionId,
+            species: body.species ?? null,
             state: "active",
             startedAt,
             expectedEndAt,
@@ -164,7 +166,7 @@ router.post(
     }
 
     // The tree is keyed on the local day the session *started*.
-    const tree = await upsertDailyTree(userId, session.createdAt);
+    const tree = await upsertDailyTree(userId, session.createdAt, session.species);
     // PRD 3.10: the streak counts every day with at least one session, and must
     // show immediately rather than after the midnight job.
     const streak = await upsertStreak(userId, tree.date);
@@ -176,6 +178,7 @@ router.post(
         stageProgress: tree.stageProgress,
         totalSessions: tree.totalSessions,
         sessionsWithTask: tree.sessionsWithTask,
+        species: tree.species,
       },
       streak: {
         currentStreak: streak.currentStreak,

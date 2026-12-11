@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Check, LogOut, Pencil, X } from 'lucide-react';
+import { Camera, Check, Download, LogOut, Pencil, X } from 'lucide-react';
+import { useInstall } from '../lib/pwa';
 import toast from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../stores/authStore';
@@ -121,6 +122,7 @@ function Settings() {
   const strict = useSessionStore(s => s.strictMode);
   const setSession = useSessionStore(s => s.set);
   const [savingPrivacy, setSavingPrivacy] = useState(false);
+  const pwa = useInstall();
   if (!user) return null;
 
   const tz = (() => {
@@ -152,6 +154,18 @@ function Settings() {
         <Row title="Deep Focus" body="Leaving the tab for 10+ seconds during a session wilts it.">
           <Toggle checked={strict} onChange={v => setSession({ strictMode: v })} label="Deep Focus" />
         </Row>
+        {pwa.kind === 'prompt' && (
+          <Row title="Install the app" body="Open FocusForest from your home screen or dock, full screen, no browser bar.">
+            <Button size="sm" icon={<Download size={14} />} onClick={() => void pwa.install()}>
+              Install
+            </Button>
+          </Row>
+        )}
+        {pwa.kind === 'ios' && (
+          <Row title="Install the app" body="In Safari, tap Share, then “Add to Home Screen”.">
+            <span className="ff-chip">iOS</span>
+          </Row>
+        )}
         <Row title="Timezone" body="Your tree resets at local midnight. Follows this device.">
           <span className="ff-chip">{tz}</span>
         </Row>

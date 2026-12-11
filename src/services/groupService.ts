@@ -216,6 +216,7 @@ export type CalendarDayMember = {
   glowLevel: number;
   totalSessions: number;
   currentStreak: number;
+  species: string | null;
 };
 
 export type CalendarDay = {
@@ -289,6 +290,7 @@ export async function getGroupCalendar(
       stage: true,
       glowLevel: true,
       totalSessions: true,
+      species: true,
     },
   });
 
@@ -324,6 +326,7 @@ export async function getGroupCalendar(
       glowLevel: tree.glowLevel,
       totalSessions: tree.totalSessions,
       currentStreak: info.currentStreak,
+      species: tree.species ?? null,
     });
   }
 

@@ -25,6 +25,8 @@ export interface DayInput {
   glow: number;
   sessions: number;
   bare: boolean;
+  /** Species the user planted; null/unknown falls back to one derived from the date. */
+  species?: string | null;
 }
 
 export interface Plot {
@@ -120,6 +122,36 @@ export function nextLandmark(p: Progress) {
 
 const key = (i: number, j: number) => `${i},${j}`;
 
+// ── Species you can plant, unlocked by showing up ───────────────────────────
+export interface SpeciesInfo {
+  id: Species;
+  name: string;
+  kanji: string;
+  need: { grownDays?: number; bestStreak?: number };
+  unlock: string;
+}
+
+export const SPECIES_INFO: SpeciesInfo[] = [
+  { id: 'oak', name: 'Oak', kanji: '樫', need: {}, unlock: 'Always available' },
+  { id: 'pine', name: 'Pine', kanji: '松', need: {}, unlock: 'Always available' },
+  { id: 'birch', name: 'Birch', kanji: '樺', need: { grownDays: 3 }, unlock: 'Grow 3 days to unlock' },
+  { id: 'maple', name: 'Maple', kanji: '楓', need: { grownDays: 10 }, unlock: 'Grow 10 days to unlock' },
+  { id: 'palm', name: 'Palm', kanji: '椰', need: { bestStreak: 7 }, unlock: 'Reach a 7-day streak to unlock' },
+];
+
+export function speciesUnlocked(s: SpeciesInfo, p: Progress) {
+  return (s.need.grownDays ?? 0) <= p.grownDays && (s.need.bestStreak ?? 0) <= p.bestStreak;
+}
+
+function validSpecies(s: string | null | undefined): Species | null {
+  return s && (SPECIES as string[]).includes(s) ? (s as Species) : null;
+}
+
+/** The species a day's tree is drawn as: what was planted, else derived from the date. */
+export function speciesOf(day: { date: string; species?: string | null }, seed: number): Species {
+  return validSpecies(day.species) ?? speciesFor(day.date, seed);
+}
+
 export function speciesFor(date: string, seed: number): Species {
   const h = hashStr(date + ':' + seed);
   // oak-heavy, with pines and birches; palms and maples are rarer
@@ -160,7 +192,7 @@ export function buildWorld(days: DayInput[], today: string, progress: Progress, 
       date: d.date,
       stage: withered ? Math.max(2, Math.min(3, d.stage)) : d.stage,
       glow: d.glow,
-      species: speciesFor(d.date, seed),
+      species: speciesOf(d, seed),
       withered,
       today: d.date === today,
       seed: hashStr(d.date) % 997,
@@ -545,7 +577,7 @@ export function buildDiorama(day: DayInput, seedStr: string, today = false, size
     date: day.date,
     stage: withered ? Math.max(2, Math.min(3, day.stage)) : day.stage,
     glow: day.glow,
-    species: speciesFor(day.date, seed),
+    species: speciesOf(day, seed),
     withered,
     today,
     seed: hashStr(day.date) % 997,

@@ -11,6 +11,8 @@ import { Avatar, Band, Button, Chip, Skeleton, Stat, cx } from '../components/ui
 import { PageContainer } from '../components/layout/Brand';
 import PixelIcon from '../components/pixel/PixelIcon';
 import { MiniTree } from '../components/pixel/PixelTree';
+import { speciesOf } from '../world/world';
+import { hashStr } from '../world/art';
 import { ConfirmModal, InviteCode, inviteLink, useCopy } from '../components/groups/GroupModals';
 
 const MAX_MEMBERS = 5;
@@ -32,7 +34,7 @@ export default function SquadPage() {
   const days = weekDates(mondayOf(today));
   // date → userId → tree
   const grid = useMemo(() => {
-    const m = new Map<string, Map<string, { stage: number; glowLevel: number; totalSessions: number }>>();
+    const m = new Map<string, Map<string, { stage: number; glowLevel: number; totalSessions: number; species?: string | null }>>();
     for (const d of calendar ?? []) m.set(d.date, new Map(d.members.map(x => [x.userId, x])));
     return m;
   }, [calendar]);
@@ -164,7 +166,7 @@ export default function SquadPage() {
                     const grown = !!t && t.totalSessions > 0;
                     return (
                       <td key={d} className={cx('text-center align-bottom h-[56px] py-1', d === today && 'bg-lime/30', d > today && 'opacity-40')}>
-                        {grown ? <MiniTree stage={t!.stage} glow={t!.glowLevel} /> : <span className="inline-block w-2.5 h-2.5 bg-paper-3 border-2 border-paper-4 mb-2" />}
+                        {grown ? <MiniTree stage={t!.stage} glow={t!.glowLevel} species={speciesOf({ date: d, species: t!.species }, hashStr(m.userId))} /> : <span className="inline-block w-2.5 h-2.5 bg-paper-3 border-2 border-paper-4 mb-2" />}
                       </td>
                     );
                   })}
