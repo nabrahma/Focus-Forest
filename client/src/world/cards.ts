@@ -17,6 +17,7 @@ export interface CardDay {
   sessionsWithTask: number;
   isBare?: boolean;
   stageProgress?: number;
+  species?: string | null;
 }
 
 export const RARITIES = [
@@ -190,7 +191,7 @@ export async function renderCard({ day, n, minutes, seed, today }: CardInput): P
   const cloud = bufToCanvas(drawCloud((n % 5) + 1));
   ctx.drawImage(cloud, W - cloud.width - 8, sy + 8);
   const scene = composeScene(
-    buildDiorama({ date: day.date, stage: day.stage, glow: day.glowLevel, sessions: day.totalSessions, bare: !!day.isBare }, seed, today)
+    buildDiorama({ date: day.date, stage: day.stage, glow: day.glowLevel, sessions: day.totalSessions, bare: !!day.isBare, species: day.species }, seed, today)
   );
   const art = bufToCanvas(scene.buf);
   ctx.drawImage(art, Math.round((W - art.width) / 2) + 6, sy + sh - art.height - 4);

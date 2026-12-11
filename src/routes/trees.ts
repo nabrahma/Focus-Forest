@@ -96,6 +96,7 @@ router.get(
           sessionsWithTask: 0,
           isBare: false,
           finalisedAt: null,
+          species: null,
         });
         return;
       }
@@ -109,6 +110,7 @@ router.get(
         sessionsWithTask: tree.sessionsWithTask,
         isBare: tree.isBare,
         finalisedAt: tree.finalisedAt ?? null,
+        species: tree.species ?? null,
       });
     } catch (err) {
       console.error("Trees /today error:", err);
@@ -167,6 +169,7 @@ router.get(
           sessionsWithTask: true,
           isBare: true,
           finalisedAt: true,
+          species: true,
         },
       });
 
@@ -179,6 +182,7 @@ router.get(
           sessionsWithTask: t.sessionsWithTask,
           isBare: t.isBare,
           finalisedAt: t.finalisedAt ?? null,
+          species: t.species ?? null,
         })),
       });
     } catch (err) {
@@ -225,6 +229,7 @@ router.get(
           sessionsWithTask: true,
           isBare: true,
           finalisedAt: true,
+          species: true,
         },
       });
 
@@ -246,6 +251,7 @@ router.get(
                 sessionsWithTask: found.sessionsWithTask,
                 isBare: found.isBare,
                 finalisedAt: found.finalisedAt ?? null,
+                species: found.species ?? null,
               }
             : {
                 date: dateStr,
@@ -255,6 +261,7 @@ router.get(
                 sessionsWithTask: 0,
                 isBare: false,
                 finalisedAt: null,
+                species: null,
               }
         );
       }

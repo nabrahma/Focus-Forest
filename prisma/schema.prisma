@@ -39,6 +39,8 @@ model Session {
   taskStatus      TaskStatus    @default(none) @map("task_status")
   stageProgress   Float         @map("stage_progress")
   clientSessionId String        @unique @map("client_session_id")
+  /// Tree species picked when the session started (cosmetic).
+  species         String?
   state           SessionState  @default(active) @map("state")
   startedAt       DateTime?     @map("started_at")
   expectedEndAt   DateTime?     @map("expected_end_at")
@@ -60,6 +62,8 @@ model DailyTree {
   totalSessions    Int       @default(0) @map("total_sessions")
   sessionsWithTask Int       @default(0) @map("sessions_with_task")
   isBare           Boolean   @default(false) @map("is_bare")
+  /// Species of the day's tree, fixed by the first session that grows it.
+  species          String?
   finalisedAt      DateTime? @map("finalised_at")
   user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 

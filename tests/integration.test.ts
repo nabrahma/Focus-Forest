@@ -179,6 +179,27 @@ test("completion enforces 80% and only counts once under a race", { skip }, asyn
   assert.equal(ok.body.streak.currentStreak, 1);
 });
 
+test("the first session that grows a tree fixes its species", { skip }, async () => {
+  const u = await makeUser();
+  const bad = await api("POST", "/sessions/start", u, { ...startBody(), species: "cactus" });
+  assert.equal(bad.status, 400);
+
+  const first = await api("POST", "/sessions/start", u, { ...startBody(25), species: "pine" });
+  await backdate(first.body.sessionId, 21);
+  const a = await api("POST", `/sessions/${first.body.sessionId}/complete`, u, { taskStatus: "none" });
+  assert.equal(a.body.tree.species, "pine");
+
+  const second = await api("POST", "/sessions/start", u, { ...startBody(25), species: "palm" });
+  await backdate(second.body.sessionId, 21);
+  const b = await api("POST", `/sessions/${second.body.sessionId}/complete`, u, { taskStatus: "none" });
+  assert.equal(b.body.tree.species, "pine", "a later session must not repaint the tree");
+
+  const today = await api("GET", "/trees/today", u);
+  assert.equal(today.body.species, "pine");
+  const cal = await api("GET", "/trees/calendar", u);
+  assert.equal(cal.body.trees[0].species, "pine");
+});
+
 test("someone else's session cannot be completed or abandoned", { skip }, async () => {
   const owner = await makeUser();
   const other = await makeUser();

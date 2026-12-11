@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { SessionVariant } from '../types';
+import type { Species } from '../world/art';
 
 /**
  * Session store — timer settings plus the live state of the focus loop.
@@ -27,6 +28,7 @@ export interface SessionResult {
   streak: number;
   streakIncreased: boolean;
   focusMinutes: number;
+  species?: string | null;
 }
 
 interface SessionState {
@@ -37,6 +39,8 @@ interface SessionState {
   alwaysUseVariant: boolean;
   /** Leaving the tab for more than a few seconds withers the session. */
   strictMode: boolean;
+  /** Tree species to plant (fixed on today's tree by its first session). */
+  species: Species;
 
   // Task carried into the next session (PRD 3.3 "Carry Forward")
   carryForwardTask: string | null;
@@ -74,6 +78,7 @@ export const useSessionStore = create<SessionState>()(
       customBreak: 5,
       alwaysUseVariant: false,
       strictMode: true,
+      species: 'oak',
       carryForwardTask: null,
       ...LOOP_DEFAULTS,
       lastResult: null,

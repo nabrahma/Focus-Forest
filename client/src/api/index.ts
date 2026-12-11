@@ -60,7 +60,7 @@ export const treeApi = {
 
 // ── Sessions ──────────────────────────────────────────────────────────────────
 export const sessionApi = {
-  start: (body: { variant: SessionVariant; focusMinutes: number; taskText?: string | null; clientSessionId: string }) =>
+  start: (body: { variant: SessionVariant; focusMinutes: number; taskText?: string | null; clientSessionId: string; species?: string | null }) =>
     apiClient.post<{ sessionId: string; expectedEndAt: string }>('/sessions/start', body).then(r => r.data),
   complete: (sessionId: string, taskStatus: 'completed' | 'carried' | 'none') =>
     apiClient.post<CompleteSessionResponse>(`/sessions/${sessionId}/complete`, { taskStatus }).then(r => r.data),

@@ -49,6 +49,7 @@ export async function beginFocus(taskText: string | null) {
       focusMinutes: focus,
       taskText: task,
       clientSessionId: crypto.randomUUID(),
+      species: s.species,
     });
     patch({ sessionId: res.sessionId });
     startPhase('focus', focus);
@@ -129,6 +130,7 @@ export async function submitSession(taskStatus: 'completed' | 'carried' | 'none'
         streak: res.streak.currentStreak,
         streakIncreased: res.streak.currentStreak > prevStreak,
         focusMinutes: s.focusMinutes,
+        species: res.tree.species ?? s.species,
       },
       // PRD 3.3: a carried task auto-fills the next session; Done clears it.
       carryForwardTask: taskStatus === 'carried' ? s.taskText : null,

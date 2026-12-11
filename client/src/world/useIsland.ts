@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useStreak, useTreeCalendar, useTreeToday } from '../hooks/useForestData';
 import { useAuthStore } from '../stores/authStore';
+import { useSessionStore } from '../stores/sessionStore';
 import { todayStr } from '../lib/forest';
 import { type DayInput, type Progress, buildWorld } from './world';
 
@@ -13,6 +14,7 @@ export function useIsland(live?: { stage: number; glow?: number } | null) {
   const { data: todayTree } = useTreeToday();
   const { data: streak } = useStreak();
   const userId = useAuthStore(s => s.user?.id ?? 'guest');
+  const picked = useSessionStore(s => s.species);
   const today = todayStr();
 
   const progress: Progress = useMemo(
@@ -30,7 +32,7 @@ export function useIsland(live?: { stage: number; glow?: number } | null) {
     if (!trees) return null;
     const days: DayInput[] = trees
       .filter(t => t.date !== today)
-      .map(t => ({ date: t.date, stage: t.stage, glow: t.glowLevel, sessions: t.totalSessions, bare: t.isBare }));
+      .map(t => ({ date: t.date, stage: t.stage, glow: t.glowLevel, sessions: t.totalSessions, bare: t.isBare, species: t.species }));
     const t = todayTree ?? trees.find(x => x.date === today);
     days.push({
       date: today,
@@ -38,9 +40,11 @@ export function useIsland(live?: { stage: number; glow?: number } | null) {
       glow: liveGlow ?? t?.glowLevel ?? 0,
       sessions: t?.totalSessions ?? 0,
       bare: false,
+      // until the first session fixes it, today's tree previews the picked species
+      species: t?.species ?? picked,
     });
     return buildWorld(days, today, progress, userId);
-  }, [trees, todayTree, today, progress, userId, liveStage, liveGlow]);
+  }, [trees, todayTree, today, progress, userId, liveStage, liveGlow, picked]);
 
   return { world, progress, isLoading, today };
 }
