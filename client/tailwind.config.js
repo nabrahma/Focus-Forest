@@ -1,43 +1,55 @@
 /** @type {import('tailwindcss').Config} */
+// FocusForest — night garden. Dark base, mint cards, crisp pixel art.
+// Colours come from the same Resurrect 64 ramps the sprites use
+// (tools/pixel/generate.mjs), so UI and art always match.
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
       colors: {
-        // Retro-desktop × riso-print palette. See :root in index.css.
-        ink:     '#1E1E1C',
-        paper:   '#F1E9D8',
-        cream:   '#F7F0E3',
-        panel:   '#FCF8F0',
-        teal:    { DEFAULT: '#A8D5D3', deep: '#5FA9A3', soft: '#D6ECEA' },
-        sky:     { DEFAULT: '#6FA3DA', deep: '#3F79BE' },
-        orange:  { DEFAULT: '#EE7B4E', soft: '#F9D3C0' },
-        sage:    { DEFAULT: '#9DB36E', soft: '#DCE6C4' },
-        leaf:    { DEFAULT: '#4E7F3E', dark: '#35602A' },
-        mustard: { DEFAULT: '#EAB43E', soft: '#F8E4AE' },
-        peach:   '#F4BFA2',
-
-        // Legacy aliases so any older class still lands on the new palette.
-        'forest-green':      '#4E7F3E',
-        'forest-lightgreen': '#DCE6C4',
-        'forest-blue':       '#6FA3DA',
-        'forest-black':      '#1E1E1C',
-        'forest-white':      '#F1E9D8',
-        'forest-superwhite': '#FCF8F0',
+        night: {
+          DEFAULT: '#0E1113', // app background
+          900: '#0A0C0D', // outlines on mint, deepest
+          800: '#13181A', // panels
+          700: '#1A2124', // raised / hover
+          600: '#242D31', // borders
+          500: '#34424A', // strong borders, disabled
+        },
+        fog: {
+          DEFAULT: '#E9F4EF', // primary text
+          muted: '#93A6A1', // secondary text
+          dim: '#5E716C', // tertiary text
+        },
+        mint: {
+          DEFAULT: '#30E1B9',
+          soft: '#8FF8E2',
+          deep: '#0EAF9B',
+          dark: '#0B5E65',
+        },
+        leaf: '#1EBC73',
+        gold: { DEFAULT: '#F9C22B', soft: '#FBFF86', deep: '#F79617' },
+        ember: { DEFAULT: '#FB6B1D', soft: '#F57D4A' },
+        rose: { DEFAULT: '#F04F78', deep: '#C32454' },
+        bark: '#9E4539',
       },
       fontFamily: {
-        display: ['"Space Mono"', 'ui-monospace', 'monospace'],
-        body:    ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
-        mono:    ['"Space Mono"', 'ui-monospace', 'monospace'],
+        pixel: ['"Pixelify Sans"', 'ui-monospace', 'monospace'],
+        // 8×8 bitmap digits: unambiguous at a glance (Pixelify's 5 reads as S)
+        num: ['"Press Start 2P"', 'ui-monospace', 'monospace'],
+        mono: ['"Space Mono"', 'ui-monospace', 'monospace'],
+        sans: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
-        win: '14px',
-        box: '10px',
+        px: '6px',
+        card: '10px',
       },
       boxShadow: {
-        win:      '6px 6px 0 0 #1E1E1C',
-        neo:      '4px 4px 0 0 #1E1E1C',
-        'neo-sm': '2px 2px 0 0 #1E1E1C',
+        // hard, unblurred offsets — pixel UI never uses soft shadows
+        px: '0 4px 0 0 #0A0C0D',
+        'px-sm': '0 2px 0 0 #0A0C0D',
+        mint: '0 5px 0 0 #0B5E65',
+        'mint-sm': '0 3px 0 0 #0B5E65',
+        gold: '0 4px 0 0 #9E4539',
       },
     },
   },

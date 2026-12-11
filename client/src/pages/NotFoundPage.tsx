@@ -1,28 +1,16 @@
 import { Link } from 'react-router-dom';
-import Tree from '../components/forest/Tree';
-import { Button } from '../components/ui';
-import { DesktopScreen, Landscape, Window } from '../components/retro';
+import PixelTree from '../components/pixel/PixelTree';
 
 export default function NotFoundPage() {
   return (
-    <DesktopScreen>
-      <Window title="Page not found" className="w-full max-w-[520px]" bodyClassName="rounded-b-[11px] overflow-hidden">
-        <Landscape className="h-[230px] border-b-[2.5px] border-ink">
-          <div className="absolute inset-x-0 bottom-1 flex justify-center">
-            <Tree stage={0} bare size={190} animated={false} />
-          </div>
-          <div className="absolute left-4 top-3 ff-display font-bold text-[64px] leading-none text-cream" style={{ WebkitTextStroke: '2.5px #1E1E1C' }}>
-            404
-          </div>
-        </Landscape>
-        <div className="p-6 text-center">
-          <h1 className="ff-display font-bold text-[22px]">Nothing grows here</h1>
-          <p className="text-[13px] text-ink/60 mt-2">This patch of the forest doesn’t exist. Let’s get you back to your tree.</p>
-          <Link to="/dashboard" className="inline-block mt-5">
-            <Button size="lg">Back to my tree</Button>
-          </Link>
-        </div>
-      </Window>
-    </DesktopScreen>
+    <div className="min-h-[100dvh] flex flex-col items-center justify-center text-center p-6">
+      <PixelTree stage={0} scale={3} animated={false} />
+      <div className="ff-label mt-4">Error 404</div>
+      <h1 className="ff-h1 mt-3">Nothing grows here</h1>
+      <p className="text-[15px] text-fog-muted mt-3 max-w-sm">This page doesn’t exist. Your forest is fine — it’s just somewhere else.</p>
+      <Link to="/" className="ff-btn ff-btn-primary ff-btn-lg mt-8">
+        Back to focus
+      </Link>
+    </div>
   );
 }

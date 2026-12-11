@@ -47,7 +47,7 @@ export default function SignupPage() {
   const user = useAuthStore(s => s.user);
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPw, setShowPw] = useState(false);
-  const from = (location.state as { from?: string } | null)?.from ?? '/dashboard';
+  const from = (location.state as { from?: string } | null)?.from ?? '/';
   const tz = useMemo(timezoneLabel, []);
 
   useEffect(() => {
@@ -85,8 +85,8 @@ export default function SignupPage() {
   return (
     <AuthLayout title="Sign up">
       <div className="ff-label mb-2 hidden sm:block">Create account</div>
-      <h1 className="ff-display font-bold text-[21px] sm:text-[28px] leading-[1.1] tracking-[-0.02em]">Plant your first seed</h1>
-      <p className="text-[12px] sm:text-[13px] text-ink/60 mt-1.5 sm:mt-2">Free for students. Your first session grows a sprout.</p>
+      <h1 className="ff-h1">Plant your first seed</h1>
+      <p className="text-[14px] text-fog-muted mt-2">Free for students. Your first session grows a sprout.</p>
 
       <AnimatePresence>
         {serverError && (
@@ -96,7 +96,7 @@ export default function SignupPage() {
             animate={{ opacity: 1, x: [0, -8, 8, -5, 5, 0] }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.4 }}
-            className="mt-5 rounded-box border-[2.5px] border-ink bg-orange-soft px-4 py-2.5 text-[13px] font-semibold"
+            className="mt-5 rounded-px border-2 border-rose/50 bg-rose/10 text-rose px-4 py-2.5 text-[13px] font-semibold"
             role="alert"
           >
             {serverError}{' '}
@@ -122,7 +122,7 @@ export default function SignupPage() {
           label="Password"
           htmlFor="password"
           error={errors.password?.message}
-          right={pw ? <span className={cx('ff-label', score >= 3 ? '!text-leaf' : '')}>{STRENGTH[score]}</span> : undefined}
+          right={pw ? <span className={cx('ff-label', score >= 3 ? '!text-mint' : '')}>{STRENGTH[score]}</span> : undefined}
         >
           <div className="relative">
             <Input
@@ -137,7 +137,7 @@ export default function SignupPage() {
             <button
               type="button"
               onClick={() => setShowPw(v => !v)}
-              className="absolute right-1.5 top-1.5 bottom-1.5 w-10 inline-flex items-center justify-center rounded-md text-ink/60 hover:text-ink"
+              className="absolute right-1.5 top-1.5 bottom-1.5 w-10 inline-flex items-center justify-center rounded-px text-fog-muted hover:text-fog"
               aria-label={showPw ? 'Hide password' : 'Show password'}
             >
               {showPw ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -147,17 +147,17 @@ export default function SignupPage() {
             {[0, 1, 2, 3].map(i => (
               <motion.span
                 key={i}
-                className="h-2 flex-1 rounded-full border-2 border-ink"
-                animate={{ backgroundColor: i < score ? (score >= 3 ? '#9DB36E' : '#EAB43E') : '#FCF8F0' }}
+                className="h-2 flex-1 rounded-[2px]"
+                animate={{ backgroundColor: i < score ? (score >= 3 ? '#30E1B9' : '#F9C22B') : '#242D31' }}
               />
             ))}
           </div>
         </Field>
 
-        <div className="flex items-start gap-2 text-[12px] text-ink/60">
+        <div className="flex items-start gap-2 text-[12px] text-fog-muted">
           <Globe size={14} className="mt-0.5 shrink-0" />
           <span>
-            Your tree resets at midnight in <b className="text-ink">{tz}</b>.
+            Your tree resets at midnight in <b className="text-fog">{tz}</b>.
           </span>
         </div>
 
@@ -166,8 +166,8 @@ export default function SignupPage() {
         </Button>
       </form>
 
-      <div className="mt-4 pt-3.5 border-t-[2.5px] border-dashed border-ink/25 flex items-center justify-between gap-3">
-        <span className="text-[12px] sm:text-[13px] text-ink/60">Already growing?</span>
+      <div className="mt-4 pt-3.5 border-t-2 border-night-700 flex items-center justify-between gap-3">
+        <span className="text-[13px] text-fog-muted">Already growing?</span>
         <Link to="/login" state={location.state} className="ff-link">
           Log in
         </Link>

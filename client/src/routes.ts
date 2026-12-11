@@ -1,6 +1,6 @@
 import { lazy, type ComponentType } from 'react';
 import { queryClient } from './lib/queryClient';
-import { groupApi, leaderboardApi, sessionApi, statsApi, treeApi } from './api';
+import { groupApi, leaderboardApi, statsApi, treeApi } from './api';
 import { isoWeekId, todayStr } from './lib/forest';
 
 /**
@@ -39,14 +39,12 @@ const loaders = {
   login: () => import('./pages/LoginPage'),
   signup: () => import('./pages/SignupPage'),
   authCallback: () => import('./pages/AuthCallbackPage'),
-  home: () => import('./pages/HomePage'),
-  overview: () => import('./pages/OverviewPage'),
-  calendar: () => import('./pages/CalendarPage'),
-  groups: () => import('./pages/GroupsPage'),
+  focus: () => import('./pages/FocusPage'),
+  forest: () => import('./pages/ForestPage'),
+  ranks: () => import('./pages/RanksPage'),
+  squad: () => import('./pages/SquadPage'),
+  me: () => import('./pages/MePage'),
   join: () => import('./pages/JoinGroupPage'),
-  leaderboard: () => import('./pages/LeaderboardPage'),
-  profile: () => import('./pages/ProfilePage'),
-  zen: () => import('./pages/ZenModePage'),
   notFound: () => import('./pages/NotFoundPage'),
 } satisfies Record<string, Loader>;
 
@@ -54,27 +52,22 @@ export const Pages = {
   Login: lazyPage(loaders.login),
   Signup: lazyPage(loaders.signup),
   AuthCallback: lazyPage(loaders.authCallback),
-  Home: lazyPage(loaders.home),
-  Overview: lazyPage(loaders.overview),
-  Calendar: lazyPage(loaders.calendar),
-  Groups: lazyPage(loaders.groups),
+  Focus: lazyPage(loaders.focus),
+  Forest: lazyPage(loaders.forest),
+  Ranks: lazyPage(loaders.ranks),
+  Squad: lazyPage(loaders.squad),
+  Me: lazyPage(loaders.me),
   Join: lazyPage(loaders.join),
-  Leaderboard: lazyPage(loaders.leaderboard),
-  Profile: lazyPage(loaders.profile),
-  Zen: lazyPage(loaders.zen),
   NotFound: lazyPage(loaders.notFound),
 };
 
 const PATH_LOADERS: Record<string, Loader> = {
   '/login': loaders.login,
   '/signup': loaders.signup,
-  '/dashboard': loaders.home,
-  '/stats': loaders.overview,
-  '/calendar': loaders.calendar,
-  '/groups': loaders.groups,
-  '/leaderboard': loaders.leaderboard,
-  '/profile': loaders.profile,
-  '/zen': loaders.zen,
+  '/': loaders.focus,
+  '/forest': loaders.forest,
+  '/ranks': loaders.ranks,
+  '/me': loaders.me,
 };
 
 // Same keys and fetchers as hooks/useForestData, so a prefetch fills the exact
@@ -83,38 +76,25 @@ const fresh = { staleTime: 30_000 };
 // A prefetch only warms the first page; the page's own hook pages onward.
 const firstPageOnly = () => undefined;
 const PATH_DATA: Record<string, () => void> = {
-  '/dashboard': () => {
+  '/': () => {
     queryClient.prefetchQuery({ queryKey: ['trees', 'today'], queryFn: treeApi.today, ...fresh });
     queryClient.prefetchQuery({ queryKey: ['trees', 'week', isoWeekId(todayStr())], queryFn: () => treeApi.week(isoWeekId(todayStr())), ...fresh });
   },
-  '/stats': () => {
-    queryClient.prefetchQuery({ queryKey: ['stats', 'summary'], queryFn: statsApi.summary, ...fresh });
-    queryClient.prefetchQuery({ queryKey: ['stats', 'week'], queryFn: statsApi.week, ...fresh });
-    queryClient.prefetchInfiniteQuery({
-      queryKey: ['sessions', 'history', 20],
-      queryFn: ({ pageParam }) => sessionApi.list({ limit: 20, offset: pageParam as number }),
-      initialPageParam: 0,
-      getNextPageParam: firstPageOnly,
-      ...fresh,
-    });
-  },
-  '/calendar': () => {
+  '/forest': () => {
     queryClient.prefetchQuery({ queryKey: ['trees', 'calendar', 'all', 'all'], queryFn: () => treeApi.calendar(), staleTime: 5 * 60_000 });
-    queryClient.prefetchQuery({ queryKey: ['groups'], queryFn: groupApi.list, ...fresh });
+    queryClient.prefetchQuery({ queryKey: ['stats', 'summary'], queryFn: statsApi.summary, ...fresh });
   },
-  '/groups': () => {
-    queryClient.prefetchQuery({ queryKey: ['groups'], queryFn: groupApi.list, ...fresh });
-  },
-  '/leaderboard': () => {
+  '/ranks': () => {
     queryClient.prefetchInfiniteQuery({
-      queryKey: ['leaderboard', 'solo', 'global'],
-      queryFn: ({ pageParam }) => leaderboardApi.solo('global', pageParam as number),
+      queryKey: ['leaderboard', 'solo', 'friends'],
+      queryFn: ({ pageParam }) => leaderboardApi.solo('friends', pageParam as number),
       initialPageParam: 1,
       getNextPageParam: firstPageOnly,
       ...fresh,
     });
+    queryClient.prefetchQuery({ queryKey: ['groups'], queryFn: groupApi.list, ...fresh });
   },
-  '/profile': () => {
+  '/me': () => {
     queryClient.prefetchQuery({ queryKey: ['trees', 'calendar', 'all', 'all'], queryFn: () => treeApi.calendar(), staleTime: 5 * 60_000 });
     queryClient.prefetchQuery({ queryKey: ['stats', 'summary'], queryFn: statsApi.summary, ...fresh });
   },

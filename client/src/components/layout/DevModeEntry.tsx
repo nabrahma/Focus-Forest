@@ -23,7 +23,7 @@ export default function DevModeEntry() {
     try {
       await enterDevMode();
       toast.success('Dev mode — demo data, no login');
-      navigate((location.state as { from?: string } | null)?.from ?? '/dashboard', { replace: true });
+      navigate((location.state as { from?: string } | null)?.from ?? '/', { replace: true });
     } catch {
       toast.error('Could not start dev mode.');
       setBusy(false);
@@ -35,16 +35,16 @@ export default function DevModeEntry() {
       type="button"
       onClick={go}
       disabled={busy}
-      className="group w-full mt-4 flex items-center gap-3 rounded-box border-[2.5px] border-dashed border-ink/60 hover:border-ink bg-panel/70 hover:bg-mustard-soft px-3.5 py-2.5 text-left transition-colors disabled:opacity-60"
+      className="group w-full mt-4 flex items-center gap-3 rounded-px border-2 border-dashed border-night-500 hover:border-ember bg-night-800 px-3.5 py-3 text-left transition-colors disabled:opacity-60"
     >
-      <span className="w-9 h-9 shrink-0 rounded-lg border-[2.5px] border-ink bg-ink text-cream inline-flex items-center justify-center">
+      <span className="w-9 h-9 shrink-0 rounded-px border-2 border-ember/60 bg-ember/10 text-ember inline-flex items-center justify-center">
         {busy ? <Spinner size={15} /> : <Terminal size={16} />}
       </span>
       <span className="min-w-0">
-        <span className="block ff-display font-bold text-[13px]">Enter dev mode</span>
-        <span className="block text-[12px] text-ink/60 leading-snug">Skip login and test everything with demo data.</span>
+        <span className="block font-pixel text-[16px]">Enter dev mode</span>
+        <span className="block text-[12px] text-fog-muted leading-snug">Skip login and test everything with demo data.</span>
       </span>
-      <span className="ml-auto ff-display font-bold text-[16px] transition-transform group-hover:translate-x-1" aria-hidden>
+      <span className="ml-auto font-pixel text-[18px] text-fog-muted transition-transform group-hover:translate-x-1" aria-hidden>
         ▸
       </span>
     </button>
