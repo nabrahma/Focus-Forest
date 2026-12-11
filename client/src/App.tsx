@@ -6,31 +6,29 @@ import ProtectedRoute from './components/ProtectedRoute';
 import PageLoader from './components/PageLoader';
 import AppShell from './components/layout/AppShell';
 import { Button } from './components/ui';
-import Tree from './components/forest/Tree';
-import { DesktopScreen, Window } from './components/retro';
+import PixelTree from './components/pixel/PixelTree';
 import { Pages, preloadRoute } from './routes';
 
-const { Login, Signup, AuthCallback, Home, Overview, Calendar, Groups, Join, Leaderboard, Profile, Zen, NotFound } = Pages;
+const { Login, Signup, AuthCallback, Focus, Forest, Ranks, Squad, Me, Join, NotFound } = Pages;
 
 function ErrorFallback({ resetErrorBoundary }: { resetErrorBoundary: () => void }) {
   const navigate = useNavigate();
   return (
-    <DesktopScreen>
-      <Window title="Error" className="w-full max-w-md" bodyClassName="p-6 text-center flex flex-col items-center">
-        <Tree stage={2} withered size={140} animated={false} />
-        <h1 className="ff-display text-[22px] font-bold mt-2">Something went wrong</h1>
-        <p className="text-[13px] text-ink/60 mt-2">The page hit an unexpected error. Your forest is safe — it lives on the server.</p>
-        <Button
-          className="mt-5"
-          onClick={() => {
-            resetErrorBoundary();
-            navigate('/dashboard', { replace: true });
-          }}
-        >
-          Back to my tree
-        </Button>
-      </Window>
-    </DesktopScreen>
+    <div className="min-h-[100dvh] flex flex-col items-center justify-center text-center p-6">
+      <PixelTree stage={3} withered scale={3} animated={false} />
+      <h1 className="ff-h1 mt-4">Something went wrong</h1>
+      <p className="text-[15px] text-fog-muted mt-3 max-w-sm">The page hit an unexpected error. Your forest is safe — it lives on the server.</p>
+      <Button
+        size="lg"
+        className="mt-8"
+        onClick={() => {
+          resetErrorBoundary();
+          navigate('/', { replace: true });
+        }}
+      >
+        Back to focus
+      </Button>
+    </div>
   );
 }
 
@@ -43,7 +41,7 @@ export default function App() {
     hasChecked.current = true;
     // Fetch the first page's code while the session check is in flight, so the
     // two network waits overlap instead of running back to back.
-    preloadRoute(window.location.pathname === '/' ? '/dashboard' : window.location.pathname, false);
+    preloadRoute(window.location.pathname, false);
     useAuthStore.getState().checkAuth();
   }, []);
 
@@ -58,17 +56,23 @@ export default function App() {
 
           {/* Signed in */}
           <Route element={<ProtectedRoute />}>
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/join/:code" element={<Join />} />
-            <Route path="/zen" element={<Zen />} />
             <Route element={<AppShell />}>
-              <Route path="/dashboard" element={<Home />} />
-              <Route path="/stats" element={<Overview />} />
-              <Route path="/calendar" element={<Calendar />} />
-              <Route path="/groups" element={<Groups />} />
-              <Route path="/leaderboard" element={<Leaderboard />} />
-              <Route path="/profile" element={<Profile />} />
+              <Route path="/" element={<Focus />} />
+              <Route path="/forest" element={<Forest />} />
+              <Route path="/ranks" element={<Ranks />} />
+              <Route path="/ranks/squads/:id" element={<Squad />} />
+              <Route path="/me" element={<Me />} />
             </Route>
+
+            {/* Old addresses — bookmarks and shared links keep working. */}
+            <Route path="/dashboard" element={<Navigate to="/" replace />} />
+            <Route path="/zen" element={<Navigate to="/" replace />} />
+            <Route path="/stats" element={<Navigate to="/forest" replace />} />
+            <Route path="/calendar" element={<Navigate to="/forest" replace />} />
+            <Route path="/leaderboard" element={<Navigate to="/ranks" replace />} />
+            <Route path="/groups" element={<Navigate to="/ranks?tab=squads" replace />} />
+            <Route path="/profile" element={<Navigate to="/me" replace />} />
           </Route>
 
           <Route path="*" element={<NotFound />} />

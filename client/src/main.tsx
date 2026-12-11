@@ -18,20 +18,19 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             position="top-center"
             toastOptions={{
               duration: 3200,
-              // Retro-window toasts to match the rest of the UI.
               style: {
-                fontFamily: "'Space Mono', monospace",
-                fontWeight: 700,
-                fontSize: '13px',
-                background: '#FCF8F0',
-                color: '#1E1E1C',
-                border: '2.5px solid #1E1E1C',
-                borderRadius: 10,
-                boxShadow: '4px 4px 0 0 #1E1E1C',
+                fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
+                fontWeight: 500,
+                fontSize: '14px',
+                background: '#1A2124',
+                color: '#E9F4EF',
+                border: '2px solid #34424A',
+                borderRadius: 6,
+                boxShadow: '0 4px 0 0 #0A0C0D',
                 padding: '8px 12px',
               },
-              success: { iconTheme: { primary: '#4E7F3E', secondary: '#FCF8F0' } },
-              error: { iconTheme: { primary: '#D9543A', secondary: '#FCF8F0' } },
+              success: { iconTheme: { primary: '#30E1B9', secondary: '#0A0C0D' } },
+              error: { iconTheme: { primary: '#F04F78', secondary: '#0A0C0D' } },
             }}
           />
         </BrowserRouter>

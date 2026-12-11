@@ -11,10 +11,9 @@ import {
 import { createPortal } from 'react-dom';
 import { AnimatePresence, animate, motion, useInView } from 'framer-motion';
 import { X } from 'lucide-react';
-import { TitleBar } from '../retro';
 
 /**
- * FocusForest UI kit — retro-desktop primitives shared by every page.
+ * FocusForest UI kit — night-garden primitives shared by every page.
  * Visual rules live in index.css (.ff-*); these components add behaviour.
  */
 
@@ -23,17 +22,17 @@ export function cx(...parts: Array<string | false | null | undefined>) {
 }
 
 // ── Button ────────────────────────────────────────────────────────────────────
-type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'danger' | 'dark';
+type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'danger' | 'dark' | 'ghost';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
-// Literal class names — Tailwind only keeps component classes it can see
-// verbatim in source, so these must not be built with template strings.
+// Literal class names — Tailwind only keeps classes it can see verbatim.
 const BTN_VARIANT: Record<ButtonVariant, string> = {
   primary: 'ff-btn-primary',
   secondary: 'ff-btn-secondary',
   gold: 'ff-btn-gold',
   danger: 'ff-btn-danger',
   dark: 'ff-btn-dark',
+  ghost: 'ff-btn-ghost',
 };
 const BTN_SIZE: Record<ButtonSize, string> = { sm: 'ff-btn-sm', md: 'ff-btn-md', lg: 'ff-btn-lg' };
 
@@ -63,12 +62,21 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   );
 });
 
+/** Pixel spinner: four squares stepping round a 2×2 grid. */
 export function Spinner({ size = 16 }: { size?: number }) {
+  const cell = Math.max(3, Math.round(size / 2.6));
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" className="animate-spin" aria-hidden>
-      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" fill="none" />
-      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" fill="none" />
-    </svg>
+    <span className="inline-grid grid-cols-2 gap-[2px]" style={{ width: cell * 2 + 2, height: cell * 2 + 2 }} aria-hidden>
+      {[0, 1, 3, 2].map(i => (
+        <motion.span
+          key={i}
+          className="bg-current"
+          style={{ width: cell, height: cell, order: i }}
+          animate={{ opacity: [0.25, 1, 0.25] }}
+          transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.2, ease: 'linear' }}
+        />
+      ))}
+    </span>
   );
 }
 
@@ -89,16 +97,15 @@ export function Card({ flat, large, padded = true, className, children, ...rest 
 
 export function SectionHeader({ title, right, className }: { title: ReactNode; right?: ReactNode; className?: string }) {
   return (
-    <div className={cx('flex items-center justify-between gap-4 mb-4', className)}>
+    <div className={cx('flex items-center justify-between gap-4 mb-3', className)}>
       <h2 className="ff-h2">{title}</h2>
       {right && <div className="flex items-center gap-2 shrink-0">{right}</div>}
     </div>
   );
 }
 
-// ── Animated number ──────────────────────────────────────────────────────────
 /** Counts up from 0 the first time it scrolls into view, and tweens on change. */
-export function CountUp({ value, decimals = 0, suffix = '', duration = 1.1 }: { value: number; decimals?: number; suffix?: string; duration?: number }) {
+export function CountUp({ value, decimals = 0, suffix = '', duration = 1 }: { value: number; decimals?: number; suffix?: string; duration?: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true });
   const from = useRef(0);
@@ -123,65 +130,37 @@ export function CountUp({ value, decimals = 0, suffix = '', duration = 1.1 }: { 
   );
 }
 
-// ── Stat tile ─────────────────────────────────────────────────────────────────
-type StatAccent = 'none' | 'teal' | 'gold' | 'peach' | 'sage' | 'green';
-const STAT_BG: Record<StatAccent, string | undefined> = {
-  none: undefined,
-  teal: 'var(--teal)',
-  gold: 'var(--mustard-soft)',
-  peach: 'var(--orange-soft)',
-  sage: 'var(--sage-soft)',
-  green: 'var(--sage-soft)',
-};
-
-interface StatTileProps {
+/** One number with a label — used in a single stats strip, never as a wall of tiles. */
+export function Stat({ label, value, suffix, decimals, hint, tone = 'fog', className }: {
   label: string;
   value: number;
   suffix?: string;
   decimals?: number;
-  accent?: StatAccent;
   hint?: ReactNode;
-  icon?: ReactNode;
+  tone?: 'fog' | 'mint' | 'gold' | 'ember';
   className?: string;
-  compact?: boolean;
-}
-
-/** Long numbers ("18,240") step down in size so they never overflow a tile. */
-function statSize(value: number, suffix = '', compact?: boolean) {
-  const len = Math.round(value).toLocaleString().length + suffix.length;
-  if (compact) return len >= 6 ? 'text-[20px] md:text-[22px]' : 'text-[24px] md:text-[28px]';
-  if (len >= 7) return 'text-[24px] md:text-[28px]';
-  if (len >= 5) return 'text-[28px] md:text-[34px]';
-  return 'text-[32px] md:text-[40px]';
-}
-
-export function StatTile({ label, value, suffix, decimals, accent = 'none', hint, icon, className, compact }: StatTileProps) {
+}) {
+  const color = { fog: 'text-fog', mint: 'text-mint', gold: 'text-gold', ember: 'text-ember' }[tone];
   return (
-    <div
-      className={cx('ff-tile relative !items-start !text-left overflow-hidden', compact ? 'px-3.5 py-3' : 'px-4 py-4', className)}
-      style={{ background: STAT_BG[accent] }}
-    >
-      {icon && <div className="absolute top-3 right-3 text-ink/50">{icon}</div>}
-      <div className="ff-label !text-ink/70">{label}</div>
-      <div className={cx('ff-display font-bold leading-none whitespace-nowrap', compact ? 'mt-2' : 'mt-3', statSize(value, suffix, compact))}>
+    <div className={cx('min-w-0', className)}>
+      <div className="ff-label">{label}</div>
+      <div className={cx('ff-num text-[20px] sm:text-[24px] mt-3 whitespace-nowrap', color)}>
         <CountUp value={value} suffix={suffix} decimals={decimals} />
       </div>
-      {hint && <div className="text-[11px] mt-1.5 text-ink/60">{hint}</div>}
+      {hint && <div className="text-[12px] text-fog-dim mt-1.5 truncate">{hint}</div>}
     </div>
   );
 }
 
-// ── Chip / pill tag ──────────────────────────────────────────────────────────
-type ChipTone = 'neutral' | 'green' | 'mint' | 'gold' | 'red' | 'dark' | 'teal' | 'sky';
+// ── Chip ──────────────────────────────────────────────────────────────────────
+type ChipTone = 'neutral' | 'mint' | 'gold' | 'ember' | 'rose' | 'solid';
 const CHIP_TONE: Record<ChipTone, string> = {
-  neutral: 'bg-panel text-ink',
-  green: 'bg-sage text-ink',
-  mint: 'bg-sage-soft text-ink',
-  gold: 'bg-mustard-soft text-ink',
-  red: 'bg-orange-soft text-ink',
-  dark: 'bg-ink text-cream',
-  teal: 'bg-teal text-ink',
-  sky: 'bg-sky text-ink',
+  neutral: 'border-night-600 text-fog-muted bg-night-800',
+  mint: 'border-mint/50 text-mint bg-mint/10',
+  gold: 'border-gold/50 text-gold bg-gold/10',
+  ember: 'border-ember/50 text-ember bg-ember/10',
+  rose: 'border-rose/50 text-rose bg-rose/10',
+  solid: 'border-night-900 text-night-900 bg-mint',
 };
 
 export function Chip({ tone = 'neutral', className, children, ...rest }: HTMLAttributes<HTMLSpanElement> & { tone?: ChipTone }) {
@@ -192,7 +171,7 @@ export function Chip({ tone = 'neutral', className, children, ...rest }: HTMLAtt
   );
 }
 
-// ── Form fields ───────────────────────────────────────────────────────────────
+// ── Form ──────────────────────────────────────────────────────────────────────
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }>(function Input(
   { invalid, className, ...rest },
   ref
@@ -202,9 +181,9 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
 
 export function Field({ label, error, hint, htmlFor, children, right }: { label: string; error?: string; hint?: ReactNode; htmlFor?: string; children: ReactNode; right?: ReactNode }) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <label htmlFor={htmlFor} className="ff-label !text-ink">
+        <label htmlFor={htmlFor} className="ff-label !text-fog">
           {label}
         </label>
         {right}
@@ -212,18 +191,18 @@ export function Field({ label, error, hint, htmlFor, children, right }: { label:
       {children}
       <AnimatePresence initial={false}>
         {error ? (
-          <motion.p key="err" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="text-[12px] font-semibold text-[#B23A20] pt-1" role="alert">
+          <motion.p key="err" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="text-[12px] font-semibold text-rose pt-0.5" role="alert">
             {error}
           </motion.p>
         ) : hint ? (
-          <p className="text-[12px] text-ink/55 pt-1">{hint}</p>
+          <p className="text-[12px] text-fog-dim pt-0.5">{hint}</p>
         ) : null}
       </AnimatePresence>
     </div>
   );
 }
 
-// ── Segmented control ─────────────────────────────────────────────────────────
+// ── Segmented (tabs) ──────────────────────────────────────────────────────────
 export function Segmented<T extends string>({
   options,
   value,
@@ -240,7 +219,7 @@ export function Segmented<T extends string>({
   layoutId: string;
 }) {
   return (
-    <div className={cx('inline-flex border-[2.5px] border-ink rounded-box bg-panel p-1 gap-1 shadow-neo-sm', className)} role="tablist">
+    <div className={cx('inline-flex bg-night-900 border-2 border-night-600 rounded-px p-1 gap-1', className)} role="tablist">
       {options.map(o => {
         const active = o.value === value;
         return (
@@ -250,19 +229,13 @@ export function Segmented<T extends string>({
             aria-selected={active}
             onClick={() => onChange(o.value)}
             className={cx(
-              'relative ff-display font-bold whitespace-nowrap rounded-md transition-colors',
-              size === 'sm' ? 'h-7 px-2.5 text-[11px]' : 'h-8 px-3.5 text-[12px]',
-              active ? 'text-ink' : 'text-ink/60 hover:text-ink'
+              'relative font-pixel font-medium whitespace-nowrap rounded-[4px] transition-colors',
+              size === 'sm' ? 'h-7 px-2.5 text-[13px]' : 'h-8 px-3.5 text-[15px]',
+              active ? 'text-night-900' : 'text-fog-muted hover:text-fog'
             )}
           >
-            {active && (
-              <motion.span
-                layoutId={layoutId}
-                className="absolute inset-0 bg-teal border-2 border-ink rounded-md"
-                transition={{ type: 'spring', stiffness: 500, damping: 38 }}
-              />
-            )}
-            <span className="relative">{o.label}</span>
+            {active && <motion.span layoutId={layoutId} className="absolute inset-0 bg-mint rounded-[4px]" transition={{ type: 'spring', stiffness: 520, damping: 38 }} />}
+            <span className="relative inline-flex items-center gap-1.5">{o.label}</span>
           </button>
         );
       })}
@@ -271,50 +244,41 @@ export function Segmented<T extends string>({
 }
 
 // ── Avatar ────────────────────────────────────────────────────────────────────
-const AVATAR_BG = ['#A8D5D3', '#F4BFA2', '#F8E4AE', '#DCE6C4', '#B9D2EE'];
-
 export function initialsOf(name?: string | null) {
-  return (name || '?').trim().split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase();
+  return (name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?';
 }
 
+const AVATAR_BG = ['#30e1b9', '#f9c22b', '#f57d4a', '#8ff8e2', '#91db69', '#f68181'];
+
 export function Avatar({ name, url, size = 40, ring }: { name?: string | null; url?: string | null; size?: number; ring?: boolean }) {
-  const [failed, setFailed] = useState(false);
-  const hue = (name || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_BG.length;
+  const [broken, setBroken] = useState(false);
+  const bg = AVATAR_BG[[...(name ?? '?')].reduce((n, c) => n + c.charCodeAt(0), 0) % AVATAR_BG.length];
   return (
     <span
-      className={cx('inline-flex items-center justify-center shrink-0 border-[2.5px] border-ink rounded-full overflow-hidden ff-display font-bold', ring && 'ring-[2.5px] ring-orange ring-offset-2 ring-offset-cream')}
-      style={{ width: size, height: size, background: AVATAR_BG[hue], fontSize: Math.max(10, size * 0.34) }}
-      aria-hidden
+      className={cx('relative shrink-0 inline-flex items-center justify-center overflow-hidden rounded-px border-2 border-night-900 text-night-900 font-pixel font-semibold', ring && 'outline outline-2 outline-offset-2 outline-mint')}
+      style={{ width: size, height: size, background: bg, fontSize: Math.round(size * 0.38) }}
     >
-      {url && !failed ? <img src={url} alt="" className="w-full h-full object-cover" onError={() => setFailed(true)} /> : initialsOf(name)}
+      {url && !broken ? <img src={url} alt="" className="w-full h-full object-cover" onError={() => setBroken(true)} /> : initialsOf(name)}
     </span>
   );
 }
 
-// ── Progress bar ─────────────────────────────────────────────────────────────
-/** Segmented pill bar — one segment per tree stage. */
-export function StageBar({ value, max = 4, projected, golden }: { value: number; max?: number; projected?: number; golden?: boolean }) {
+// ── Growth bar ────────────────────────────────────────────────────────────────
+/** Four chunky pixel segments — one per growth point toward a full tree. */
+export function StageBar({ value, max = 4, projected, golden, dark }: { value: number; max?: number; projected?: number; golden?: boolean; dark?: boolean }) {
   return (
-    <div className="flex gap-1.5 w-full" role="progressbar" aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.min(value, max)}>
+    <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${max}, minmax(0, 1fr))` }}>
       {Array.from({ length: max }, (_, i) => {
         const fill = Math.max(0, Math.min(1, value - i));
-        const ghost = projected !== undefined ? Math.max(0, Math.min(1, projected - i)) : 0;
+        const proj = projected !== undefined ? Math.max(0, Math.min(1, projected - i)) : 0;
         return (
-          <div key={i} className="relative h-4 flex-1 border-2 border-ink rounded-full bg-panel overflow-hidden">
-            {ghost > fill && (
-              <motion.div
-                className="absolute inset-y-0 left-0 ff-hatch ff-ring-breathe"
-                initial={false}
-                animate={{ width: `${ghost * 100}%` }}
-                transition={{ duration: 0.6, ease: 'easeOut' }}
-              />
-            )}
+          <div key={i} className={cx('relative h-3 rounded-[3px] border-2 overflow-hidden', dark ? 'border-night-900 bg-mint-dark/40' : 'border-night-600 bg-night-900')}>
+            {proj > fill && <div className="absolute inset-y-0 left-0 bg-gold/35" style={{ width: `${proj * 100}%` }} />}
             <motion.div
-              className="absolute inset-y-0 left-0"
-              style={{ background: golden ? 'var(--mustard)' : 'var(--sage)' }}
-              initial={{ width: 0 }}
+              className={cx('absolute inset-y-0 left-0', golden ? 'bg-gold' : dark ? 'bg-night-900' : 'bg-mint')}
+              initial={false}
               animate={{ width: `${fill * 100}%` }}
-              transition={{ duration: 0.9, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
             />
           </div>
         );
@@ -323,18 +287,16 @@ export function StageBar({ value, max = 4, projected, golden }: { value: number;
   );
 }
 
-// ── Skeleton ─────────────────────────────────────────────────────────────────
 export function Skeleton({ className, style }: { className?: string; style?: React.CSSProperties }) {
-  return <div className={cx('ff-skeleton', className)} style={style} aria-hidden />;
+  return <div className={cx('ff-skeleton', className)} style={style} />;
 }
 
-// ── Empty state ──────────────────────────────────────────────────────────────
 export function EmptyState({ art, title, body, action, className }: { art?: ReactNode; title: string; body?: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className={cx('flex flex-col items-center text-center py-8 px-4', className)}>
-      {art && <div className="mb-3">{art}</div>}
-      <h3 className="ff-display text-[18px] font-bold">{title}</h3>
-      {body && <p className="text-[13px] text-ink/60 mt-2 max-w-sm">{body}</p>}
+    <div className={cx('flex flex-col items-center text-center px-6 py-10', className)}>
+      {art}
+      <h3 className="ff-h2 mt-3">{title}</h3>
+      {body && <p className="text-[13px] text-fog-muted mt-2 max-w-sm leading-relaxed">{body}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -345,17 +307,16 @@ interface ModalProps {
   open: boolean;
   onClose?: () => void;
   title?: ReactNode;
-  /** Text in the window's title bar. */
   eyebrow?: ReactNode;
   children: ReactNode;
   width?: number;
-  /** Block closing via backdrop/escape — for decisions the user must make. */
   dismissible?: boolean;
   footer?: ReactNode;
+  /** Render children edge to edge (no padding, no header) — for card views. */
+  bare?: boolean;
 }
 
-/** A dialog, drawn as a desktop window popping open over a dimmed screen. */
-export function Modal({ open, onClose, title, eyebrow, children, width = 480, dismissible = true, footer }: ModalProps) {
+export function Modal({ open, onClose, title, eyebrow, children, width = 480, dismissible = true, footer, bare }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -389,40 +350,47 @@ export function Modal({ open, onClose, title, eyebrow, children, width = 480, di
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
+          transition={{ duration: 0.16 }}
         >
-          <div className="absolute inset-0 bg-ink/40 backdrop-blur-[2px]" onClick={() => dismissible && onClose?.()} aria-hidden />
+          <div className="absolute inset-0 bg-night-900/80 backdrop-blur-[3px]" onClick={() => dismissible && onClose?.()} aria-hidden />
           <motion.div
             ref={panelRef}
             role="dialog"
             aria-modal="true"
-            className="relative w-full ff-window max-h-[92dvh]"
+            className={cx('relative w-full max-h-[92dvh] flex flex-col', bare ? '' : 'ff-card !border-night-500 shadow-px')}
             style={{ maxWidth: width }}
-            initial={{ y: 40, scale: 0.94, opacity: 0 }}
-            animate={{ y: 0, scale: 1, opacity: 1 }}
-            exit={{ y: 24, scale: 0.97, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+            initial={{ y: 30, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 20, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 460, damping: 34 }}
           >
-            <TitleBar
-              title={eyebrow ?? ''}
-              onClose={closable ? onClose : undefined}
-              actions={
-                closable ? (
-                  <button data-close onClick={onClose} className="w-7 h-7 -mr-1 inline-flex items-center justify-center rounded-md hover:bg-orange-soft transition-colors" aria-label="Close">
-                    <X size={17} strokeWidth={2.6} />
-                  </button>
-                ) : undefined
-              }
-            />
-            <div className="overflow-y-auto min-h-0">
-              {title && (
-                <div className="px-5 sm:px-6 pt-5">
-                  <h2 className="ff-display text-[21px] sm:text-[22px] font-bold leading-tight">{title}</h2>
-                </div>
-              )}
-              <div className={cx('px-5 sm:px-6 pb-5 sm:pb-6', title ? 'pt-4' : 'pt-5')}>{children}</div>
-              {footer && <div className="px-5 sm:px-6 pb-6 -mt-2">{footer}</div>}
-            </div>
+            {closable && (
+              <button
+                data-close
+                onClick={onClose}
+                className={cx(
+                  'absolute z-10 w-9 h-9 inline-flex items-center justify-center rounded-px transition-colors',
+                  bare ? '-top-11 right-0 text-fog hover:bg-night-700' : 'top-3 right-3 text-fog-muted hover:text-fog hover:bg-night-700'
+                )}
+                aria-label="Close"
+              >
+                <X size={19} strokeWidth={2.6} />
+              </button>
+            )}
+            {bare ? (
+              children
+            ) : (
+              <div className="overflow-y-auto ff-scroll min-h-0">
+                {(eyebrow || title) && (
+                  <div className="px-5 sm:px-6 pt-5 pr-14">
+                    {eyebrow && <div className="ff-label text-mint mb-2">{eyebrow}</div>}
+                    {title && <h2 className="ff-h2 text-[22px] sm:text-[24px]">{title}</h2>}
+                  </div>
+                )}
+                <div className={cx('px-5 sm:px-6 pb-5 sm:pb-6', eyebrow || title ? 'pt-4' : 'pt-6')}>{children}</div>
+                {footer && <div className="px-5 sm:px-6 pb-6 -mt-2">{footer}</div>}
+              </div>
+            )}
           </motion.div>
         </motion.div>
       )}
@@ -431,38 +399,49 @@ export function Modal({ open, onClose, title, eyebrow, children, width = 480, di
   );
 }
 
-// ── Toggle ────────────────────────────────────────────────────────────────────
+// ── Toggle & checkbox ─────────────────────────────────────────────────────────
 export function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
     <button
+      type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={cx('relative w-14 h-8 border-[2.5px] border-ink rounded-full transition-colors shrink-0 disabled:opacity-50', checked ? 'bg-teal' : 'bg-panel')}
+      className={cx(
+        'relative shrink-0 w-[52px] h-7 rounded-px border-2 transition-colors disabled:opacity-40',
+        checked ? 'bg-mint border-night-900' : 'bg-night-900 border-night-500'
+      )}
     >
       <motion.span
-        className="absolute top-[3px] w-[21px] h-[21px] rounded-full border-[2.5px] border-ink"
-        style={{ background: checked ? '#1E1E1C' : '#FCF8F0' }}
+        className={cx('absolute top-[3px] w-[18px] h-[18px] rounded-[3px]', checked ? 'bg-night-900' : 'bg-fog-dim')}
+        initial={false}
         animate={{ left: checked ? 27 : 3 }}
-        transition={{ type: 'spring', stiffness: 600, damping: 34 }}
+        transition={{ type: 'spring', stiffness: 700, damping: 40 }}
       />
     </button>
   );
 }
 
-// ── Checkbox ──────────────────────────────────────────────────────────────────
 export function Checkbox({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
-    <label className="inline-flex items-center gap-3 cursor-pointer select-none group">
-      <span className={cx('w-6 h-6 border-[2.5px] border-ink rounded-md inline-flex items-center justify-center transition-colors', checked ? 'bg-teal' : 'bg-panel group-hover:bg-teal-soft')}>
-        <motion.svg viewBox="0 0 24 24" width="16" height="16" initial={false} animate={{ opacity: checked ? 1 : 0, scale: checked ? 1 : 0.5 }}>
-          <path d="M5 12.5 L10 17 L19 7" stroke="#1E1E1C" strokeWidth="3.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-        </motion.svg>
-      </span>
-      <input type="checkbox" className="sr-only" checked={checked} onChange={e => onChange(e.target.checked)} />
-      <span className="text-[13px] font-medium">{children}</span>
+    <label className="flex items-center gap-3 cursor-pointer select-none text-[14px] text-fog">
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className={cx('w-6 h-6 shrink-0 rounded-[4px] border-2 inline-flex items-center justify-center transition-colors', checked ? 'bg-mint border-night-900 text-night-900' : 'bg-night-900 border-night-500')}
+      >
+        {checked && (
+          <svg width="14" height="14" viewBox="0 0 7 7" shapeRendering="crispEdges" fill="currentColor" aria-hidden>
+            <rect x="0" y="3" width="1" height="1" /><rect x="1" y="4" width="1" height="1" /><rect x="2" y="5" width="1" height="1" />
+            <rect x="3" y="4" width="1" height="1" /><rect x="4" y="3" width="1" height="1" /><rect x="5" y="2" width="1" height="1" /><rect x="6" y="1" width="1" height="1" />
+          </svg>
+        )}
+      </button>
+      <span onClick={() => onChange(!checked)}>{children}</span>
     </label>
   );
 }

@@ -5,7 +5,6 @@ import toast from 'react-hot-toast';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useAuthStore } from '../../stores/authStore';
 import { queryClient } from '../../lib/queryClient';
-import { TitleBar } from '../retro';
 
 /**
  * Floating dev-mode console: skip the running timer, reset the mock data, or
@@ -33,35 +32,37 @@ export default function DevPanel() {
 
   return (
     <div className="relative">
-      <button onClick={() => setOpen(o => !o)} className="ff-chip bg-orange !h-7 !px-2 hover:brightness-95" aria-expanded={open} aria-label="Dev mode tools">
-        <Wrench size={12} /> DEV
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-px border-2 border-ember/60 bg-ember/10 text-ember font-mono text-[11px] font-bold hover:bg-ember/20"
+        aria-expanded={open}
+        aria-label="Dev mode tools"
+      >
+        <Wrench size={13} /> DEV
       </button>
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={{ opacity: 0, y: -8, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.96 }}
-            className="absolute right-0 top-[calc(100%+12px)] z-50 ff-window w-[250px]"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="absolute right-0 top-[calc(100%+10px)] z-50 ff-card !border-night-500 shadow-px w-[260px]"
           >
-            <TitleBar
-              title="Developer tools"
-              onClose={() => setOpen(false)}
-              actions={
-                <button onClick={() => setOpen(false)} className="w-6 h-6 inline-flex items-center justify-center rounded hover:bg-orange-soft" aria-label="Close dev panel">
-                  <X size={15} />
-                </button>
-              }
-            />
+            <div className="flex items-center justify-between px-3 pt-3">
+              <span className="ff-label text-ember">Developer tools</span>
+              <button onClick={() => setOpen(false)} className="w-7 h-7 inline-flex items-center justify-center rounded-px text-fog-muted hover:bg-night-700" aria-label="Close dev panel">
+                <X size={15} />
+              </button>
+            </div>
             <div className="p-3 space-y-2">
-              <p className="text-[11px] leading-snug text-ink/65">Dev mode: data is mocked and saved in this browser only.</p>
-              <button onClick={finishTimer} disabled={!timing} className="ff-btn ff-btn-primary ff-btn-sm w-full !justify-start">
+              <p className="text-[12px] leading-snug text-fog-muted">Dev mode: data is mocked and saved in this browser only.</p>
+              <button onClick={finishTimer} disabled={!timing} className="ff-btn ff-btn-primary ff-btn-sm w-full !justify-start !shadow-none">
                 <FastForward size={14} /> Finish timer now
               </button>
-              <button onClick={reset} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start">
+              <button onClick={reset} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start !shadow-none">
                 <RotateCcw size={14} /> Reset demo data
               </button>
-              <button onClick={exitDevMode} className="ff-btn ff-btn-danger ff-btn-sm w-full !justify-start">
+              <button onClick={exitDevMode} className="ff-btn ff-btn-danger ff-btn-sm w-full !justify-start !shadow-none">
                 <LogOut size={14} /> Exit dev mode
               </button>
             </div>

@@ -3,363 +3,252 @@
 @tailwind utilities;
 
 /* ──────────────────────────────────────────────────────────────────────────────
-   FocusForest design tokens — retro desktop × riso print.
-   Cream paper, teal waves, rounded ink "windows" with hard offset shadows,
-   monospace type, and flat grainy illustrations.
+   FocusForest — night garden.
+   Near-black canvas, mint "collectible card" surfaces with ink outlines, hard
+   pixel shadows, and pixel-art sprites rendered crisp (never smoothed).
+   Palette: Resurrect 64 (same ramps as tools/pixel/generate.mjs).
    ────────────────────────────────────────────────────────────────────────────── */
 :root {
-  --ink:          #1E1E1C;
-  --paper:        #F1E9D8;
-  --cream:        #F7F0E3;
-  --panel:        #FCF8F0;
-  --teal:         #A8D5D3;
-  --teal-deep:    #5FA9A3;
-  --teal-soft:    #D6ECEA;
-  --sky:          #6FA3DA;
-  --orange:       #EE7B4E;
-  --orange-soft:  #F9D3C0;
-  --sage:         #9DB36E;
-  --sage-soft:    #DCE6C4;
-  --leaf:         #4E7F3E;
-  --mustard:      #EAB43E;
-  --mustard-soft: #F8E4AE;
-  --peach:        #F4BFA2;
-  --red:          #D9543A;
+  --night: #0e1113;
+  --night-900: #0a0c0d;
+  --night-800: #13181a;
+  --night-700: #1a2124;
+  --night-600: #242d31;
+  --night-500: #34424a;
+  --fog: #e9f4ef;
+  --fog-muted: #93a6a1;
+  --fog-dim: #5e716c;
+  --mint: #30e1b9;
+  --mint-soft: #8ff8e2;
+  --mint-deep: #0eaf9b;
+  --mint-dark: #0b5e65;
+  --gold: #f9c22b;
+  --gold-soft: #fbff86;
+  --ember: #fb6b1d;
+  --rose: #f04f78;
 
-  /* Legacy names still referenced by inline styles. */
-  --color-green: var(--leaf);
-  --color-gold:  var(--mustard);
-  --color-red:   var(--red);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 
-  --line:         2.5px;
-  --shadow-win:   6px 6px 0 0 var(--ink);
-  --shadow-neo:   4px 4px 0 0 var(--ink);
-  --shadow-neo-sm: 2px 2px 0 0 var(--ink);
-  --shadow-neo-lg: 6px 6px 0 0 var(--ink);
+  /* 4px dither (checker) in mint, for card art areas */
+  --dither-mint: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='4' height='4' fill='%2330e1b9'/%3E%3Crect width='1' height='1' fill='%238ff8e2'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%238ff8e2'/%3E%3C/svg%3E");
+  /* faint dot grid for the page background */
+  --dots: radial-gradient(circle at 1px 1px, rgba(143, 248, 226, 0.07) 1px, transparent 0);
+  /* 1px diagonal hatch for empty / future slots */
+  --hatch: repeating-linear-gradient(135deg, rgba(147, 166, 161, 0.16) 0 2px, transparent 2px 6px);
 
-  --font-display: 'Space Mono', ui-monospace, monospace;
-  --font-body:    'IBM Plex Sans', system-ui, sans-serif;
-
-  --ease-out:     cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring:  cubic-bezier(0.34, 1.56, 0.64, 1);
-
-  /* Paper grain, tiled over everything for the riso-print feel. */
-  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.12  0 0 0 0 0.1  0 0 0 0 0.06  0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  color-scheme: dark;
 }
 
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-html {
-  font-size: 16px;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-tap-highlight-color: transparent;
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  body {
+    @apply bg-night text-fog font-sans antialiased;
+    background-image: var(--dots);
+    background-size: 8px 8px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  ::selection {
+    background: var(--mint);
+    color: var(--night-900);
+  }
+  :focus-visible {
+    outline: 2px solid var(--mint);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  img.pixel,
+  canvas.pixel {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
 }
-
-body {
-  font-family: var(--font-body);
-  background: var(--paper);
-  color: var(--ink);
-  line-height: 1.55;
-  overflow-x: hidden;
-  text-rendering: optimizeLegibility;
-}
-
-/* Grain overlay — above everything, never interactive. */
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 1000;
-  background-image: var(--grain);
-  opacity: 0.16;
-  mix-blend-mode: multiply;
-}
-
-button { font: inherit; color: inherit; }
-input, textarea, select { font: inherit; color: inherit; }
-
-:focus-visible { outline: 2.5px solid var(--sky); outline-offset: 2px; border-radius: 6px; }
-::selection { background: var(--teal); color: var(--ink); }
-
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(30, 30, 28, 0.22); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
-::-webkit-scrollbar-thumb:hover { background-color: rgba(30, 30, 28, 0.38); }
 
 @layer components {
-  /* ── Windows ─────────────────────────────────────────────────────────────── */
-  .ff-window {
-    @apply bg-cream border-ink rounded-win flex flex-col min-w-0;
-    border-width: var(--line);
-    box-shadow: var(--shadow-win);
+  /* ── Type ─────────────────────────────────────────────────────────────── */
+  .ff-display {
+    @apply font-pixel tracking-[0.01em];
   }
-  .ff-titlebar {
-    @apply relative flex items-center gap-3 h-10 px-3.5 shrink-0 border-ink;
-    border-bottom-width: var(--line);
-  }
-  .ff-titlebar-dot {
-    @apply w-[14px] h-[14px] rounded-full border-ink bg-cream shrink-0;
-    border-width: 2px;
-  }
-
-  /* ── Cards inside windows (the search box / welcome card look) ─────────── */
-  .ff-card {
-    @apply bg-panel border-ink rounded-box;
-    border-width: var(--line);
-    box-shadow: 5px 5px 0 0 var(--ink);
-  }
-  .ff-card-lg { box-shadow: var(--shadow-win); }
-  .ff-card-flat { @apply bg-panel border-ink rounded-box; border-width: var(--line); }
-
-  .ff-display { font-family: var(--font-display); letter-spacing: -0.01em; }
   .ff-label {
-    font-family: var(--font-display);
-    @apply text-[12px] font-bold text-ink/60;
+    @apply font-mono uppercase text-[10px] leading-none tracking-[0.14em] text-fog-muted;
   }
-  .ff-h1 { font-family: var(--font-display); @apply text-[24px] md:text-[30px] font-bold tracking-[-0.02em] leading-[1.1]; }
-  .ff-h2 { font-family: var(--font-display); @apply text-[16px] md:text-[18px] font-bold tracking-[-0.01em] leading-tight; }
-
-  /* ── Buttons ─────────────────────────────────────────────────────────────── */
-  .ff-btn {
-    font-family: var(--font-display);
-    @apply inline-flex items-center justify-center gap-2 border-ink rounded-box font-bold
-           select-none whitespace-nowrap transition-[transform,box-shadow,background-color,color] duration-150;
-    border-width: var(--line);
-    box-shadow: var(--shadow-neo);
+  .ff-h1 {
+    @apply font-pixel font-semibold text-[28px] sm:text-[34px] leading-[1.05];
   }
-  .ff-btn:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 0 var(--ink); }
-  .ff-btn:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 1px 1px 0 0 var(--ink); }
-  .ff-btn:disabled { @apply opacity-50 cursor-not-allowed; }
-  .ff-btn-primary { @apply bg-teal text-ink; }
-  .ff-btn-primary:hover:not(:disabled) { background: #97CCCA; }
-  .ff-btn-secondary { @apply bg-panel text-ink; }
-  .ff-btn-secondary:hover:not(:disabled) { background: #fff; }
-  .ff-btn-gold { @apply bg-mustard text-ink; }
-  .ff-btn-danger { @apply bg-orange text-ink; }
-  .ff-btn-dark { @apply bg-ink text-cream; }
-  .ff-btn-md { @apply h-11 px-5 text-[14px]; }
-  .ff-btn-sm { @apply h-9 px-3.5 text-[12px]; box-shadow: var(--shadow-neo-sm); }
-  .ff-btn-sm:hover:not(:disabled) { box-shadow: 3px 3px 0 0 var(--ink); }
-  .ff-btn-sm:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 0 0 0 0 var(--ink); }
-  .ff-btn-lg { @apply h-[52px] px-7 text-[16px]; }
-
+  .ff-h2 {
+    @apply font-pixel font-semibold text-[20px] leading-tight;
+  }
   .ff-link {
-    font-family: var(--font-display);
-    @apply text-[13px] font-bold underline underline-offset-4 decoration-2
-           text-ink hover:text-sky-deep transition-colors;
+    @apply font-mono text-[12px] text-mint underline underline-offset-4 decoration-2 decoration-mint/40 hover:decoration-mint transition-colors disabled:opacity-40 disabled:no-underline;
+  }
+  .ff-num {
+    @apply font-num tabular-nums leading-none tracking-[-0.02em];
   }
 
-  /* ── Inputs ──────────────────────────────────────────────────────────────── */
-  .ff-input {
-    @apply w-full h-12 px-4 bg-panel border-ink rounded-box text-[14px]
-           placeholder:text-ink/40 outline-none transition-shadow duration-150;
-    border-width: var(--line);
-    box-shadow: 4px 4px 0 0 var(--ink);
+  /* ── Surfaces ─────────────────────────────────────────────────────────── */
+  /* Dark panel — the default container. */
+  .ff-card {
+    @apply bg-night-800 border-2 border-night-600 rounded-card;
   }
-  .ff-input:focus { box-shadow: 4px 4px 0 0 var(--ink), 0 0 0 3px var(--teal); }
-  .ff-input[aria-invalid="true"] { border-color: var(--red); }
+  .ff-card-flat {
+    @apply bg-night-800/60 border-2 border-dashed border-night-600 rounded-card;
+  }
+  .ff-card-lg {
+    @apply rounded-[14px];
+  }
+  /* Mint collectible card — the hero surface, like a trading card. */
+  .ff-mint {
+    @apply bg-mint text-night-900 border-[3px] border-night-900 rounded-card shadow-mint;
+  }
+  /* Card "screen": the dithered art window inside a mint card. */
+  .ff-screen {
+    @apply border-[3px] border-night-900 rounded-px relative overflow-hidden;
+    background-color: var(--mint);
+    background-image: var(--dither-mint);
+    background-size: 4px 4px;
+    image-rendering: pixelated;
+  }
+  /* Decorative stripe band, as on the reference card's header. */
+  .ff-stripes {
+    background: repeating-linear-gradient(-60deg, currentColor 0 3px, transparent 3px 6px);
+  }
+  .ff-hatch {
+    background-image: var(--hatch);
+  }
+  .ff-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--night-500) transparent;
+  }
+  .ff-skeleton {
+    @apply rounded-px bg-night-700;
+    background-image: linear-gradient(90deg, transparent, rgba(143, 248, 226, 0.06), transparent);
+    background-size: 200% 100%;
+    animation: ff-shimmer 1.4s linear infinite;
+  }
 
-  /* Pill tags — the @github / @reddit look. */
+  /* ── Buttons ──────────────────────────────────────────────────────────── */
+  .ff-btn {
+    @apply relative inline-flex items-center justify-center gap-2 font-pixel font-semibold select-none whitespace-nowrap
+      border-[3px] border-night-900 rounded-px transition-[transform,box-shadow,background-color,filter] duration-100
+      disabled:opacity-45 disabled:cursor-not-allowed;
+  }
+  .ff-btn:not(:disabled):active {
+    transform: translateY(3px);
+    box-shadow: 0 0 0 0 #0a0c0d !important;
+  }
+  .ff-btn-primary {
+    @apply bg-mint text-night-900 shadow-px hover:bg-mint-soft;
+  }
+  .ff-btn-secondary {
+    @apply bg-night-700 text-fog border-night-500 shadow-px hover:bg-night-600;
+  }
+  .ff-btn-gold {
+    @apply bg-gold text-night-900 shadow-px hover:bg-gold-soft;
+  }
+  .ff-btn-danger {
+    @apply bg-rose text-night-900 shadow-px hover:brightness-110;
+  }
+  .ff-btn-dark {
+    @apply bg-night-900 text-mint border-mint shadow-none hover:bg-night-700;
+  }
+  .ff-btn-ghost {
+    @apply bg-transparent text-fog-muted border-transparent shadow-none hover:text-fog hover:bg-night-700;
+  }
+  .ff-btn-sm {
+    @apply h-9 px-3 text-[14px];
+  }
+  .ff-btn-md {
+    @apply h-11 px-5 text-[16px];
+  }
+  .ff-btn-lg {
+    @apply h-14 px-7 text-[20px];
+  }
+
+  /* ── Chips, inputs, tabs ──────────────────────────────────────────────── */
   .ff-chip {
-    font-family: var(--font-display);
-    @apply inline-flex items-center gap-1.5 h-7 px-2.5 border-ink rounded-lg text-[11px] font-bold tracking-[0.02em];
-    border-width: 2px;
+    @apply inline-flex items-center gap-1.5 h-7 px-2.5 rounded-px border-2 font-mono text-[11px] font-bold uppercase tracking-[0.06em] whitespace-nowrap;
   }
-
-  .ff-tile {
-    @apply bg-panel border-ink rounded-box flex flex-col items-center justify-center text-center;
-    border-width: var(--line);
-    box-shadow: var(--shadow-neo);
+  .ff-input {
+    @apply w-full h-12 px-3.5 rounded-px bg-night-900 border-2 border-night-600 text-fog text-[15px]
+      placeholder:text-fog-dim transition-colors focus:outline-none focus:border-mint;
   }
-
-  /* Retro system-meter bar: rounded pill, ink outline, flat fill. */
-  .ff-meter {
-    @apply relative h-[18px] w-full rounded-full border-ink bg-panel overflow-hidden;
-    border-width: 2px;
+  .ff-input[aria-invalid='true'] {
+    @apply border-rose;
   }
-
-  .ff-skeleton { @apply bg-ink/[0.07] relative overflow-hidden rounded-box; }
-  .ff-skeleton::after {
-    content: '';
-    position: absolute; inset: 0;
-    background: linear-gradient(90deg, transparent, rgba(252, 248, 240, 0.75), transparent);
-    animation: ff-shimmer 1.4s infinite;
+  .ff-tab {
+    @apply relative h-9 px-3.5 inline-flex items-center gap-2 rounded-px font-pixel text-[15px] font-medium text-fog-muted
+      transition-colors hover:text-fog;
   }
-
-  /* Scroll area inside a window body. */
-  .ff-scroll { @apply overflow-y-auto overscroll-contain; scrollbar-gutter: stable; }
+  .ff-tab[aria-current='page'],
+  .ff-tab[aria-selected='true'] {
+    @apply text-night-900;
+  }
 }
 
-/* ──────────────────────────────────────────────────────────────────────────────
-   Motion — SVG forest animation primitives.
-   transform-box: fill-box makes transform-origin relative to each SVG element.
-   ────────────────────────────────────────────────────────────────────────────── */
-.ff-sway {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation: ff-sway var(--sway-duration, 5s) ease-in-out infinite;
-  animation-delay: var(--sway-delay, 0s);
+/* ── Motion ─────────────────────────────────────────────────────────────── */
+@keyframes ff-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
 }
-@keyframes ff-sway {
-  0%, 100% { transform: rotate(calc(var(--sway-amp, 1.6deg) * -1)); }
-  50%      { transform: rotate(var(--sway-amp, 1.6deg)); }
-}
-
-.ff-grow-in {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation: ff-grow-in 0.95s var(--ease-spring) both;
-}
-@keyframes ff-grow-in {
-  0%   { transform: scale(0.25); opacity: 0; }
-  55%  { opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
-}
-
-.ff-bob { animation: ff-bob 6s ease-in-out infinite; animation-delay: var(--bob-delay, 0s); }
 @keyframes ff-bob {
   0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-8px); }
+  50% { transform: translateY(-4px); }
 }
-
-.ff-twinkle {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: ff-twinkle 2.4s ease-in-out infinite;
-  animation-delay: var(--twinkle-delay, 0s);
+/* Pixel sway: whole-pixel steps, never a smooth tween. */
+@keyframes ff-sway {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(var(--px, 3px)); }
 }
 @keyframes ff-twinkle {
-  0%, 100% { opacity: 0; transform: scale(0.3) rotate(0deg); }
-  45%, 55% { opacity: 1; transform: scale(1) rotate(45deg); }
+  0%, 100% { opacity: 0; transform: scale(0.6); }
+  40%, 60% { opacity: 1; transform: scale(1); }
 }
-
-.ff-rise { animation: ff-rise 3.2s ease-in infinite; animation-delay: var(--rise-delay, 0s); }
-@keyframes ff-rise {
-  0%   { opacity: 0; transform: translateY(0); }
-  20%  { opacity: 1; }
-  100% { opacity: 0; transform: translateY(-46px); }
-}
-
-.ff-aura {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: ff-aura 4s ease-in-out infinite;
-}
-@keyframes ff-aura {
-  0%, 100% { transform: scale(0.94); opacity: 0.85; }
-  50%      { transform: scale(1.05); opacity: 1; }
-}
-
-.ff-spin-slow {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: ff-spin 40s linear infinite;
-}
-@keyframes ff-spin { to { transform: rotate(360deg); } }
-
-.ff-leaf-fall {
-  animation: ff-leaf-fall var(--fall-duration, 12s) linear infinite;
-  animation-delay: var(--fall-delay, 0s);
-}
-@keyframes ff-leaf-fall {
-  0%   { transform: translate3d(0, -12vh, 0) rotate(0deg); opacity: 0; }
-  8%   { opacity: 1; }
-  50%  { transform: translate3d(var(--fall-drift, 40px), 50vh, 0) rotate(200deg); }
-  92%  { opacity: 1; }
-  100% { transform: translate3d(calc(var(--fall-drift, 40px) * -0.4), 112vh, 0) rotate(400deg); opacity: 0; }
-}
-
-/* Clouds drift across whatever box contains them (container query units). */
-.ff-drift {
-  animation: ff-drift var(--drift-duration, 60s) linear infinite;
-  animation-delay: var(--drift-delay, 0s);
-}
-@keyframes ff-drift {
-  from { left: -30%; }
-  to   { left: 110%; }
-}
-
-.ff-gust {
-  animation: ff-gust var(--gust-duration, 7s) ease-in-out infinite;
-  animation-delay: var(--gust-delay, 0s);
-}
-@keyframes ff-gust {
-  0%   { transform: translateX(-120px); opacity: 0; }
-  30%  { opacity: 0.6; }
-  70%  { opacity: 0.6; }
-  100% { transform: translateX(160px); opacity: 0; }
-}
-
-.ff-pulse-dot { animation: ff-pulse-dot 1.8s ease-out infinite; }
 @keyframes ff-pulse-dot {
-  0%   { box-shadow: 0 0 0 0 rgba(78, 127, 62, 0.6); }
-  100% { box-shadow: 0 0 0 8px rgba(78, 127, 62, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(48, 225, 185, 0.55); }
+  70% { box-shadow: 0 0 0 7px rgba(48, 225, 185, 0); }
 }
-
-.ff-flame { transform-origin: 50% 90%; animation: ff-flame 1.6s ease-in-out infinite; }
 @keyframes ff-flame {
-  0%, 100% { transform: scale(1, 1) rotate(-2deg); }
-  50%      { transform: scale(0.94, 1.06) rotate(2deg); }
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(-1px) scaleY(1.08); }
+}
+@keyframes ff-glow {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.9; }
+}
+@keyframes ff-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes ff-rise {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-46px); opacity: 0; }
+}
+@keyframes ff-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
 }
 
-@keyframes ff-shimmer {
-  from { transform: translateX(-100%); }
-  to   { transform: translateX(100%); }
-}
-
-.ff-ring-breathe { animation: ff-ring-breathe 4s ease-in-out infinite; }
-@keyframes ff-ring-breathe {
-  0%, 100% { opacity: 0.35; }
-  50%      { opacity: 0.8; }
-}
-
+.ff-bob { animation: ff-bob 3.2s ease-in-out infinite; }
+.ff-sway { animation: ff-sway 4s steps(2, jump-none) infinite; }
+.ff-twinkle { animation: ff-twinkle 2.4s ease-in-out infinite; }
+.ff-pulse-dot { animation: ff-pulse-dot 1.8s ease-out infinite; }
+.ff-flame { animation: ff-flame 0.9s steps(2, jump-none) infinite; transform-origin: bottom; }
+.ff-glow { animation: ff-glow 3s ease-in-out infinite; }
+.ff-pop { animation: ff-pop 0.45s var(--ease-spring) both; }
+.ff-rise { animation: ff-rise 1.4s var(--ease-out) forwards; }
 .ff-blink { animation: ff-blink 1s steps(1) infinite; }
-@keyframes ff-blink { 50% { opacity: 0; } }
-
-/* Dotted grid, used behind small illustrations. */
-.ff-dots {
-  background-image: radial-gradient(rgba(30, 30, 28, 0.12) 1px, transparent 1px);
-  background-size: 16px 16px;
-}
-
-/* Diagonal hatching for "projected" progress. */
-.ff-hatch { background: repeating-linear-gradient(45deg, var(--teal-deep) 0 4px, var(--teal) 4px 8px); }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.001ms !important;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+    transition-duration: 0.01ms !important;
   }
-}
-
-/* Scrolling "now playing" text — content is rendered twice for a seamless loop. */
-.ff-marquee { display: inline-flex; white-space: nowrap; animation: ff-marquee 14s linear infinite; }
-@keyframes ff-marquee {
-  from { transform: translateX(0); }
-  to   { transform: translateX(-50%); }
-}
-
-/* Wind: the plant bends from the ground; the crown trails a beat behind. */
-.ff-bend {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation: ff-bend var(--sway-duration, 5.5s) ease-in-out infinite;
-  animation-delay: var(--sway-delay, 0s);
-}
-@keyframes ff-bend {
-  0%, 100% { transform: skewX(calc(var(--sway-amp, 1.4deg) * -1)); }
-  50%      { transform: skewX(var(--sway-amp, 1.4deg)); }
-}
-.ff-lag {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation: ff-lag var(--sway-duration, 5.5s) ease-in-out infinite;
-  animation-delay: calc(var(--sway-delay, 0s) - 0.7s);
-}
-@keyframes ff-lag {
-  0%, 100% { transform: translateX(-1.4px) rotate(-0.7deg); }
-  50%      { transform: translateX(1.4px) rotate(0.9deg); }
 }
