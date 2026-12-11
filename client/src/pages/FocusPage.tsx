@@ -25,7 +25,7 @@ import { Band, Button, Meter, Modal, cx } from '../components/ui';
 import PixelTree from '../components/pixel/PixelTree';
 import PixelIcon from '../components/pixel/PixelIcon';
 import Sprite from '../components/pixel/Sprite';
-import { Spiral, Stamp } from '../components/pixel/Stamp';
+import { Spiral, Stamp, Tail, Tape } from '../components/pixel/Decor';
 import { drawNavIcon } from '../world/icons';
 import VariantPickerModal from '../components/session/VariantPickerModal';
 import DayModal from '../components/garden/DayModal';
@@ -206,7 +206,8 @@ function HudTitle({ focusing, onBreak, projected }: { focusing: boolean; onBreak
     : `${focus} min + you = ${cardTitle({ stage: Math.max(1, after), glow: 0 }).full.toLowerCase()}`;
   return (
     <div className={cx('absolute z-10 top-3 left-3 sm:top-5 sm:left-5 pointer-events-none', focusing ? 'max-w-[min(520px,calc(100%-150px))] sm:max-w-[min(560px,calc(100%-200px))]' : 'max-w-[min(520px,calc(100%-24px))]')}>
-      <div className="ff-panel pointer-events-auto">
+      <div className="ff-panel relative pointer-events-auto">
+        <Tape />
         <div className="flex items-start justify-between gap-6 px-4 pt-2.5 pb-2">
           <div>
             <div className="ff-title !text-[30px] sm:!text-[40px]">{focusing ? 'Focus mode' : onBreak ? 'Break mode' : 'Ready mode'}</div>
@@ -235,7 +236,8 @@ function MioWidget({ line, hasNews, waiting, onTalk, progress, stage }: { line: 
         <MioPortrait face={line.face ?? 'smile'} scale={2} className="drop-shadow-[3px_3px_0_#0D0D14]" />
         {hasNews && <span className="absolute top-1 right-2 w-7 h-7 bg-lime border-[3px] border-ink flex items-center justify-center text-[16px] ff-bob">!</span>}
       </button>
-      <div className="ff-panel mb-4 min-w-0">
+      <div className="ff-panel relative mb-4 min-w-0">
+        <Tail bottom={18} />
         <div className="flex items-center justify-between gap-3 px-3 pt-2">
           <span className="ff-chip bg-lime !h-6">
             Mio
@@ -267,7 +269,8 @@ const LESSON_TO = 2;
 function LessonTitle() {
   return (
     <div className="absolute z-10 top-3 left-3 sm:top-5 sm:left-5 pointer-events-none max-w-[min(520px,calc(100%-24px))]">
-      <div className="ff-panel">
+      <div className="ff-panel relative">
+        <Tape />
         <div className="flex items-start justify-between gap-6 px-4 pt-2.5 pb-2">
           <div className="ff-title !text-[30px] sm:!text-[40px]">First seed</div>
           <Stamp icon="sprout" tone="lime" tilt={4} className="-mt-0.5 -mb-1" />
@@ -335,7 +338,8 @@ function LessonPanel({ onGrow, onDone, onSkip }: { onGrow: (g: number) => void; 
   const line = done ? TUTORIAL.outro[0] : holding ? TUTORIAL.growing : held > 0 ? TUTORIAL.paused : TUTORIAL.hint;
   const pct = held / LESSON_SECONDS;
   return (
-    <div className="w-full max-w-[600px] ff-panel !shadow-hard-lg">
+    <div className="w-full max-w-[600px] ff-panel relative !shadow-hard-lg">
+      <Tape />
       <div className="flex items-end gap-3 px-4 pt-3">
         <MioPortrait face={line.face ?? 'smile'} scale={1} talking={holding} />
         <p className="flex-1 pb-1 text-[16px] sm:text-[17px] leading-snug" aria-live="polite">
@@ -399,7 +403,8 @@ function StageBanner({ stage, onDone }: { stage: number; onDone: () => void }) {
       role="status"
     >
       <MioPortrait face={cheer.face ?? 'joy'} scale={2} className="drop-shadow-[3px_3px_0_#0D0D14]" />
-      <div className="ff-panel px-3 py-2 mb-3 max-w-[240px]">
+      <div className="ff-panel relative px-3 py-2 mb-3 max-w-[240px]">
+        <Tail bottom={12} />
         <div className="ff-label text-cobalt mb-1">
           {stageName(stage)}!
         </div>

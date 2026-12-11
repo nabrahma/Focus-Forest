@@ -10,6 +10,7 @@ import { CreateGroupModal, JoinGroupModal } from '../components/groups/GroupModa
 import type { LeaderboardEntry, LeaderboardScope } from '../types';
 import Sprite from '../components/pixel/Sprite';
 import { drawNavIcon } from '../world/icons';
+import { Bunting } from '../components/pixel/Decor';
 
 /**
  * Ranks — the competitive layer. Friends (everyone in your squads), Global, and
@@ -118,7 +119,8 @@ const PODIUM = [
 function Podium({ top }: { top: LeaderboardEntry[] }) {
   const byPlace = (p: number) => top[p - 1];
   return (
-    <div className="ff-panel px-3 sm:px-6 pt-6 grid grid-cols-3 gap-2 sm:gap-5 items-end ff-stipple">
+    <div className="ff-panel relative px-3 sm:px-6 pt-16 grid grid-cols-3 gap-2 sm:gap-5 items-end ff-stipple">
+      <Bunting />
       {PODIUM.map(({ place, tone, label, h }) => {
         const e = byPlace(place);
         if (!e) return <div key={place} />;

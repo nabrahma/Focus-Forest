@@ -15,6 +15,7 @@ import DayCard, { RARITIES, rarityOf } from '../components/pixel/DayCard';
 import { useDayNumber } from '../components/garden/DayModal';
 import { localDateOf, monthName, parseDateStr } from '../lib/forest';
 import { openGrowthGuide } from '../components/garden/GrowthGuide';
+import { Clip, Screws, Tape } from '../components/pixel/Decor';
 
 /**
  * Me — who you are on the board, your settings and your rarest card, side by
@@ -80,7 +81,8 @@ function Identity() {
 
   const trees = summary?.treesCompleted ?? 0;
   return (
-    <section className="ff-panel flex flex-col">
+    <section className="ff-panel relative flex flex-col max-md:mt-6">
+      <Clip />
       <div className="flex items-center gap-4 px-4 pt-4 pb-4">
         <button onClick={() => fileRef.current?.click()} className="relative group shrink-0" aria-label="Change profile photo">
           <Avatar name={user.name} url={user.avatarUrl} size={72} />
@@ -178,7 +180,8 @@ function Settings() {
   };
 
   return (
-    <section className="ff-panel p-4 sm:px-5 min-h-0 md:overflow-y-auto">
+    <section className="ff-panel relative p-4 sm:px-6 min-h-0 md:overflow-y-auto">
+      <Screws />
       <div className="flex items-center justify-between">
         <h2 className="ff-h2">Settings</h2>
         <Sprite buf={drawNavIcon('gear')} scale={2} className="-my-1" />
@@ -243,8 +246,11 @@ function Showcase() {
   if (!best) return null;
   return (
     <section className="flex flex-col items-center md:items-start">
-      <div className="ff-label mb-3">Rarest card · {rarityOf(best).name}</div>
-      <DayCard day={best} number={dayNumber(best.date)} scale={2} tilt />
+      <div className="ff-label mb-5">Rarest card · {rarityOf(best).name}</div>
+      <div className="relative">
+        <Tape />
+        <DayCard day={best} number={dayNumber(best.date)} scale={2} tilt />
+      </div>
     </section>
   );
 }

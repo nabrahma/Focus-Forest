@@ -4,7 +4,7 @@ import { BrandMark, Wordmark } from './Brand';
 import { Band } from '../ui';
 import WorldView from '../../world/WorldView';
 import { demoWorld } from '../../world/demo';
-import { Stamp } from '../pixel/Stamp';
+import { Stamp, Tape } from '../pixel/Decor';
 
 /**
  * Sign-in frame. The left half is a living sample island — the thing you are
@@ -16,7 +16,8 @@ export default function AuthLayout({ children }: { children: ReactNode; title?: 
     <div className="min-h-[100dvh] grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <aside className="relative hidden lg:block border-r-[3px] border-ink">
         <WorldView world={world} interactive={false} label="A sample FocusForest island" className="absolute inset-0" insets={{ top: 150, bottom: 60 }} />
-        <div className="absolute top-6 left-6 right-6 ff-panel">
+        <div className="absolute top-8 left-8 right-8 ff-panel">
+          <Tape />
           <div className="flex items-start justify-between gap-4 px-5 pt-3 pb-2.5">
             <div>
               <div className="ff-title !text-[46px]">Forest mode</div>
