@@ -51,7 +51,7 @@ export default function FocusPage() {
   const left = useCountdown(deadline);
   const mobile = useIsMobile(900);
   const [openDay, setOpenDay] = useState<CardDay | null>(null);
-  const [dialog, setDialog] = useState<{ title?: string; kanji?: string; lines: Line[]; chapter?: string; outro?: boolean } | null>(null);
+  const [dialog, setDialog] = useState<{ title?: string; lines: Line[]; chapter?: string; outro?: boolean } | null>(null);
   /** Growth of the tutorial's demo tree, or null when there's no tutorial on. */
   const [lesson, setLesson] = useState<number | null>(null);
   const [cheer, setCheer] = useState<{ stage: number; key: number } | null>(null);
@@ -96,13 +96,13 @@ export default function FocusPage() {
   useEffect(() => {
     if (!calm || !story.nextUnseen) return;
     const c = story.nextUnseen;
-    const id = window.setTimeout(() => setDialog({ title: `Chapter ${c.n} · ${c.title}`, kanji: c.kanji, lines: c.lines, chapter: c.id }), 900);
+    const id = window.setTimeout(() => setDialog({ title: `Chapter ${c.n} · ${c.title}`, lines: c.lines, chapter: c.id }), 900);
     return () => window.clearTimeout(id);
   }, [calm, story.nextUnseen]);
 
   const talk = () => {
     const c = story.nextUnseen;
-    if (c) setDialog({ title: `Chapter ${c.n} · ${c.title}`, kanji: c.kanji, lines: c.lines, chapter: c.id });
+    if (c) setDialog({ title: `Chapter ${c.n} · ${c.title}`, lines: c.lines, chapter: c.id });
     else setDialog({ lines: [story.line] });
   };
   const endLesson = (handOver = false) => {
@@ -184,7 +184,7 @@ export default function FocusPage() {
       </AnimatePresence>
 
       <DayModal day={openDay} onClose={() => setOpenDay(null)} />
-      <StoryDialog open={!!dialog} title={dialog?.title} kanji={dialog?.kanji} lines={dialog?.lines ?? []} onClose={closeDialog} />
+      <StoryDialog open={!!dialog} title={dialog?.title} lines={dialog?.lines ?? []} onClose={closeDialog} />
     </div>
   );
 }
@@ -208,9 +208,6 @@ function HudTitle({ focusing, onBreak, projected }: { focusing: boolean; onBreak
           <div>
             <div className="ff-title !text-[30px] sm:!text-[40px]">{focusing ? 'Focus mode' : onBreak ? 'Break mode' : 'Ready mode'}</div>
           </div>
-          <span className="ff-kanji text-[30px] sm:text-[40px]" aria-hidden>
-            {focusing ? '集中' : onBreak ? '休憩' : '準備'}
-          </span>
         </div>
         <Band className="!text-[16px] sm:!text-[18px]">
           <span className="line-clamp-2 break-words">{band}</span>
@@ -237,7 +234,7 @@ function MioWidget({ line, hasNews, waiting, onTalk, progress, stage }: { line: 
       <div className="ff-panel mb-2 min-w-0">
         <div className="flex items-center justify-between gap-3 px-3 pt-2">
           <span className="ff-chip bg-lime !h-6">
-            Mio <span className="font-dot normal-case tracking-normal">ミオ</span>
+            Mio
           </span>
           <span className="font-mono text-[11px] text-ink-muted whitespace-nowrap">
             today · {stageName(stage).toLowerCase()} · <b className="text-cobalt">{pct}%</b>
@@ -269,9 +266,6 @@ function LessonTitle() {
       <div className="ff-panel">
         <div className="flex items-start justify-between gap-6 px-4 pt-2.5 pb-2">
           <div className="ff-title !text-[30px] sm:!text-[40px]">First seed</div>
-          <span className="ff-kanji text-[30px] sm:text-[40px]" aria-hidden>
-            初
-          </span>
         </div>
         <Band className="!text-[16px] sm:!text-[18px]">attention = water · 5 seconds, sped up</Band>
       </div>
@@ -377,7 +371,6 @@ function LessonPanel({ onGrow, onDone, onSkip }: { onGrow: (g: number) => void; 
   );
 }
 
-const STAGE_KANJI = ['種', '芽', '苗', '木', '樹'];
 
 /**
  * Mio's reaction when today's tree reaches a new stage mid-session. The big
@@ -403,7 +396,7 @@ function StageBanner({ stage, onDone }: { stage: number; onDone: () => void }) {
       <MioPortrait face={cheer.face ?? 'joy'} scale={2} className="drop-shadow-[3px_3px_0_#0D0D14]" />
       <div className="ff-panel px-3 py-2 mb-3 max-w-[240px]">
         <div className="ff-label text-cobalt mb-1">
-          {STAGE_KANJI[stage]} {stageName(stage)}!
+          {stageName(stage)}!
         </div>
         <div className="text-[15px] leading-snug">{cheer.text}</div>
       </div>
@@ -435,9 +428,6 @@ function TimerPanel() {
     <section className="ff-panel" aria-label="Timer">
       <div className="flex items-center justify-between px-4 pt-3">
         <span className="ff-label">Timer</span>
-        <span className="font-dot text-[15px] text-ink-muted" aria-hidden>
-          タイマー
-        </span>
       </div>
       <div className="grid grid-cols-5 gap-2 px-4 mt-2.5" role="radiogroup" aria-label="Session length">
         {QUICK.map(id => {
@@ -529,7 +519,7 @@ function SpeciesPicker() {
       <div className="flex items-center justify-between">
         <span className="ff-label">{planted ? 'Planted today' : 'Plant'}</span>
         <span className="text-[13px] text-ink-muted">
-          {info?.name} <span aria-hidden>{info?.kanji}</span>
+          {info?.name}
         </span>
       </div>
       <div className="grid grid-cols-5 gap-2 mt-2" role="radiogroup" aria-label="Tree species">
@@ -594,9 +584,6 @@ function BreakPanel() {
     <section className="ff-panel" aria-label="Break">
       <div className="flex items-center justify-between px-4 pt-3">
         <span className="ff-label">{long ? 'Long break' : 'Short break'}</span>
-        <span className="font-dot text-[15px] text-ink-muted" aria-hidden>
-          休憩
-        </span>
       </div>
       <div className="text-center mt-3 mx-4 py-5 bg-lime border-[3px] border-ink">
         <div className="ff-num text-[64px] sm:text-[76px] text-ink">{formatClock(left ?? 0)}</div>
@@ -677,7 +664,7 @@ function SessionHud({ remaining, elapsed, projected }: { remaining: number; elap
         </div>
       </section>
 
-      <Modal open={confirmGiveUp} onClose={() => setConfirmGiveUp(false)} width={440} eyebrow="Give up" title="Stop this session?" kanji="枯">
+      <Modal open={confirmGiveUp} onClose={() => setConfirmGiveUp(false)} width={440} eyebrow="Give up" title="Stop this session?">
         <div className="flex gap-4 items-center">
           <PixelTree stage={3} withered scale={1} animated={false} />
           <p className="text-[16px] text-ink-soft">This session won’t count and its sapling wilts. Today’s tree keeps everything it already earned.</p>

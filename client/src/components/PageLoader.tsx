@@ -11,7 +11,7 @@ export default function PageLoader() {
           <img className="ff-boot-mark" src="/sprites/island.png" width={196} height={170} alt="" />
         </div>
         <div className="ff-boot-name">
-          FocusForest <span style={{ float: 'right' }}>森</span>
+          FocusForest
         </div>
         <div className="ff-boot-bar">
           loading… <i />

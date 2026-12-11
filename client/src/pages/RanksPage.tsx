@@ -23,7 +23,6 @@ export default function RanksPage() {
     <PageContainer narrow>
       <PosterHead
         title="Ranks"
-        kanji="順位"
         className="mb-4"
         band={tab === 'squads' ? 'you + 4 friends = one forest' : tab === 'islands' ? 'likes + island score = best island' : 'full trees + streaks = your rank'}
       />
@@ -261,7 +260,7 @@ function SquadBoard() {
   if (isLoading || entries.length === 0) return null;
   return (
     <section className="mt-10">
-      <div className="flex items-end justify-between mb-3"><h2 className="ff-h2">Squad board</h2><span className="text-[17px] text-ink-muted" aria-hidden>班</span></div>
+      <div className="flex items-end justify-between mb-3"><h2 className="ff-h2">Squad board</h2></div>
       <ol className="space-y-2">
         {entries.map(e => (
           <li

@@ -32,7 +32,7 @@ export default {
         },
       },
       fontFamily: {
-        // DotGothic16: a 16px bitmap-grid face with Latin and kanji
+        // DotGothic16: a 16px bitmap-grid pixel face
         dot: ['"DotGothic16"', 'ui-monospace', 'monospace'],
         mono: ['"Space Mono"', 'ui-monospace', 'monospace'],
         sans: ['"DotGothic16"', 'ui-monospace', 'monospace'],

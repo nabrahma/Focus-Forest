@@ -50,8 +50,8 @@ export default function ForestPage() {
   const [tab, setTab] = useState<Tab>('island');
   const renderer = useRef<WorldRenderer | null>(null);
   const story = useStory();
-  const [dialog, setDialog] = useState<{ title?: string; kanji?: string; lines: Line[]; chapter?: string } | null>(null);
-  const play = (c: Chapter) => setDialog({ title: `Chapter ${c.n} · ${c.title}`, kanji: c.kanji, lines: c.lines, chapter: c.id });
+  const [dialog, setDialog] = useState<{ title?: string; lines: Line[]; chapter?: string } | null>(null);
+  const play = (c: Chapter) => setDialog({ title: `Chapter ${c.n} · ${c.title}`, lines: c.lines, chapter: c.id });
   const talk = () => (story.nextUnseen ? play(story.nextUnseen) : setDialog({ lines: [story.line] }));
 
   const byDate = useMemo(() => new Map((trees ?? []).map(t => [t.date, t])), [trees]);
@@ -84,9 +84,6 @@ export default function ForestPage() {
           <div className="ff-panel pointer-events-auto">
             <div className="flex items-start justify-between gap-6 px-4 pt-2.5 pb-2">
               <div className="ff-title !text-[30px] sm:!text-[40px]">{building ? 'Build mode' : 'My forest'}</div>
-              <span className="ff-kanji text-[30px] sm:text-[40px]" aria-hidden>
-                {building ? '建築' : '森'}
-              </span>
             </div>
             <Band className="!text-[16px] sm:!text-[18px]">
               {building
@@ -127,9 +124,6 @@ export default function ForestPage() {
           {building ? (
             <div className="px-4 pt-3 pb-3 border-b-[3px] border-ink flex items-center justify-between gap-3">
               <span className="ff-h2">Shop</span>
-              <span className="font-dot text-[15px] text-ink-muted" aria-hidden>
-                店
-              </span>
             </div>
           ) : (
           <div className="px-4 pt-3 pb-3 border-b-[3px] border-ink flex items-center justify-between gap-3">
@@ -145,9 +139,6 @@ export default function ForestPage() {
                 { value: 'log', label: 'Log' },
               ]}
             />
-            <span className="font-dot text-[15px] text-ink-muted" aria-hidden>
-              記録
-            </span>
           </div>
           )}
           <div className="overflow-y-auto ff-scroll min-h-0 p-4">
@@ -175,7 +166,6 @@ export default function ForestPage() {
       <StoryDialog
         open={!!dialog}
         title={dialog?.title}
-        kanji={dialog?.kanji}
         lines={dialog?.lines ?? []}
         onClose={() => {
           if (dialog?.chapter) story.markRead(dialog.chapter);
@@ -206,7 +196,7 @@ function StoryTab({ story, onPlay }: { story: ReturnType<typeof useStory>; onPla
                 onClick={() => onPlay(c)}
                 className={cx('w-full text-left flex items-center gap-3 border-[3px] border-ink px-3 py-2 transition-transform', open ? 'bg-white/60 hover:-translate-y-px hover:bg-lime-light' : 'bg-paper-2 opacity-70 cursor-default')}
               >
-                <span className={cx('w-10 h-10 shrink-0 border-2 border-ink flex items-center justify-center text-[22px]', open ? 'bg-lime' : 'bg-paper-3 text-ink-muted')}>{open ? c.kanji : '?'}</span>
+                <span className={cx('w-10 h-10 shrink-0 border-2 border-ink flex items-center justify-center text-[22px]', open ? 'bg-lime' : 'bg-paper-3 text-ink-muted')}>{open ? c.n : '?'}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-ink-muted">Chapter {c.n}</span>
                   <span className="block text-[17px] leading-tight truncate">{open ? c.title : '???'}</span>

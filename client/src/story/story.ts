@@ -29,7 +29,6 @@ export interface Chapter {
   id: string;
   n: number;
   title: string;
-  kanji: string;
   need: { grownDays?: number; bestStreak?: number };
   /** What unlocks it, in words. */
   unlock: string;
@@ -41,7 +40,6 @@ export const CHAPTERS: Chapter[] = [
     id: 'prologue',
     n: 0,
     title: 'The last island',
-    kanji: '序',
     need: {},
     unlock: 'From the start',
     lines: [
@@ -57,7 +55,6 @@ export const CHAPTERS: Chapter[] = [
     id: 'first-sprout',
     n: 1,
     title: 'Rain from nowhere',
-    kanji: '雨',
     need: { grownDays: 1 },
     unlock: 'Grow your first tree',
     lines: [
@@ -74,7 +71,6 @@ export const CHAPTERS: Chapter[] = [
     id: 'journal',
     n: 2,
     title: 'Grandma’s journal',
-    kanji: '記',
     need: { grownDays: 3 },
     unlock: 'Grow 3 days',
     lines: [
@@ -88,7 +84,6 @@ export const CHAPTERS: Chapter[] = [
     id: 'lantern',
     n: 3,
     title: 'A light that stays',
-    kanji: '灯',
     need: { bestStreak: 3 },
     unlock: 'Reach a 3-day streak',
     lines: [
@@ -102,7 +97,6 @@ export const CHAPTERS: Chapter[] = [
     id: 'pond',
     n: 4,
     title: 'Sora’s reflection',
-    kanji: '池',
     need: { grownDays: 5 },
     unlock: 'Grow 5 days',
     lines: [
@@ -117,7 +111,6 @@ export const CHAPTERS: Chapter[] = [
     id: 'gate',
     n: 5,
     title: 'The gate in the clouds',
-    kanji: '門',
     need: { bestStreak: 7 },
     unlock: 'Reach a 7-day streak',
     lines: [
@@ -132,7 +125,6 @@ export const CHAPTERS: Chapter[] = [
     id: 'quiet',
     n: 6,
     title: 'What the Quiet took',
-    kanji: '静',
     need: { grownDays: 10 },
     unlock: 'Grow 10 days',
     lines: [
@@ -147,7 +139,6 @@ export const CHAPTERS: Chapter[] = [
     id: 'answer',
     n: 7,
     title: 'Someone answers',
-    kanji: '応',
     need: { grownDays: 20 },
     unlock: 'Grow 20 days',
     lines: [
@@ -161,7 +152,6 @@ export const CHAPTERS: Chapter[] = [
     id: 'crane',
     n: 8,
     title: 'A paper crane',
-    kanji: '鶴',
     need: { grownDays: 30 },
     unlock: 'Grow 30 days',
     lines: [
@@ -176,7 +166,6 @@ export const CHAPTERS: Chapter[] = [
     id: 'next',
     n: 9,
     title: 'Toward the next island',
-    kanji: '続',
     need: { grownDays: 50 },
     unlock: 'Grow 50 days',
     lines: [
@@ -290,9 +279,9 @@ export const TUTORIAL = {
   ] as Line[],
 };
 
-export const SPEAKER_NAMES: Record<Speaker, { name: string; jp: string }> = {
-  mio: { name: 'Mio', jp: 'ミオ' },
-  narrator: { name: '', jp: '' },
-  journal: { name: 'Grandma’s journal', jp: '日記' },
-  sora: { name: 'Sora', jp: 'ソラ' },
+export const SPEAKER_NAMES: Record<Speaker, { name: string }> = {
+  mio: { name: 'Mio' },
+  narrator: { name: '' },
+  journal: { name: 'Grandma’s journal' },
+  sora: { name: 'Sora' },
 };

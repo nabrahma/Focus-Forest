@@ -21,9 +21,6 @@ export default function AuthLayout({ children }: { children: ReactNode; title?: 
               <div className="ff-title !text-[46px]">Forest mode</div>
               <div className="text-[18px] mt-1 text-ink-soft">focus timer · pixel world · leaderboards</div>
             </div>
-            <span className="ff-kanji text-[46px]" aria-hidden>
-              森
-            </span>
           </div>
           <Band className="!text-[18px]">25 min + you = one more tree on your island</Band>
         </div>

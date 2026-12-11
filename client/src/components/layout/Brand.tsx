@@ -22,7 +22,7 @@ export function Wordmark({ size = 22, tagline }: { size?: number; tagline?: bool
       <span className="font-dot" style={{ fontSize: size }}>
         Focus<span className="text-cobalt">Forest</span>
       </span>
-      {tagline && <span className="mt-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-ink-muted">集中の森 · grow by focusing</span>}
+      {tagline && <span className="mt-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-ink-muted">grow by focusing</span>}
     </span>
   );
 }
