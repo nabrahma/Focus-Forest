@@ -4,9 +4,9 @@ import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useCountdown } from '../../hooks/useCountdown';
-import { useStreak, useTreeCalendar, useTreeToday } from '../../hooks/useForestData';
+import { useMyIsland, useTreeToday } from '../../hooks/useForestData';
 import { POINTS_PER_TREE, formatClock } from '../../lib/forest';
-import { nextLandmark } from '../../world/world';
+import { CATALOG } from '../../../../src/shared/island';
 import { Avatar, Meter, cx } from '../ui';
 import Sprite from '../pixel/Sprite';
 import { drawNavIcon, type NavIconName } from '../../world/icons';
@@ -119,26 +119,35 @@ function TopBar({ dev }: { dev: boolean }) {
  */
 function StatusBar() {
   const { data: today } = useTreeToday();
-  const { data: trees } = useTreeCalendar();
-  const { data: streak } = useStreak();
+  const { data: island } = useMyIsland();
   const progress = Math.min(1, (today?.stageProgress ?? today?.stage ?? 0) / POINTS_PER_TREE);
-  const next = trees ? nextLandmark({ grownDays: trees.filter(t => t.totalSessions > 0).length, bestStreak: streak?.longestStreak ?? 0 }) : null;
+  const balance = island?.leaves.balance ?? null;
+  // the next landmark worth saving for, or the best one you can already afford
+  const landmarks = CATALOG.filter(c => c.landmark);
+  const affordable = balance === null ? [] : landmarks.filter(c => c.cost <= balance);
+  const goal = balance === null ? null : landmarks.find(c => c.cost > balance);
   return (
     <footer className="hidden md:block fixed bottom-0 inset-x-0 z-30 bg-lime border-t-[3px] border-ink">
       <div className="mx-auto max-w-[1400px] h-9 px-5 flex items-center gap-4 text-[15px]">
         <span className="whitespace-nowrap">Today’s tree loading…</span>
         <Meter value={progress} segments={10} className="!p-[2px] !border-2 [&>span]:!h-2.5 [&>span]:!w-3" label="Today's growth" />
         <span className="ff-num text-cobalt">{Math.round(progress * 100)}%</span>
-        <span className="ml-auto text-ink-soft truncate">
-          {next ? (
-            <>
-              Next on your island: <b className="font-normal text-cobalt">{next.landmark.name}</b> —{' '}
-              {next.daysLeft ? `${next.daysLeft} more day${next.daysLeft === 1 ? '' : 's'} of focus` : `a ${next.landmark.need.bestStreak}-day streak`}
-            </>
-          ) : (
-            'Every landmark unlocked. Keep the forest growing.'
-          )}
-        </span>
+        {balance !== null && (
+          <Link to="/forest" className="ml-auto flex items-center gap-2 text-ink-soft truncate hover:text-ink">
+            <Sprite buf={drawNavIcon('leaf')} scale={1} />
+            <span className="ff-num text-[16px] text-ink">{balance}</span>
+            <span className="truncate">
+              {goal ? (
+                <>
+                  leaves · <b className="font-normal text-cobalt">{goal.cost - balance} more</b> for a {goal.name.toLowerCase()}
+                </>
+              ) : (
+                'leaves'
+              )}
+              {affordable.length > 0 && <> · you can build a <b className="font-normal text-cobalt">{affordable[affordable.length - 1].name.toLowerCase()}</b></>}
+            </span>
+          </Link>
+        )}
       </div>
     </footer>
   );

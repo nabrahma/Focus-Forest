@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronRight, KeyRound, Plus } from 'lucide-react';
-import { useGroupLeaderboard, useGroups, useSoloLeaderboard } from '../hooks/useForestData';
+import { useGroupLeaderboard, useGroups, useIslandBoard, useSoloLeaderboard } from '../hooks/useForestData';
 import { Avatar, Button, EmptyState, PosterHead, Segmented, Skeleton, cx } from '../components/ui';
 import { PageContainer } from '../components/layout/Brand';
 import PixelIcon from '../components/pixel/PixelIcon';
@@ -13,11 +13,11 @@ import type { LeaderboardEntry, LeaderboardScope } from '../types';
  * Ranks — the competitive layer. Friends (everyone in your squads), Global, and
  * Squads: small teams of up to 5 that grow a forest together.
  */
-type Tab = 'friends' | 'global' | 'squads';
+type Tab = 'friends' | 'global' | 'islands' | 'squads';
 
 export default function RanksPage() {
   const [params, setParams] = useSearchParams();
-  const tab = (['friends', 'global', 'squads'].includes(params.get('tab') ?? '') ? params.get('tab') : 'friends') as Tab;
+  const tab = (['friends', 'global', 'islands', 'squads'].includes(params.get('tab') ?? '') ? params.get('tab') : 'friends') as Tab;
 
   return (
     <PageContainer narrow>
@@ -25,10 +25,12 @@ export default function RanksPage() {
         title="Ranks"
         kanji="順位"
         className="mb-4"
-        band={tab === 'squads' ? 'you + 4 friends = one forest' : 'full trees + streaks = your rank'}
+        band={tab === 'squads' ? 'you + 4 friends = one forest' : tab === 'islands' ? 'likes + island score = best island' : 'full trees + streaks = your rank'}
       />
       <div className="flex justify-between items-center gap-3 mb-6">
-        <span className="font-mono text-[11px] text-ink-muted hidden sm:block">{tab === 'squads' ? 'Squads of up to 5 grow side by side.' : 'Ranked by full trees grown — one possible per day.'}</span>
+        <span className="font-mono text-[11px] text-ink-muted hidden sm:block">
+          {tab === 'squads' ? 'Squads of up to 5 grow side by side.' : tab === 'islands' ? 'Most liked this week, then highest score. Tap to visit.' : 'Ranked by full trees grown — one possible per day.'}
+        </span>
           <Segmented
             layoutId="ranks-tab"
             value={tab}
@@ -36,11 +38,12 @@ export default function RanksPage() {
             options={[
               { value: 'friends', label: 'Friends' },
               { value: 'global', label: 'Global' },
+              { value: 'islands', label: 'Islands' },
               { value: 'squads', label: 'Squads' },
             ]}
           />
       </div>
-      {tab === 'squads' ? <Squads /> : <Leaderboard key={tab} scope={tab} />}
+      {tab === 'squads' ? <Squads /> : tab === 'islands' ? <IslandBoard /> : <Leaderboard key={tab} scope={tab} />}
     </PageContainer>
   );
 }
@@ -135,12 +138,15 @@ function Podium({ top }: { top: LeaderboardEntry[] }) {
 
 function Row({ e }: { e: LeaderboardEntry }) {
   return (
-    <li
-      className={cx(
-        'flex items-center gap-3 border-[3px] border-ink px-3 py-2',
-        e.isCurrentUser ? 'bg-lime shadow-hard-sm' : 'bg-paper'
-      )}
-    >
+    <li>
+      <Link
+        to={`/island/${e.userId}`}
+        title={`Visit ${e.isCurrentUser ? 'your' : `${e.name}’s`} island`}
+        className={cx(
+          'flex items-center gap-3 border-[3px] border-ink px-3 py-2 transition-transform hover:-translate-y-px',
+          e.isCurrentUser ? 'bg-lime shadow-hard-sm' : 'bg-paper hover:bg-white'
+        )}
+      >
       <span className="ff-num text-[20px] w-9 text-cobalt text-right">{e.rank}</span>
       <Avatar name={e.name} url={e.avatarUrl} size={34} />
       <span className="flex-1 min-w-0 truncate text-[17px]">
@@ -151,7 +157,43 @@ function Row({ e }: { e: LeaderboardEntry }) {
         <PixelIcon name="flame" scale={1} /> {e.currentStreak}
       </span>
       <span className="ff-num text-[20px] w-12 text-right">{e.totalTrees}</span>
+      </Link>
     </li>
+  );
+}
+
+// ── Best islands ─────────────────────────────────────────────────────────────
+function IslandBoard() {
+  const { data, isLoading } = useIslandBoard();
+  if (isLoading || !data) return <Skeleton className="h-72" />;
+  return (
+    <ol className="space-y-2">
+      {data.map(e => (
+        <li key={e.userId}>
+          <Link
+            to={`/island/${e.userId}`}
+            className={cx(
+              'flex items-center gap-3 border-[3px] border-ink px-3 py-2.5 transition-transform hover:-translate-y-px',
+              e.isCurrentUser ? 'bg-lime shadow-hard-sm' : e.rank <= 3 ? 'bg-white shadow-hard-sm' : 'bg-paper hover:bg-white'
+            )}
+          >
+            <span className="ff-num text-[22px] w-9 text-cobalt text-right">{e.rank}</span>
+            <Avatar name={e.name} url={e.avatarUrl} size={36} ring={e.isCurrentUser} />
+            <span className="flex-1 min-w-0">
+              <span className="block truncate text-[17px]">
+                {e.isCurrentUser ? 'Your island' : `${e.name}’s island`}
+              </span>
+              <span className="block font-mono text-[11px] text-ink-muted">score {e.score}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 ff-num text-[20px] text-cobalt">
+              <span className="text-[16px]">♥</span>
+              {e.likesThisWeek}
+            </span>
+            <ChevronRight size={18} className="text-ink-muted" />
+          </Link>
+        </li>
+      ))}
+    </ol>
   );
 }
 

@@ -3,15 +3,16 @@ import { ChevronLeft, ChevronRight, LocateFixed, Minus, Plus, Scan } from 'lucid
 import { useSessionHistory, useStatsSummary, useStreak, useTreeCalendar, useTreeToday } from '../hooks/useForestData';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { addDays, formatMinutes, monthName, parseDateStr, shortDate, timeOf, toDateStr, todayStr, variantLabel } from '../lib/forest';
-import { Band, Button, Meter, Segmented, Skeleton, Stat, cx } from '../components/ui';
+import { Band, Button, Segmented, Skeleton, Stat, cx } from '../components/ui';
 import DayModal from '../components/garden/DayModal';
 import type { CardDay } from '../components/pixel/DayCard';
 import WorldView from '../world/WorldView';
 import type { WorldRenderer } from '../world/renderer';
 import { useIsland } from '../world/useIsland';
-import { LANDMARKS, isUnlocked, type Landmark, type Progress } from '../world/world';
-import { bufToCanvas } from '../world/canvas';
-import { propSprite } from '../world/world';
+import { useMyIsland } from '../hooks/useForestData';
+import { useBuildTools, useBuilder } from '../world/useBuilder';
+import type { Editor } from '../world/renderer';
+import { BuildPanel, CarryBar, IslandCard } from '../components/island/BuildPanel';
 import type { DailyTree } from '../types';
 import { Lock } from 'lucide-react';
 import { useStory } from '../story/useStory';
@@ -27,7 +28,20 @@ import { CHAPTERS, type Chapter, type Line } from '../story/story';
 type Tab = 'island' | 'story' | 'month' | 'log';
 
 export default function ForestPage() {
-  const { world, progress, isLoading, today } = useIsland();
+  const { data: mine } = useMyIsland();
+  const build = useBuilder(mine);
+  const [building, setBuilding] = useState(false);
+  const { world, isLoading, today } = useIsland(null, build.working);
+  const tools = useBuildTools(world, build);
+  const editor: Editor | null = useMemo(
+    () => (building ? { carry: build.carry, canPlace: tools.canPlace, onPick: build.setCarry, onDrop: tools.drop } : null),
+    [building, build.carry, build.setCarry, tools.canPlace, tools.drop]
+  );
+  const stopBuilding = () => {
+    build.setCarry(null);
+    setBuilding(false);
+    renderer.current?.fitAll();
+  };
   const { data: trees } = useTreeCalendar();
   const { data: todayTree } = useTreeToday();
   const { data: streak } = useStreak();
@@ -57,24 +71,27 @@ export default function ForestPage() {
         world={world}
         label={`Your island: ${grown.length} trees grown.`}
         className={mobile ? 'h-[62dvh] shrink-0 border-b-[3px] border-ink' : 'absolute inset-0'}
-        selected={openDay?.date ?? null}
-        onSelect={p => p && open(p.date)}
+        selected={building ? null : openDay?.date ?? null}
+        onSelect={p => !building && p && open(p.date)}
+        editor={editor}
         insets={mobile ? { top: 100 } : { right: 440, top: 60 }}
         onReady={r => (renderer.current = r)}
-        companion="island"
+        companion={building ? null : 'island'}
         companionAlert={!!story.nextUnseen}
         onCompanion={talk}
       >
         <div className="absolute z-10 top-3 left-3 sm:top-5 sm:left-5 max-w-[calc(100%-24px)] pointer-events-none">
           <div className="ff-panel pointer-events-auto">
             <div className="flex items-start justify-between gap-6 px-4 pt-2.5 pb-2">
-              <div className="ff-title !text-[30px] sm:!text-[40px]">My forest</div>
+              <div className="ff-title !text-[30px] sm:!text-[40px]">{building ? 'Build mode' : 'My forest'}</div>
               <span className="ff-kanji text-[30px] sm:text-[40px]" aria-hidden>
-                森
+                {building ? '建築' : '森'}
               </span>
             </div>
             <Band className="!text-[16px] sm:!text-[18px]">
-              {grown.length} days + {streak?.longestStreak ?? 0} best streak = {world ? world.tiles.size : 0} tiles of island
+              {building
+                ? 'drag to move · tap a tile to set down'
+                : `${grown.length} days + ${streak?.longestStreak ?? 0} best streak = ${world ? world.tiles.size : 0} tiles of island`}
             </Band>
           </div>
         </div>
@@ -93,15 +110,28 @@ export default function ForestPage() {
             <LocateFixed size={18} strokeWidth={2.5} />
           </MapButton>
         </div>
-        {!mobile && (
+        {!mobile && !building && (
           <div className="absolute z-10 bottom-14 left-5 ff-widget px-3 py-2 shadow-hard text-[15px] pointer-events-none">
             drag · scroll to zoom · tap a tree
+          </div>
+        )}
+        {building && build.carry && (
+          <div className={cx('absolute z-20 inset-x-0 flex justify-center px-3 pointer-events-none', mobile ? 'bottom-3' : 'bottom-14 pr-[440px]')}>
+            <CarryBar carry={build.carry} busy={build.busy} onStore={tools.store} onSell={uid => void tools.sell(uid)} onCancel={() => build.setCarry(null)} />
           </div>
         )}
       </WorldView>
 
       <aside className={cx(mobile ? 'relative z-10 px-3 pt-3 -mt-6 pb-[calc(var(--ff-bottom)+16px)]' : 'absolute z-10 top-5 right-5 bottom-14 w-[420px] flex flex-col')}>
         <section className={cx('ff-panel flex flex-col', !mobile && 'max-h-full min-h-0')}>
+          {building ? (
+            <div className="px-4 pt-3 pb-3 border-b-[3px] border-ink flex items-center justify-between gap-3">
+              <span className="ff-h2">Shop</span>
+              <span className="font-dot text-[15px] text-ink-muted" aria-hidden>
+                店
+              </span>
+            </div>
+          ) : (
           <div className="px-4 pt-3 pb-3 border-b-[3px] border-ink flex items-center justify-between gap-3">
             <Segmented
               layoutId="forest-tab"
@@ -119,11 +149,17 @@ export default function ForestPage() {
               記録
             </span>
           </div>
+          )}
           <div className="overflow-y-auto ff-scroll min-h-0 p-4">
-            {isLoading ? (
+            {building ? (
+              <BuildPanel mine={mine} layout={build.layout} busy={build.busy} onBuy={id => void tools.buy(id).then(() => mobile && window.scrollTo({ top: 0, behavior: 'smooth' }))} onPlace={build.setCarry} onDone={stopBuilding} />
+            ) : isLoading ? (
               <Skeleton className="h-64" />
             ) : tab === 'island' ? (
-              <IslandTab progress={progress} grown={grown.length} blooms={blooms} wilted={wilted} />
+              <IslandTab mine={mine} grown={grown.length} blooms={blooms} wilted={wilted} onBuild={() => {
+                  setBuilding(true);
+                  renderer.current?.lookAt(0, 1, mobile ? 3 : 4);
+                }} />
             ) : tab === 'story' ? (
               <StoryTab story={story} onPlay={play} />
             ) : tab === 'month' ? (
@@ -195,12 +231,13 @@ function MapButton({ label, onClick, children }: { label: string; onClick: () =>
   );
 }
 
-// ── Island: numbers + landmarks ──────────────────────────────────────────────
-function IslandTab({ progress, grown, blooms, wilted }: { progress: Progress; grown: number; blooms: number; wilted: number }) {
+// ── Island: score, leaves, the way into build mode, and the numbers ─────────
+function IslandTab({ mine, grown, blooms, wilted, onBuild }: { mine: ReturnType<typeof useMyIsland>['data']; grown: number; blooms: number; wilted: number; onBuild: () => void }) {
   const { data } = useStatsSummary();
   return (
     <div>
-      <div className="grid grid-cols-3 gap-3">
+      <IslandCard mine={mine} onBuild={onBuild} />
+      <div className="grid grid-cols-3 gap-3 mt-5">
         <Stat label="Trees" value={grown} tone="cobalt" />
         <Stat label="Blooms" value={blooms} />
         <Stat label="Wilted" value={wilted} />
@@ -210,46 +247,7 @@ function IslandTab({ progress, grown, blooms, wilted }: { progress: Progress; gr
           {formatMinutes(data.totalMinutes)} focused · {data.sessions} sessions · {Math.round(data.taskCompletionRate * 100)}% of tasks finished
         </p>
       )}
-      <div className="ff-label mt-6 mb-3">Landmarks</div>
-      <ul className="space-y-2">
-        {LANDMARKS.map(l => (
-          <LandmarkRow key={l.id} l={l} p={progress} />
-        ))}
-      </ul>
     </div>
-  );
-}
-
-const thumbs = new Map<string, string>();
-function landmarkThumb(l: Landmark) {
-  let u = thumbs.get(l.id);
-  if (!u) {
-    const buf = l.id === 'pond' ? propSprite({ kind: 'rock', i: 0, j: 0, seed: 3, dx: 0, dy: 0 }) : propSprite({ kind: l.kind, i: 0, j: 0, seed: 1, dx: 0, dy: 0 });
-    u = bufToCanvas(buf).toDataURL();
-    thumbs.set(l.id, u);
-  }
-  return u;
-}
-
-function LandmarkRow({ l, p }: { l: Landmark; p: Progress }) {
-  const on = isUnlocked(l, p);
-  const needDays = l.need.grownDays ?? 0;
-  const needStreak = l.need.bestStreak ?? 0;
-  const frac = on ? 1 : Math.min(needDays ? p.grownDays / needDays : 1, needStreak ? p.bestStreak / needStreak : 1);
-  return (
-    <li className={cx('flex items-center gap-3 border-[3px] border-ink px-2.5 py-2', on ? 'bg-white/60' : 'bg-paper-2')}>
-      <span className={cx('w-12 h-12 shrink-0 border-2 border-ink flex items-center justify-center', on ? 'ff-grid' : 'bg-paper-3')}>
-        <img src={landmarkThumb(l)} alt="" className={cx('pixel max-w-[40px] max-h-[40px]', !on && 'opacity-30 grayscale')} style={{ imageRendering: 'pixelated' }} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[17px] leading-none">{l.name}</span>
-          {on ? <span className="ff-chip bg-lime !h-6">Built</span> : <span className="font-mono text-[11px] text-ink-muted">{Math.round(frac * 100)}%</span>}
-        </div>
-        <div className="text-[13px] text-ink-muted mt-1 leading-snug">{l.blurb}</div>
-        {!on && <Meter value={frac} segments={10} className="mt-1.5 !p-[2px] !border-2 [&>span]:!h-2 [&>span]:!w-2.5" />}
-      </div>
-    </li>
   );
 }
 

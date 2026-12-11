@@ -193,3 +193,38 @@ export interface UserPreferences {
   leafCount: number;
   lastTaskText: string | null;
 }
+
+// ── Island building (rules in src/shared/island.ts, at the repo root) ──
+import type { IslandLayout, ItemId, ScoreBreakdown } from '../../../src/shared/island';
+export type { IslandLayout, ItemId, ScoreBreakdown } from '../../../src/shared/island';
+
+export interface MyIsland {
+  layout: IslandLayout;
+  leaves: { earned: number; spent: number; balance: number };
+  score: ScoreBreakdown;
+  likesThisWeek: number;
+  updatedAt: string;
+}
+
+export interface VisitIsland {
+  owner: { id: string; name: string; avatarUrl: string | null };
+  trees: { date: string; stage: number; glowLevel: number; species: string | null; totalSessions: number; isBare: boolean }[];
+  bestStreak: number;
+  layout: IslandLayout;
+  score: ScoreBreakdown;
+  likesThisWeek: number;
+  likedByMe: boolean;
+  isMe: boolean;
+}
+
+export interface IslandBoardEntry {
+  rank: number;
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  likesThisWeek: number;
+  score: number;
+  isCurrentUser: boolean;
+}
+
+export type { ItemId as IslandItemId };

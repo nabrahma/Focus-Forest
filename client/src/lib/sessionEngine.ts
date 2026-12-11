@@ -30,6 +30,8 @@ function refreshForest() {
   queryClient.invalidateQueries({ queryKey: ['user', 'preferences'] });
   queryClient.invalidateQueries({ queryKey: ['group'] });
   queryClient.invalidateQueries({ queryKey: ['groups'] });
+  // a grown tree pays leaves and changes the island's score
+  queryClient.invalidateQueries({ queryKey: ['island'] });
 }
 
 function startPhase(phase: 'focus' | 'break' | 'longBreak', minutes: number) {

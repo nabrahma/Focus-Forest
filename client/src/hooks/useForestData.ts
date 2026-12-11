@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { groupApi, leaderboardApi, preferencesApi, sessionApi, statsApi, treeApi } from '../api';
+import { groupApi, islandApi, leaderboardApi, preferencesApi, sessionApi, statsApi, treeApi } from '../api';
 import type { LeaderboardScope } from '../types';
 
 // Query keys are grouped by resource so a completed session can invalidate
@@ -118,4 +118,17 @@ export function useGroupCalendar(groupId: string | null, month?: number, year?: 
     enabled: !!groupId,
     staleTime: 60_000,
   });
+}
+
+// ── Island building ──
+export function useMyIsland() {
+  return useQuery({ queryKey: ['island', 'me'], queryFn: islandApi.mine, staleTime: 30_000 });
+}
+
+export function useVisitIsland(userId: string | null) {
+  return useQuery({ queryKey: ['island', 'visit', userId], queryFn: () => islandApi.visit(userId!), enabled: !!userId, staleTime: 60_000 });
+}
+
+export function useIslandBoard() {
+  return useQuery({ queryKey: ['island', 'board'], queryFn: islandApi.board, staleTime: 60_000 });
 }

@@ -14,7 +14,8 @@ import {
   Buf, C, SHADE, SPECIES, type Species, bayer, drawBush, drawFlowers, drawMushroom,
   drawRock, drawTree, drawTuft, hash2, hashStr, mulberry32, outline,
 } from './art.ts';
-import { drawBench, drawCabin, drawGate, drawLantern, drawSign } from './landmarks.ts';
+import { drawBench, drawCabin, drawFence, drawGate, drawLantern, drawSign, drawWell } from './landmarks.ts';
+import { type IslandLayout, type ItemId, derivedSpecies, starterItems } from '../../../src/shared/island.ts';
 
 export const TILE_W = 32;
 export const TILE_H = 16;
@@ -51,7 +52,7 @@ export interface Plot {
   growth?: number;
 }
 
-export type PropKind = 'cabin' | 'lantern' | 'gate' | 'bench' | 'sign' | 'rock' | 'flowers' | 'tuft' | 'mushroom' | 'bush';
+export type PropKind = 'cabin' | 'lantern' | 'gate' | 'bench' | 'sign' | 'well' | 'fence' | 'rock' | 'flowers' | 'tuft' | 'mushroom' | 'bush';
 
 export interface Prop {
   kind: PropKind;
@@ -60,6 +61,9 @@ export interface Prop {
   seed: number;
   dx: number;
   dy: number;
+  /** Set on things the player placed (bought items); natural decoration has none. */
+  uid?: string;
+  item?: ItemId;
 }
 
 export type TileKind = 'grass' | 'sand' | 'path' | 'water';
@@ -80,58 +84,29 @@ export interface Progress {
   bestStreak: number;
 }
 
-// ── Landmarks: unlocked by showing up ────────────────────────────────────────
-export interface Landmark {
-  id: string;
-  kind: PropKind;
-  name: string;
-  i: number;
-  j: number;
-  /** Requirement, checked against Progress. */
-  need: { grownDays?: number; bestStreak?: number };
-  blurb: string;
-}
+// ── Placed items ─────────────────────────────────────────────────────────────
+/** The prop each bought item is drawn as; tile items (paths, water) repaint the ground instead. */
+export const ITEM_PROP: Record<ItemId, PropKind | null> = {
+  sign: 'sign',
+  lantern: 'lantern',
+  bench: 'bench',
+  gate: 'gate',
+  well: 'well',
+  fence: 'fence',
+  flowers: 'flowers',
+  bush: 'bush',
+  rock: 'rock',
+  path: null,
+  pond: null,
+};
 
-// Laid out along a path from the cabin's door (it faces +j): a stone lantern
-// on each side, the gate at its end facing the open sky. The signpost and the
-// bench stand off the cabin's right side, the pond behind its left.
-export const LANDMARKS: Landmark[] = [
-  { id: 'cabin', kind: 'cabin', name: 'Cabin', i: 0, j: 0, need: {}, blurb: 'Home base. Every island starts here.' },
-  { id: 'sign', kind: 'sign', name: 'Signpost', i: 1, j: -1, need: {}, blurb: 'Marks your island.' },
-  { id: 'lantern-a', kind: 'lantern', name: 'Stone lantern', i: 1, j: 2, need: { bestStreak: 3 }, blurb: 'Lit by a 3-day streak.' },
-  { id: 'pond', kind: 'rock', name: 'Pond', i: -2, j: 0, need: { grownDays: 5 }, blurb: 'Dug after 5 days of focus.' },
-  { id: 'bench', kind: 'bench', name: 'Bench', i: 3, j: -1, need: { grownDays: 10 }, blurb: 'A place to rest, after 10 days.' },
-  { id: 'gate', kind: 'gate', name: 'Gate', i: 0, j: 3, need: { bestStreak: 7 }, blurb: 'Raised by a 7-day streak.' },
-  { id: 'lantern-b', kind: 'lantern', name: 'Second lantern', i: -1, j: 2, need: { grownDays: 20 }, blurb: 'Lit after 20 days of focus.' },
-];
-
-/** Pond tiles (unlocked with the 'pond' landmark). */
-const POND: [number, number][] = [
-  [-2, 0],
-  [-3, 0],
-  [-2, -1],
-  [-3, -1],
-  [-3, 1],
-];
-const PATH: [number, number][] = [[0, 1], [0, 2]];
-/** Kept clear so the cabin is always visible. */
+/** Kept clear so the cabin is always visible (no trees, no building). */
+export const CABIN_CLEAR: [number, number][] = [[0, 0], [1, 0]];
+/** Kept free of trees by default, so the cabin's front stays open. */
 const LAWN: [number, number][] = [[1, 0], [1, 1], [-1, 1], [2, 1]];
 
-export function isUnlocked(l: Landmark, p: Progress) {
-  return (l.need.grownDays ?? 0) <= p.grownDays && (l.need.bestStreak ?? 0) <= p.bestStreak;
-}
-
-/** The next landmark still locked, with how far away it is. */
-export function nextLandmark(p: Progress) {
-  const locked = LANDMARKS.filter(l => !isUnlocked(l, p));
-  if (!locked.length) return null;
-  const score = (l: Landmark) =>
-    Math.max((l.need.grownDays ?? 0) - p.grownDays, 0) + Math.max((l.need.bestStreak ?? 0) - p.bestStreak, 0);
-  const l = locked.sort((a, b) => score(a) - score(b))[0];
-  const daysLeft = Math.max((l.need.grownDays ?? 0) - p.grownDays, 0);
-  const streakLeft = Math.max((l.need.bestStreak ?? 0) - p.bestStreak, 0);
-  return { landmark: l, daysLeft, streakLeft };
-}
+/** The layout an island has before its owner ever builds: the starter kit. */
+export const defaultLayout = (p: Progress): IslandLayout => ({ v: 1, trees: {}, items: starterItems(p.grownDays, p.bestStreak) });
 
 const key = (i: number, j: number) => `${i},${j}`;
 
@@ -165,24 +140,28 @@ export function speciesOf(day: { date: string; species?: string | null }, seed: 
   return validSpecies(day.species) ?? speciesFor(day.date, seed);
 }
 
+/** Shared with the API (src/shared/island.ts), so its island score sees the same species. */
 export function speciesFor(date: string, seed: number): Species {
-  const h = hashStr(date + ':' + seed);
-  // oak-heavy, with pines and birches; palms and maples are rarer
-  const r = (h % 1000) / 1000;
-  return r < 0.34 ? 'oak' : r < 0.58 ? 'pine' : r < 0.76 ? 'birch' : r < 0.88 ? 'maple' : 'palm';
+  return derivedSpecies(date, seed);
 }
 
-/** Build the island from the day records. `days` may be in any order. */
-export function buildWorld(days: DayInput[], today: string, progress: Progress, seedStr: string): World {
+/**
+ * Build the island from the day records and the owner's layout (where they
+ * placed items and moved trees; see src/shared/island.ts). `days` may be in
+ * any order. Trees the layout doesn't place take the next free spot on the
+ * lattice, nearest the cabin first.
+ */
+export function buildWorld(days: DayInput[], today: string, progress: Progress, seedStr: string, layout: IslandLayout = defaultLayout(progress)): World {
   const seed = hashStr(seedStr || 'focusforest');
   const sorted = [...days].filter(d => d.date <= today).sort((a, b) => (a.date < b.date ? -1 : 1));
   if (!sorted.some(d => d.date === today)) sorted.push({ date: today, stage: 0, glow: 0, sessions: 0, bare: false });
 
-  const reserved = new Set<string>();
-  for (const l of LANDMARKS) reserved.add(key(l.i, l.j));
-  for (const [i, j] of POND) reserved.add(key(i, j));
-  for (const [i, j] of PATH) reserved.add(key(i, j));
-  for (const [i, j] of LAWN) reserved.add(key(i, j));
+  // Tiles nothing else may take: the cabin, everything placed, moved trees.
+  const placed = layout.items.filter(it => it.at);
+  const occupied = new Set<string>(CABIN_CLEAR.map(([i, j]) => key(i, j)));
+  for (const it of placed) occupied.add(key(it.at![0], it.at![1]));
+  for (const t of Object.values(layout.trees)) occupied.add(key(t[0], t[1]));
+  const reserved = new Set<string>([...occupied, ...LAWN.map(([i, j]) => key(i, j))]);
 
   // Candidate plots, nearest the cabin first, swept by angle from the front.
   const cands: { i: number; j: number; d: number; a: number }[] = [];
@@ -201,8 +180,10 @@ export function buildWorld(days: DayInput[], today: string, progress: Progress, 
     }
   cands.sort((p, q) => p.d - q.d || p.a - q.a);
 
+  let next = 0;
   const plots: Plot[] = sorted.map((d, n) => {
-    const c = cands[n];
+    const fixed = layout.trees[d.date];
+    const c = fixed ? { i: fixed[0], j: fixed[1] } : cands[next++];
     const withered = d.bare || (d.sessions === 0 && d.date !== today);
     return {
       i: c.i,
@@ -223,6 +204,7 @@ export function buildWorld(days: DayInput[], today: string, progress: Progress, 
 
   // Land: every plot and landmark, plus a coast that hugs them with some noise.
   const used = new Set<string>([...reserved, ...plots.map(p => key(p.i, p.j))]);
+  void progress;
   let maxD = 3.2;
   for (const p of plots) maxD = Math.max(maxD, Math.hypot(p.i, p.j));
   const coast = maxD + 1.4;
@@ -243,9 +225,8 @@ export function buildWorld(days: DayInput[], today: string, progress: Progress, 
         if (n >= 3) tiles.set(key(i, j), 'grass');
       }
 
-  const pondOn = isUnlocked(LANDMARKS.find(l => l.id === 'pond')!, progress);
-  if (pondOn) for (const [i, j] of POND) tiles.set(key(i, j), 'water');
-  for (const [i, j] of PATH) tiles.set(key(i, j), 'path');
+  // Tile items repaint the ground.
+  for (const it of placed) if (it.item === 'pond' || it.item === 'path') tiles.set(key(it.at![0], it.at![1]), it.item === 'pond' ? 'water' : 'path');
   // Sandy patches on free coast tiles.
   for (const [k, kind] of tiles) {
     if (kind !== 'grass' || used.has(k)) continue;
@@ -253,17 +234,22 @@ export function buildWorld(days: DayInput[], today: string, progress: Progress, 
     if (Math.hypot(i, j) > maxD - 0.5 && hash2(i, j, seed + 7) > 0.86) tiles.set(k, 'sand');
   }
 
-  // Props: unlocked landmarks, then scattered decoration on free tiles.
-  const props: Prop[] = [];
-  for (const l of LANDMARKS) {
-    if (l.id === 'pond' || !isUnlocked(l, progress)) continue;
-    props.push({ kind: l.kind, i: l.i, j: l.j, seed: 1, dx: 0, dy: 0 });
+  // Props: the cabin, everything placed, then scattered decoration on free tiles.
+  const props: Prop[] = [{ kind: 'cabin', i: 0, j: 0, seed: 1, dx: 0, dy: 0 }];
+  const fenceAt = new Set(placed.filter(it => it.item === 'fence').map(it => key(it.at![0], it.at![1])));
+  for (const it of placed) {
+    const kind = ITEM_PROP[it.item];
+    if (!kind) continue;
+    const [i, j] = it.at!;
+    // fences run along X unless their neighbours run along Y
+    const seedN = kind === 'fence' ? (fenceAt.has(key(i, j - 1)) || fenceAt.has(key(i, j + 1))) && !(fenceAt.has(key(i - 1, j)) || fenceAt.has(key(i + 1, j))) ? 1 : 0 : hashStr(it.uid) % 997;
+    props.push({ kind, i, j, seed: seedN, dx: 0, dy: 0, uid: it.uid, item: it.item });
   }
-  if (pondOn) props.push({ kind: 'rock', i: -2, j: 1, seed: 3, dx: -6, dy: -2 });
   const rand = mulberry32(seed);
   for (const [k, kind] of tiles) {
     if (used.has(k) || kind === 'water' || kind === 'path') continue;
     const [i, j] = k.split(',').map(Number);
+    if (Math.hypot(i, j) < 1.5) continue; // the cabin's yard stays tidy
     const r = hash2(i, j, seed + 3);
     const dx = Math.round((rand() - 0.5) * 10);
     const dy = Math.round((rand() - 0.5) * 4);
@@ -562,7 +548,7 @@ export function drawables(world: World): Drawable[] {
     const c = tileCenter(pr.i, pr.j);
     // Buildings stand centred on their tile (their anchor is the footprint's
     // centre) but are drawn after anything behind their front edge.
-    const big = pr.kind === 'cabin' || pr.kind === 'gate';
+    const big = pr.kind === 'cabin' || pr.kind === 'gate' || pr.kind === 'well';
     if (big) out.push({ kind: 'prop', x: c.x, y: c.y, depth: c.y + 8, prop: pr });
     else out.push({ kind: 'prop', x: c.x + pr.dx, y: c.y + pr.dy, prop: pr });
   }
@@ -581,6 +567,8 @@ export function propSprite(p: Prop): Buf {
     case 'gate': return drawGate();
     case 'bench': return drawBench();
     case 'sign': return drawSign();
+    case 'well': return drawWell();
+    case 'fence': return drawFence(p.seed ? 'y' : 'x');
     case 'rock': return drawRock(p.seed);
     case 'flowers': return drawFlowers(p.seed);
     case 'tuft': return drawTuft(p.seed);
@@ -622,6 +610,8 @@ export function buildDiorama(day: DayInput, seedStr: string, today = false, size
     species: speciesOf(day, seed),
     withered,
     today,
+    // today's card shows the tree exactly as far as it has grown
+    growth: !withered && day.growth !== undefined ? Math.min(4, Math.max(0.35, day.growth)) : undefined,
     seed: hashStr(day.date) % 997,
     n: 1,
     dx: 0,
@@ -680,4 +670,23 @@ function trim(b: Buf): Buf {
   const out = new Buf(x1 - x0 + 1, y1 - y0 + 1);
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out.px[(y - y0) * out.w + (x - x0)] = b.px[y * b.w + x];
   return out;
+}
+
+/** A small picture of a shop item: its prop, or a tile for paths and water. */
+export function itemSprite(item: ItemId): Buf {
+  const kind = ITEM_PROP[item];
+  if (kind) return propSprite({ kind, i: 0, j: 0, seed: kind === 'fence' ? 0 : 7, dx: 0, dy: 0 });
+  const b = new Buf(34, 19);
+  for (let y = 0; y < 17; y++)
+    for (let x = 0; x < 32; x++) {
+      const t = tileAt(x - 16, y);
+      if (t.i !== 0 || t.j !== 0) continue;
+      const water = item === 'pond';
+      const c = water ? (y < 6 ? C.COBL : y > 12 ? C.COBD : C.COB) : (x + y) % 7 === 0 ? C.PAPER3 : y < 6 ? C.PAPER : C.PAPER2;
+      b.set(x + 1, y + 1, c);
+    }
+  outline(b);
+  b.ax = 17;
+  b.ay = 10;
+  return b;
 }

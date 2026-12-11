@@ -9,7 +9,7 @@ import { Button } from './components/ui';
 import PixelTree from './components/pixel/PixelTree';
 import { Pages, preloadRoute } from './routes';
 
-const { Login, Signup, AuthCallback, Focus, Forest, Ranks, Squad, Me, Join, NotFound } = Pages;
+const { Login, Signup, AuthCallback, Focus, Forest, Ranks, Squad, Me, Visit, Join, NotFound } = Pages;
 
 function ErrorFallback({ resetErrorBoundary }: { resetErrorBoundary: () => void }) {
   const navigate = useNavigate();
@@ -63,6 +63,7 @@ export default function App() {
               <Route path="/ranks" element={<Ranks />} />
               <Route path="/ranks/squads/:id" element={<Squad />} />
               <Route path="/me" element={<Me />} />
+              <Route path="/island/:userId" element={<Visit />} />
             </Route>
 
             {/* Old addresses — bookmarks and shared links keep working. */}

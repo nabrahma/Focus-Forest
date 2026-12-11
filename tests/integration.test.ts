@@ -76,6 +76,7 @@ before(async () => {
   app.use("/api/v1/trees", (await import("../src/routes/trees")).default);
   app.use("/api/v1/groups", (await import("../src/routes/groups")).default);
   app.use("/api/v1/leaderboard", (await import("../src/routes/leaderboard")).default);
+  app.use("/api/v1/island", (await import("../src/routes/island")).default);
   app.use((_req: unknown, res: { status: (n: number) => { json: (b: unknown) => void } }) =>
     res.status(404).json({ error: { code: "NOT_FOUND" } })
   );
@@ -103,7 +104,7 @@ after(async () => {
 beforeEach(async () => {
   if (skip) return;
   await prisma.$executeRawUnsafe(
-    `TRUNCATE "users", "sessions", "daily_trees", "streaks", "groups", "group_members" CASCADE`
+    `TRUNCATE "users", "sessions", "daily_trees", "streaks", "groups", "group_members", "islands", "island_likes" CASCADE`
   );
 });
 
@@ -341,6 +342,100 @@ test("solo leaderboard ranks in SQL, hides private users, pages stably", { skip 
   await api("POST", "/groups/join", bob, { inviteCode: group.inviteCode });
   const friends = await api("GET", "/leaderboard/solo?scope=friends", hidden);
   assert.deepEqual(friends.body.entries.map((e: Json) => e.name), ["Hidden", "Bob"]);
+});
+
+// ---------------------------------------------------------------------------
+// Island building
+// ---------------------------------------------------------------------------
+
+async function grow(userId: string, days: [number, number][]) {
+  // [stage, glow] per day, from 2026-01-01
+  for (const [k, [stage, glowLevel]] of days.entries()) {
+    await prisma.dailyTree.create({ data: { userId, date: new Date(Date.UTC(2026, 0, k + 1)), stage, glowLevel, totalSessions: 1 } });
+  }
+}
+
+test("island: leaves come from trees, buying spends them, selling refunds half", { skip }, async () => {
+  const me = await makeUser();
+  await grow(me, [[4, 4], [4, 0], [2, 0]]); // 14 + 10 + 2 = 26 leaves
+  const first = await api("GET", "/island/me", me);
+  assert.equal(first.status, 200);
+  assert.deepEqual(first.body.leaves, { earned: 26, spent: 0, balance: 26 });
+  assert.deepEqual(first.body.layout.items.map((i: Json) => i.item).sort(), ["path", "path", "sign"]); // starter kit
+
+  const bench = await api("POST", "/island/me/buy", me, { item: "bench" });
+  assert.equal(bench.status, 201);
+  assert.equal(bench.body.island.leaves.balance, 6);
+  assert.equal(bench.body.island.layout.items.find((i: Json) => i.uid === bench.body.uid).at, null);
+
+  const broke = await api("POST", "/island/me/buy", me, { item: "lantern" });
+  assert.equal(broke.status, 402);
+  assert.equal(broke.body.error.code, "NOT_ENOUGH_LEAVES");
+  assert.equal((await api("POST", "/island/me/buy", me, { item: "castle" })).status, 400);
+
+  const sold = await api("POST", "/island/me/sell", me, { uid: bench.body.uid });
+  assert.equal(sold.body.leaves.balance, 16); // 20 back at half: 10
+});
+
+test("island: purchases racing each other never overspend", { skip }, async () => {
+  const me = await makeUser();
+  await grow(me, [[4, 0], [4, 0]]); // 20 leaves: exactly one bench
+  await api("GET", "/island/me", me);
+  const tries = await Promise.all([1, 2, 3, 4].map(() => api("POST", "/island/me/buy", me, { item: "bench" })));
+  assert.equal(tries.filter(t => t.status === 201).length, 1);
+  const after = await api("GET", "/island/me", me);
+  assert.equal(after.body.leaves.balance, 0);
+  assert.equal(after.body.layout.items.filter((i: Json) => i.item === "bench").length, 1);
+});
+
+test("island: saving a layout places items and moves trees, within the rules", { skip }, async () => {
+  const me = await makeUser();
+  await grow(me, [[4, 0], [4, 0], [3, 0]]);
+  const { body: bought } = await api("POST", "/island/me/buy", me, { item: "bench" });
+  const layout = bought.island.layout;
+  const placed = { ...layout, trees: { "2026-01-01": [3, 3] }, items: layout.items.map((i: Json) => (i.uid === bought.uid ? { ...i, at: [4, 1] } : i)) };
+  const saved = await api("PUT", "/island/me/layout", me, { layout: placed });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.body.layout.trees, { "2026-01-01": [3, 3] });
+  assert.ok(saved.body.score.decor > 0);
+
+  const forged = { ...placed, items: [...placed.items, { uid: "free-gate", item: "gate", at: [6, 6] }] };
+  assert.equal((await api("PUT", "/island/me/layout", me, { layout: forged })).body.error.code, "INVALID_LAYOUT");
+  const stacked = { ...placed, trees: { "2026-01-01": [4, 1] } };
+  assert.equal((await api("PUT", "/island/me/layout", me, { layout: stacked })).status, 400);
+  const notMine = { ...placed, trees: { "2025-05-05": [7, 7] } };
+  assert.equal((await api("PUT", "/island/me/layout", me, { layout: notMine })).status, 400);
+});
+
+test("island: visits, weekly likes and the best-islands board", { skip }, async () => {
+  const ann = await makeUser({ name: "Ann" });
+  const ben = await makeUser({ name: "Ben" });
+  const priv = await makeUser({ name: "Private", isPrivate: true });
+  await grow(ann, [[4, 0]]);
+  await grow(ben, [[4, 0], [4, 0], [4, 0]]);
+  await api("GET", "/island/me", ann);
+  await api("GET", "/island/me", ben);
+
+  const visit = await api("GET", `/island/${ben}`, ann);
+  assert.equal(visit.status, 200);
+  assert.equal(visit.body.owner.name, "Ben");
+  assert.equal(visit.body.trees.length, 3);
+  assert.equal(visit.body.likedByMe, false);
+  assert.equal((await api("GET", `/island/${priv}`, ann)).status, 404);
+
+  // Ben scores higher, but Ann has a like: likes win this week
+  const like = await api("PUT", `/island/${ann}/like`, ben);
+  assert.deepEqual(like.body, { likesThisWeek: 1, likedByMe: true });
+  await api("PUT", `/island/${ann}/like`, ben); // twice is still one
+  assert.equal((await api("GET", `/island/${ann}`, ben)).body.likesThisWeek, 1);
+  assert.equal((await api("PUT", `/island/${ann}/like`, ann)).status, 400); // not your own
+
+  const board = await api("GET", "/island/board", ann);
+  assert.deepEqual(board.body.entries.map((e: Json) => [e.name, e.likesThisWeek]), [["Ann", 1], ["Ben", 0]]);
+  assert.equal(board.body.entries[0].isCurrentUser, true);
+
+  await api("DELETE", `/island/${ann}/like`, ben);
+  assert.equal((await api("GET", `/island/${ann}`, ben)).body.likesThisWeek, 0);
 });
 
 // ---------------------------------------------------------------------------

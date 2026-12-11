@@ -11,6 +11,9 @@ import { useAuthStore } from '../../stores/authStore';
 import { speciesOf } from '../../world/world';
 import { hashStr } from '../../world/art';
 import { openGrowthGuide } from '../garden/GrowthGuide';
+import { leavesForDay } from '../../../../src/shared/island';
+import Sprite from '../pixel/Sprite';
+import { drawNavIcon } from '../../world/icons';
 
 /**
  * Growth reveal — shown after every logged session. The tree pops into its new
@@ -30,6 +33,8 @@ export default function ResultModal() {
 
   const { before, after, delta, taskStatus, streak, streakIncreased } = result;
   const stagedUp = after.stage > before.stage;
+  // what this session added to today's tree's pay in leaves (spent in Forest → Build)
+  const leaves = leavesForDay(after.stage, after.glowLevel) - leavesForDay(before.stage, before.glowLevel);
   const treeDone = after.stage >= 4 && before.stage < 4;
   const golden = taskStatus === 'completed';
   const longBreak = phase === 'longBreak';
@@ -66,6 +71,11 @@ export default function ResultModal() {
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="w-full mt-5">
           <div className="flex items-center justify-center gap-2 mb-3">
             <Chip tone="lime">+{delta} growth</Chip>
+            {leaves > 0 && (
+              <Chip tone="neutral">
+                <Sprite buf={drawNavIcon('leaf')} scale={1} className="-my-1 mr-1" />+{leaves} leaves
+              </Chip>
+            )}
             {golden && <Chip tone="cobalt">1.5× bloom</Chip>}
           </div>
           <p className="text-[16px] text-ink-soft">{sub}</p>
