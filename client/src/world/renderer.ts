@@ -8,41 +8,19 @@
  * sparkle, the island bobs; at night the palette swaps and fireflies come out.
  */
 import {
-  Buf, C, PAL_DAY, PAL_NIGHT, drawBird, drawButterfly, drawCloud, drawMarker, drawSparkle, drawTree, hash2, swayFrame,
+  Buf, C, PAL_DAY, PAL_NIGHT, type MioPose, drawBird, drawButterfly, drawCloud, drawMarker, drawMio, drawSparkle, drawTree, flipX, hash2,
+  quantizeGrowth, swayFrame,
 } from './art';
+import type { Vfx } from './vfx';
+
+// pixelfx is only needed for celebrations: load it on first use, off the main bundle.
+let vfxMod: typeof import('./vfx') | null = null;
+let vfxLoading: Promise<unknown> | null = null;
+const loadVfx = () => (vfxLoading ??= import('./vfx').then(m => (vfxMod = m)));
 import { type Drawable, LANDMARKS, type Landmark, type Plot, type World, drawables, paintGround, propSprite, tileAt, tileCenter } from './world';
 
-type Pal = readonly string[];
-
-function rgba(pal: Pal) {
-  return pal.map(h => {
-    const v = h.replace('#', '');
-    return [parseInt(v.slice(0, 2), 16), parseInt(v.slice(2, 4), 16), parseInt(v.slice(4, 6), 16), v.length > 6 ? parseInt(v.slice(6, 8), 16) : 255];
-  });
-}
-const RGBA_DAY = rgba(PAL_DAY);
-const RGBA_NIGHT = rgba(PAL_NIGHT);
-
-/** Render a palette buffer to a canvas (cached by the caller). */
-export function bufToCanvas(b: Buf, night = false): HTMLCanvasElement {
-  const pal = night ? RGBA_NIGHT : RGBA_DAY;
-  const cv = document.createElement('canvas');
-  cv.width = b.w;
-  cv.height = b.h;
-  const ctx = cv.getContext('2d')!;
-  const img = ctx.createImageData(b.w, b.h);
-  for (let i = 0; i < b.px.length; i++) {
-    const c = b.px[i];
-    if (!c) continue;
-    const p = pal[c];
-    img.data[i * 4] = p[0];
-    img.data[i * 4 + 1] = p[1];
-    img.data[i * 4 + 2] = p[2];
-    img.data[i * 4 + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-  return cv;
-}
+export { bufToCanvas } from './canvas';
+import { bufToCanvas } from './canvas';
 
 interface Sprite {
   cv: HTMLCanvasElement;
@@ -60,12 +38,32 @@ function makeSprite(buf: Buf, night: boolean): Sprite {
 export interface Hit {
   plot?: Plot;
   landmark?: Landmark;
+  companion?: boolean;
 }
 
 export interface RendererOptions {
   interactive?: boolean;
   onSelect?: (plot: Plot | null) => void;
   onHover?: (hit: Hit | null, at: { x: number; y: number } | null) => void;
+  /** Mio was tapped. */
+  onCompanion?: () => void;
+  /** Today's tree reached a new named stage (live growth). */
+  onStageUp?: (stage: number) => void;
+}
+
+type CompanionMode = 'island' | 'grove';
+const STAGE_SHOUT = ['SEED', 'SPROUT!', 'SAPLING!', 'YOUNG TREE!', 'FULL TREE!'];
+interface Mio {
+  mode: CompanionMode;
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
+  pose: MioPose;
+  facing: 1 | -1;
+  until: number;
+  cheerUntil: number;
+  next: 'idle' | 'water';
 }
 
 interface Cloud { x: number; y: number; speed: number; seed: number; big: boolean }
@@ -112,6 +110,12 @@ export class WorldRenderer {
   private mode: { kind: 'all' } | { kind: 'focus'; date: string; scale: number } = { kind: 'all' };
   private cleanup: (() => void)[] = [];
   private interactive = false;
+  private mio: Mio | null = null;
+  private mioAlert = false;
+  private pops = new Map<string, number>(); // plot date → time a growth step landed
+  private rings: { x: number; y: number; t0: number }[] = [];
+  private now = 0;
+  private vfx: Vfx | null = null;
 
   /** Turn pan / zoom / picking on or off without rebuilding anything. */
   setInteractive(on: boolean) {
@@ -144,14 +148,37 @@ export class WorldRenderer {
     this.ground = { cv: bufToCanvas(g.buf, this.night), ox: g.ox, oy: g.oy };
     this.groundBuf = g;
     this.items = drawables(world);
-    // celebrate any plot that grew since the last world
-    if (prev) {
-      const before = new Map(prev.plots.map(p => [p.date, p.stage]));
+    // celebrate any plot that grew since the last world: a small pop for every
+    // growth step, a big burst (and Mio's cheer) for every new named stage
+    if (prev && prev.id !== world.id) {
+      // a different scene (island ⇄ grove): cut to it, no celebrations
+      this.userMoved = false;
+      this.goal = null;
+      this.mode = { kind: 'all' };
+      this.fitAll(false);
+    } else if (prev) {
+      const before = new Map(prev.plots.map(p => [p.date, quantizeGrowth(p.growth ?? p.stage)]));
       for (const p of world.plots) {
         const b = before.get(p.date);
-        if (b !== undefined && p.stage > b) this.burst(p);
+        const g = quantizeGrowth(p.growth ?? p.stage);
+        if (b === undefined || g <= b || p.withered) continue;
+        this.pops.set(p.date, this.now);
+        this.leaves(p);
+        const d0 = drawables(world).find(i => i.plot?.date === p.date);
+        const fx = this.still ? null : this.ensureVfx();
+        if (fx && d0 && Math.floor(g) === Math.floor(b)) fx.burst(d0.x, d0.y - 10 - g * 6);
+        if (fx && d0 && Math.floor(g) > Math.floor(b))
+          fx.levelUp(d0.x, d0.y, STAGE_SHOUT[Math.floor(g)] ?? 'GROWN!', drawTree({ species: p.species, stage: p.stage, glow: p.glow, seed: p.seed, growth: g }), this.night);
+        if (Math.floor(g) > Math.floor(b)) {
+          this.burst(p);
+          const d = drawables(world).find(i => i.plot?.date === p.date);
+          if (d) this.rings.push({ x: d.x, y: d.y, t0: this.now });
+          if (this.mio) this.mio.cheerUntil = this.now + 2.4;
+          this.opts.onStageUp?.(Math.floor(g));
+        }
       }
     }
+    if (this.mio) this.placeMio(this.mio.mode, false);
     if (!prev) this.seedClouds();
     if (!prev) this.reframe(false);
     this.dirty = true;
@@ -164,6 +191,63 @@ export class WorldRenderer {
     this.cache.clear();
     if (this.groundBuf) this.ground = { cv: bufToCanvas(this.groundBuf.buf, night), ox: this.groundBuf.ox, oy: this.groundBuf.oy };
     this.dirty = true;
+  }
+
+  /** Show Mio on this world: wandering the island, or tending the grove. */
+  setCompanion(mode: CompanionMode | null) {
+    if (!mode) {
+      this.mio = null;
+    } else if (!this.mio || this.mio.mode !== mode) {
+      if (mode === 'grove') void loadVfx();
+      this.mio = { mode, x: 0, y: 0, tx: 0, ty: 0, pose: 'idle', facing: 1, until: 0, cheerUntil: 0, next: 'idle' };
+      this.placeMio(mode, true);
+    }
+    this.dirty = true;
+  }
+
+  /** pixelfx frame covering the current world (made on first use). */
+  private ensureVfx() {
+    if (!this.world) return null;
+    if (!vfxMod) {
+      void loadVfx();
+      return null;
+    }
+    const b = this.world.bounds;
+    const x0 = Math.floor(b.x0 - 90);
+    const y0 = Math.floor(b.y0 - 90);
+    const w = Math.ceil(b.x1 - b.x0 + 180);
+    const h = Math.ceil(b.y1 - b.y0 + 120);
+    if (!this.vfx || this.vfx.x0 !== x0 || this.vfx.y0 !== y0 || this.vfx.frame.w !== w || this.vfx.frame.h !== h) {
+      this.vfx = new vfxMod.Vfx(x0, y0, w, h);
+    }
+    return this.vfx;
+  }
+
+  /** A "!" over Mio's head: she has something to tell you. */
+  setCompanionAlert(on: boolean) {
+    this.mioAlert = on;
+    this.dirty = true;
+  }
+
+  private placeMio(mode: CompanionMode, snap: boolean) {
+    if (!this.mio || !this.world) return;
+    if (mode === 'grove') {
+      const d = drawables(this.world).find(i => i.kind === 'tree');
+      if (!d) return;
+      const hx = d.x - 19;
+      const hy = d.y + 5;
+      this.mio.tx = hx;
+      this.mio.ty = hy;
+      if (snap) {
+        this.mio.x = hx;
+        this.mio.y = hy;
+      }
+      this.mio.facing = 1;
+    } else if (snap) {
+      const c = tileCenter(1, 0);
+      this.mio.x = this.mio.tx = c.x;
+      this.mio.y = this.mio.ty = c.y + 2;
+    }
   }
 
   setSelected(date: string | null) {
@@ -312,8 +396,101 @@ export class WorldRenderer {
     }
   }
 
+  /** A handful of leaves flicked out of the crown — one growth step. */
+  private leaves(p: Plot) {
+    const d = this.world ? drawables(this.world).find(i => i.plot?.date === p.date) : null;
+    if (!d) return;
+    const h = 8 + (p.growth ?? p.stage) * 7;
+    for (let k = 0; k < 7; k++) {
+      this.particles.push({
+        x: d.x + (Math.random() - 0.5) * 10,
+        y: d.y - h * (0.5 + Math.random() * 0.5),
+        vx: (Math.random() - 0.5) * 26,
+        vy: -12 - Math.random() * 16,
+        life: 0,
+        max: 0.9 + Math.random() * 0.4,
+        color: k % 2 ? C.LIME : C.LIMEL,
+      });
+    }
+  }
+
+  private updateMio(dt: number, t: number) {
+    const m = this.mio;
+    if (!m || !this.world) return;
+    if (t < m.cheerUntil) {
+      m.pose = 'cheer';
+      return;
+    }
+    const dx = m.tx - m.x;
+    const dy = m.ty - m.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 0.6) {
+      const sp = 15 * dt;
+      m.x += (dx / dist) * Math.min(sp, dist);
+      m.y += (dy / dist) * Math.min(sp, dist);
+      m.pose = 'walk';
+      if (Math.abs(dx) > 0.3) m.facing = dx > 0 ? 1 : -1;
+      return;
+    }
+    if (m.mode === 'grove') {
+      m.facing = 1;
+      if (t > m.until) {
+        // tend the tree: a few seconds of watering, then a quiet moment
+        m.pose = m.pose === 'water' ? 'idle' : 'water';
+        m.until = t + (m.pose === 'water' ? 3.2 : 5 + Math.random() * 4);
+      }
+      if (m.pose === 'water' && Math.random() < dt * 10) this.droplet(m);
+      return;
+    }
+    // island life
+    if (this.night) {
+      const home = tileCenter(1, 0);
+      if (Math.hypot(home.x - m.x, home.y + 2 - m.y) > 1) {
+        m.tx = home.x;
+        m.ty = home.y + 2;
+      } else m.pose = 'sit';
+      return;
+    }
+    if (m.pose === 'water' && t < m.until && Math.random() < dt * 10) this.droplet(m);
+    if (t < m.until) return;
+    if (m.next === 'water') {
+      m.pose = 'water';
+      m.facing = 1;
+      m.until = t + 3;
+      m.next = 'idle';
+      return;
+    }
+    m.pose = 'idle';
+    // pick somewhere to go: often a grown tree to water, sometimes just a stroll
+    const grown = this.world.plots.filter(p => !p.withered && p.stage >= 1 && Math.hypot(p.i, p.j) < 6);
+    if (grown.length && Math.random() < 0.45) {
+      const p = grown[Math.floor(Math.random() * grown.length)];
+      const d = this.items.find(i => i.plot === p);
+      if (d) {
+        m.tx = d.x - 13;
+        m.ty = d.y + 3;
+        m.next = 'water';
+      }
+    } else {
+      const tiles = [...this.world.tiles.entries()].filter(([k, kind]) => kind === 'grass' && Math.hypot(...(k.split(',').map(Number) as [number, number])) < 5);
+      const [k] = tiles[Math.floor(Math.random() * tiles.length)] ?? ['1,0'];
+      const [i, j] = k.split(',').map(Number);
+      const c = tileCenter(i, j);
+      m.tx = c.x + (Math.random() - 0.5) * 10;
+      m.ty = c.y + (Math.random() - 0.5) * 4;
+    }
+    m.until = t + 2 + Math.random() * 4;
+  }
+
+  private droplet(m: Mio) {
+    this.particles.push({ x: m.x + m.facing * 10, y: m.y - 9, vx: m.facing * 8, vy: 4, life: 0, max: 0.6, color: Math.random() > 0.4 ? C.COBL : C.WHITE });
+  }
+
   private tick(dt: number, t: number) {
+    this.now = t;
     const animated = !this.still;
+    if (animated) this.updateMio(dt, t);
+    if (this.vfx?.busy) this.vfx.update(dt);
     if (this.goal) {
       const k = 1 - Math.pow(0.0015, dt);
       this.cam.x += (this.goal.x - this.cam.x) * k;
@@ -375,8 +552,9 @@ export class WorldRenderer {
   }
 
   private treeSprite(p: Plot, sway: -1 | 0 | 1) {
-    const base = `t:${p.species}:${p.stage}:${p.glow}:${p.withered ? 1 : 0}:${p.seed}`;
-    const make = () => drawTree({ species: p.species, stage: p.stage, glow: p.glow, withered: p.withered, seed: p.seed });
+    const g = quantizeGrowth(p.growth ?? p.stage);
+    const base = `t:${p.species}:${g}:${p.glow}:${p.withered ? 1 : 0}:${p.seed}`;
+    const make = () => drawTree({ species: p.species, stage: p.stage, glow: p.glow, withered: p.withered, seed: p.seed, growth: g });
     if (!sway) return this.sprite(base, make);
     return this.sprite(`${base}:${sway}`, () => swayFrame(this.sprite(base, make).buf, sway));
   }
@@ -432,6 +610,12 @@ export class WorldRenderer {
     if (!this.world || !this.ground) return;
 
     const oy = ty + bob * z;
+    const drawFx = (layer: 'back' | 'front') => {
+      const v = this.vfx;
+      const cv = v?.busy ? v.render(layer) : null;
+      if (v && cv) ctx.drawImage(cv, v.x0 * z + tx, v.y0 * z + oy, cv.width * z, cv.height * z);
+    };
+    drawFx('back');
     const g = this.ground;
     ctx.drawImage(g.cv, g.ox * z + tx, g.oy * z + oy, g.cv.width * z, g.cv.height * z);
 
@@ -446,8 +630,13 @@ export class WorldRenderer {
     const sel = this.selected ? this.world.plots.find(p => p.date === this.selected) : null;
     if (sel) ring(sel, C.INK);
 
-    // objects, back to front
+    // objects, back to front (Mio slots in by depth)
+    let mioDrawn = !this.mio;
     for (const d of this.items) {
+      if (!mioDrawn && d.y > this.mio!.y) {
+        this.drawMio(t, tx, oy);
+        mioDrawn = true;
+      }
       if (d.kind === 'tree' && d.plot) {
         const p = d.plot;
         let sway: -1 | 0 | 1 = 0;
@@ -457,7 +646,9 @@ export class WorldRenderer {
           sway = f === 1 ? 1 : f === 3 ? -1 : 0;
         }
         const s = this.treeSprite(p, sway);
-        this.blit(s, d.x - s.buf.ax, d.y - s.buf.ay, tx, oy);
+        const popAge = t - (this.pops.get(p.date) ?? -9);
+        const lift = popAge < 0.09 ? 2 : popAge < 0.18 ? 1 : 0;
+        this.blit(s, d.x - s.buf.ax, d.y - s.buf.ay - lift, tx, oy);
         if (p.glow >= 3 && p.stage >= 2 && !p.withered && !this.still) this.drawSparkles(p, s, d, t, tx, oy);
       } else if (d.prop) {
         const pr = d.prop;
@@ -470,6 +661,20 @@ export class WorldRenderer {
           const bf = this.sprite(`bf:${Math.floor(t * 6) % 2}`, () => drawButterfly((Math.floor(t * 6) % 2) as 0 | 1));
           this.blit(bf, fx, fy, tx, oy);
         }
+      }
+    }
+
+    if (!mioDrawn) this.drawMio(t, tx, oy);
+
+    // stage-up rings spreading over the ground
+    this.rings = this.rings.filter(r => t - r.t0 < 0.8);
+    ctx.fillStyle = pal[C.WHITE];
+    for (const r of this.rings) {
+      const rad = 6 + (t - r.t0) * 70;
+      const n = Math.round(rad * 1.4);
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2;
+        ctx.fillRect(Math.round(r.x + Math.cos(a) * rad) * z + tx, Math.round(r.y + Math.sin(a) * rad * 0.5) * z + oy, z, z);
       }
     }
 
@@ -497,6 +702,8 @@ export class WorldRenderer {
       ctx.fillStyle = pal[p.color];
       ctx.fillRect(Math.round(p.x) * z + tx, Math.round(p.y) * z + oy, z, z);
     }
+    drawFx('front');
+
     // fireflies at night
     if (this.night && !this.still) {
       ctx.fillStyle = pal[C.LIMEL];
@@ -513,6 +720,38 @@ export class WorldRenderer {
       const f = (Math.floor(t * 5) % 2) as 0 | 1;
       const s = this.sprite(`bird:${f}`, () => drawBird(f));
       for (let k = 0; k < this.birds.n; k++) this.blit(s, this.birds.x - k * 9, this.birds.y + (k % 2) * 5 + k * 2, tx, ty);
+    }
+  }
+
+  private mioSprite(t: number) {
+    const m = this.mio!;
+    const walking = m.pose === 'walk';
+    const frame = ((walking ? Math.floor(t * 5) : m.pose === 'cheer' ? Math.floor(t * 6) : m.pose === 'sit' ? Math.floor(t * 0.7) : Math.floor(t * 1.6)) % 2) as 0 | 1;
+    const key = `mio:${m.pose}:${frame}:${m.facing}`;
+    return this.sprite(key, () => (m.facing < 0 ? flipX(drawMio(m.pose, frame)) : drawMio(m.pose, frame)));
+  }
+
+  private drawMio(t: number, tx: number, oy: number) {
+    const m = this.mio!;
+    const s = this.mioSprite(t);
+    const jump = m.pose === 'cheer' ? Math.round(Math.abs(Math.sin(t * 9)) * 3) : 0;
+    this.blit(s, m.x - s.buf.ax, m.y - s.buf.ay - jump, tx, oy);
+    if (m.pose === 'sit' && !this.still) {
+      // z z z
+      const ph = (t * 0.8) % 1;
+      this.ctx.fillStyle = (this.night ? PAL_NIGHT : PAL_DAY)[C.PAPER];
+      const zx = m.x + 5 + ph * 4;
+      const zy = m.y - 22 - ph * 8;
+      for (const [a, b] of [[0, 0], [1, 0], [2, 0], [1, 1], [0, 2], [1, 2], [2, 2]]) this.ctx.fillRect(Math.round(zx + a) * this.cam.z + tx, Math.round(zy + b) * this.cam.z + oy, this.cam.z, this.cam.z);
+    }
+    if (this.mioAlert) {
+      const b = this.sprite('alert', () => {
+        const a = new Buf(7, 10);
+        a.pattern(['aaaaa', 'abbba', 'abiba', 'abiba', 'abbba', 'abiba', 'aaaaa', '.aa..', '.a...'], 1, 0, { a: C.INK, b: C.LIME, i: C.INK });
+        return a;
+      });
+      const bob = this.still ? 0 : Math.round(Math.sin(t * 5));
+      this.blit(b, m.x - 3, m.y - 34 + bob - jump, tx, oy);
     }
   }
 
@@ -550,6 +789,10 @@ export class WorldRenderer {
   hitTest(clientX: number, clientY: number): Hit | null {
     if (!this.world) return null;
     const { x, y } = this.toArt(clientX, clientY);
+    if (this.mio) {
+      const m = this.mio;
+      if (x > m.x - 8 && x < m.x + 8 && y > m.y - 26 && y < m.y + 2) return { companion: true };
+    }
     for (let k = this.items.length - 1; k >= 0; k--) {
       const d = this.items[k];
       if (d.kind !== 'tree' || !d.plot) {
@@ -622,7 +865,7 @@ export class WorldRenderer {
           this.hover = hit;
           this.dirty = true;
         }
-        c.style.cursor = hit?.plot ? 'pointer' : 'grab';
+        c.style.cursor = hit?.plot || hit?.companion ? 'pointer' : 'grab';
         const r = c.getBoundingClientRect();
         this.opts.onHover?.(hit, hit ? { x: e.clientX - r.left, y: e.clientY - r.top } : null);
       }
@@ -634,7 +877,8 @@ export class WorldRenderer {
       if (this.pointers.size === 0) {
         if (this.drag && !wasDrag) {
           const hit = this.hitTest(e.clientX, e.clientY);
-          this.opts.onSelect?.(hit?.plot ?? null);
+          if (hit?.companion) this.opts.onCompanion?.();
+          else this.opts.onSelect?.(hit?.plot ?? null);
           if (hit?.landmark) {
             const r = c.getBoundingClientRect();
             this.opts.onHover?.(hit, { x: e.clientX - r.left, y: e.clientY - r.top });

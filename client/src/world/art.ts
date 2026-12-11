@@ -38,6 +38,7 @@ export const C = {
   PINE: 14,
   SKY: 15, // background cobalt (separate slot so night can darken it alone)
   GRID: 16, // background grid lines
+  ROSE: 17, // fluorescent pink riso ink — only for Mio (blush, scarf)
 } as const;
 
 /** Day palette — index → hex. Index 0 is transparent. */
@@ -59,6 +60,7 @@ export const PAL_DAY: readonly string[] = [
   '#0C4A44', // PINE
   '#2244F2', // SKY
   '#7FEA45', // GRID
+  '#FF6FA6', // ROSE
 ];
 
 /** Night palette — same art, moonlit. */
@@ -80,6 +82,7 @@ export const PAL_NIGHT: readonly string[] = [
   '#06302E',
   '#0E1B78',
   '#2E46C9',
+  '#D9558C',
 ];
 
 // ── Buffer ───────────────────────────────────────────────────────────────────
@@ -265,6 +268,8 @@ export interface TreeOpts {
   glow?: number;
   withered?: boolean;
   seed?: number;
+  /** Continuous growth 0–4 (overrides stage for drawing). */
+  growth?: number;
 }
 
 // Sprite frame shared by every tree, so they line up on tiles.
@@ -289,13 +294,13 @@ interface Clump {
 /** Leaf-clump canopy inside an ellipse. Returns which pixels are leaves. */
 function canopy(
   b: Buf,
-  o: { cx: number; cy: number; rx: number; ry: number; clumpR: number; count: number; colors: readonly number[]; rand: () => number; flatBottom?: number }
+  o: { cx: number; cy: number; rx: number; ry: number; clumpR: number; count: number; colors: readonly number[]; rand: () => number; flatBottom?: number; preset?: Clump[] }
 ) {
   const { cx, cy, rx, ry, clumpR, count, colors, rand } = o;
   const flat = o.flatBottom ?? 0.5;
-  const clumps: Clump[] = [];
+  const clumps: Clump[] = o.preset ? [...o.preset] : [];
   let guard = 0;
-  while (clumps.length < count && guard++ < 8000) {
+  while (!o.preset && clumps.length < count && guard++ < 8000) {
     const a = rand() * Math.PI * 2;
     const rr = Math.sqrt(rand());
     const x = cx + Math.cos(a) * rx * rr;
@@ -391,16 +396,6 @@ function line(b: Buf, x0: number, y0: number, x1: number, y1: number, c: number)
   for (let i = 0; i <= n; i++) b.set(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, c);
 }
 
-function sprout(b: Buf, glow: number) {
-  const leaf = glow >= 3 ? BLOOM : LEAF;
-  b.rect(AX, AY - 6, 1, 6, C.LIMED);
-  b.set(AX, AY - 7, C.LIME);
-  b.pattern(['..##', '.###', '####', '##..'], AX - 4, AY - 10, { '#': leaf[3] });
-  b.pattern(['##..', '###.', '####', '..##'], AX + 1, AY - 9, { '#': leaf[2] });
-  b.set(AX - 3, AY - 9, leaf[4]);
-  b.set(AX - 2, AY - 10, leaf[4]);
-}
-
 function seed(b: Buf) {
   // soil mound with a seed peeking out
   b.pattern(['..aaaa..', '.abbbba.', 'abbbbbba'], AX - 4, AY - 2, { a: C.PAPER2, b: C.PAPER3 });
@@ -431,17 +426,65 @@ function dead(b: Buf, stage: number, rand: () => number) {
   for (let i = 0; i < 2 + stage; i++) b.set(AX - 6 + Math.floor(rand() * 13), AY - Math.floor(rand() * 2), rand() > 0.5 ? C.PAPER3 : C.PAPER2);
 }
 
-// Size table per stage for the leafy species.
-const ROUND = [
-  null,
-  null,
-  { trunk: 9, w0: 2, w1: 1, rx: 6.5, ry: 5.5, clumpR: 3.2, count: 5 },
-  { trunk: 13, w0: 3, w1: 2, rx: 9.5, ry: 8, clumpR: 3.8, count: 9 },
-  { trunk: 17, w0: 4, w1: 3, rx: 14, ry: 11.5, clumpR: 4.4, count: 16 },
+// ── Continuous growth ───────────────────────────────────────────────────────
+// Growth g runs 0 → 4 (seed, sprout, sapling, young, full). Every visual
+// parameter is interpolated between keyframes, and the crown's leaf clumps
+// come from one fixed, per-tree list (inner clumps first), so a tree grows
+// by swelling and adding clumps — never by jumping to a new random shape.
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** Piecewise-linear interpolation of numeric records over g. */
+function keyed<T extends Record<string, number>>(keys: [number, T][], g: number): T {
+  if (g <= keys[0][0]) return keys[0][1];
+  for (let k = 1; k < keys.length; k++) {
+    const [g1, b] = keys[k];
+    const [g0, a] = keys[k - 1];
+    if (g <= g1) {
+      const t = (g - g0) / (g1 - g0);
+      const out = {} as Record<string, number>;
+      for (const key of Object.keys(a)) out[key] = lerp(a[key], b[key], t);
+      return out as T;
+    }
+  }
+  return keys[keys.length - 1][1];
+}
+
+/** Where the sprout ends and the young tree begins. */
+const TREE_FROM = 1.55;
+
+const ROUND_KEYS: [number, { trunk: number; w0: number; w1: number; rx: number; ry: number; clumpR: number; count: number }][] = [
+  [TREE_FROM, { trunk: 5, w0: 1, w1: 1, rx: 3.6, ry: 3.1, clumpR: 2.4, count: 2 }],
+  [2, { trunk: 8, w0: 2, w1: 1, rx: 6, ry: 5.2, clumpR: 3.1, count: 5 }],
+  [3, { trunk: 13, w0: 3, w1: 2, rx: 9.5, ry: 8, clumpR: 3.8, count: 9 }],
+  [4, { trunk: 17, w0: 4, w1: 3, rx: 14, ry: 11.5, clumpR: 4.4, count: 16 }],
 ];
 
-function roundTree(b: Buf, stage: number, colors: readonly number[], rand: () => number, kind: 'oak' | 'maple' | 'birch') {
-  const s = ROUND[stage]!;
+/** Fixed clump layout for one tree, in unit coordinates, inner clumps first. */
+const presets = new Map<number, Clump[]>();
+function clumpPreset(seedN: number, flat: number): Clump[] {
+  const k = seedN * 10 + Math.round(flat * 10);
+  let p = presets.get(k);
+  if (p) return p;
+  const rand = mulberry32(seedN * 977 + 13);
+  p = [];
+  let guard = 0;
+  while (p.length < 20 && guard++ < 6000) {
+    const a = rand() * Math.PI * 2;
+    const rr = Math.sqrt(rand());
+    const x = Math.cos(a) * rr;
+    const y = Math.sin(a) * rr;
+    if (y > flat) continue;
+    if (p.some(c => Math.hypot(c.x - x, c.y - y) < 0.34)) continue;
+    p.push({ x, y, r: 0.85 + rand() * 0.3 });
+  }
+  p.sort((a, b) => Math.hypot(a.x, a.y * 1.2) - Math.hypot(b.x, b.y * 1.2));
+  presets.set(k, p);
+  return p;
+}
+
+function roundTree(b: Buf, g: number, colors: readonly number[], seedN: number, kind: 'oak' | 'maple' | 'birch') {
+  const s = keyed(ROUND_KEYS, g);
   const rx = kind === 'birch' ? s.rx * 0.7 : kind === 'maple' ? s.rx * 0.92 : s.rx;
   const ry = kind === 'birch' ? s.ry * 1.25 : kind === 'maple' ? s.ry * 1.02 : s.ry;
   const cy = AY - s.trunk - ry * 0.55;
@@ -450,60 +493,62 @@ function roundTree(b: Buf, stage: number, colors: readonly number[], rand: () =>
     x: AX,
     base: AY,
     top: Math.round(cy),
-    w0: kind === 'birch' ? Math.max(2, s.w0 - 1) : s.w0,
-    w1: kind === 'birch' ? Math.max(1, s.w1 - 1) : s.w1,
+    w0: Math.round(kind === 'birch' ? Math.max(1, s.w0 - 1) : s.w0),
+    w1: Math.round(kind === 'birch' ? Math.max(1, s.w1 - 1) : s.w1),
     colors: kind === 'birch' ? BIRCH : BARK,
     birch: kind === 'birch',
   });
-  if (stage >= 3 && kind !== 'birch') {
+  if (g >= 2.6 && kind !== 'birch') {
     const y = Math.round(crownBottom) + 1;
-    line(b, AX - 1, y, AX - 4, y - 3, BARK[2]);
-    line(b, AX + 1, y, AX + 4, y - 3, BARK[1]);
+    const len = Math.round(lerp(2, 3, Math.min(1, (g - 2.6) / 1.4)));
+    line(b, AX - 1, y, AX - 1 - len, y - len, BARK[2]);
+    line(b, AX + 1, y, AX + 1 + len, y - len, BARK[1]);
   }
-  const { isLeaf } = canopy(b, {
-    cx: AX + 0.5,
-    cy,
-    rx,
-    ry,
-    clumpR: kind === 'maple' ? s.clumpR * 1.25 : s.clumpR,
-    count: kind === 'maple' ? Math.ceil(s.count * 0.7) : s.count,
-    colors,
-    rand,
-    flatBottom: kind === 'maple' ? 0.6 : 0.45,
-  });
-  // The crown shades the top of the trunk.
+  const flat = kind === 'maple' ? 0.6 : 0.45;
+  const count = Math.max(1, Math.round(kind === 'maple' ? s.count * 0.7 : s.count));
+  const clumpR = kind === 'maple' ? s.clumpR * 1.25 : s.clumpR;
+  const preset = clumpPreset(seedN, flat)
+    .slice(0, count)
+    .map(c => ({ x: AX + 0.5 + c.x * rx, y: cy + c.y * ry, r: clumpR * c.r }));
+  const { isLeaf } = canopy(b, { cx: AX + 0.5, cy, rx, ry, clumpR, count, colors, rand: mulberry32(seedN), flatBottom: flat, preset });
   for (let x = AX - 4; x <= AX + 4; x++)
     for (let y = Math.round(crownBottom) - 2; y < AY - 1; y++) {
       if (isLeaf(x, y)) continue;
       if (isLeaf(x, y - 1) && b.get(x, y)) b.set(x, y, kind === 'birch' ? C.PAPER3 : C.INK);
     }
-  return { isLeaf, cy, rx, ry };
+  return { isLeaf };
 }
 
-function pineTree(b: Buf, stage: number, colors: readonly number[]) {
-  const tiers = [0, 0, 3, 4, 6][stage];
-  const height = [0, 0, 16, 26, 40][stage];
-  const width = [0, 0, 7, 10, 14][stage];
-  trunk(b, { x: AX, base: AY, top: AY - 5, w0: Math.max(2, stage - 1), w1: Math.max(2, stage - 1), colors: BARK });
+const PINE_KEYS: [number, { tiers: number; height: number; width: number; trunkW: number }][] = [
+  [TREE_FROM, { tiers: 2, height: 9, width: 4, trunkW: 1 }],
+  [2, { tiers: 3, height: 16, width: 7, trunkW: 2 }],
+  [3, { tiers: 4, height: 26, width: 10, trunkW: 2 }],
+  [4, { tiers: 6, height: 40, width: 14, trunkW: 3 }],
+];
+
+function pineTree(b: Buf, g: number, colors: readonly number[]) {
+  const s = keyed(PINE_KEYS, g);
+  const tiers = Math.round(s.tiers);
+  const height = Math.round(s.height);
+  const width = s.width;
+  trunk(b, { x: AX, base: AY, top: AY - 5, w0: Math.round(s.trunkW), w1: Math.round(s.trunkW), colors: BARK });
   const top = AY - 3 - height;
   for (let t = 0; t < tiers; t++) {
-    const u = t / Math.max(1, tiers - 1); // 0 = top tier
+    const u = t / Math.max(1, tiers - 1);
     const tierTop = Math.round(top + (height - 6) * (t / tiers) * 0.95);
-    const tierH = Math.round(6 + u * (height / tiers) * 0.9);
+    const tierH = Math.max(3, Math.round(Math.min(6, height * 0.4) + u * (height / tiers) * 0.9));
     const half = Math.round(2 + u * width);
     for (let y = 0; y <= tierH; y++) {
       const yy = tierTop + y;
       const hw = Math.round((half * (y + 1)) / (tierH + 1));
       for (let x = -hw; x <= hw; x++) {
-        // droopy hem: edges sag one pixel
         const edge = Math.abs(x) >= hw - 1;
-        const lx = (x + hw) / (2 * hw + 1); // 0 left → 1 right
+        const lx = (x + hw) / (2 * hw + 1);
         let v = 0.85 - lx * 0.55 - (y / tierH) * 0.35;
         if (y === tierH || (edge && y >= tierH - 1)) v -= 0.3;
         b.set(AX + x, yy + (edge && y === tierH ? 1 : 0), ramp(colors, v, AX + x, yy, 0.1));
       }
     }
-    // highlight needles along the left slope
     for (let y = 1; y < tierH; y += 2) {
       const hw = Math.round((half * (y + 1)) / (tierH + 1));
       b.set(AX - hw + 1, tierTop + y, colors[4]);
@@ -512,42 +557,74 @@ function pineTree(b: Buf, stage: number, colors: readonly number[]) {
   b.set(AX, top - 1, colors[3]);
 }
 
-function palmTree(b: Buf, stage: number, colors: readonly number[]) {
-  const h = [0, 0, 12, 20, 29][stage];
-  const lean = [0, 0, 2, 4, 6][stage];
-  // segmented trunk: paper rings with grooves, leaning into the light
+const PALM_KEYS: [number, { h: number; lean: number; len: number; fronds: number }][] = [
+  [TREE_FROM, { h: 5, lean: 1, len: 4, fronds: 4 }],
+  [2, { h: 12, lean: 2, len: 7, fronds: 5 }],
+  [3, { h: 20, lean: 4, len: 11, fronds: 7 }],
+  [4, { h: 29, lean: 6, len: 14, fronds: 9 }],
+];
+
+function palmTree(b: Buf, g: number, colors: readonly number[]) {
+  const s = keyed(PALM_KEYS, g);
+  const h = Math.round(s.h);
+  const lean = s.lean;
   for (let i = 0; i <= h; i++) {
     const t = i / h;
     const x = Math.round(AX + lean * t * t);
-    const w = stage >= 4 ? 3 : 2;
+    const w = g >= 3.6 ? 3 : 2;
     for (let k = 0; k < w; k++) b.set(x - 1 + k, AY - i, i % 3 === 0 ? C.PAPER3 : k === 0 ? C.PAPER : k === w - 1 ? C.PAPER3 : C.PAPER2);
   }
   const tx = Math.round(AX + lean);
   const ty = AY - h - 1;
-  const len = [0, 0, 7, 11, 14][stage];
-  // fronds: [angle°, length factor, lit]; back ones first so front ones overlap
+  const len = s.len;
   const fronds: [number, number, boolean][] = [
     [-150, 0.8, true], [-30, 0.8, false], [-110, 0.7, true], [-70, 0.7, false],
     [180, 1, true], [0, 1, false], [150, 0.95, true], [30, 0.95, false], [100, 0.6, true],
   ];
-  for (const [deg, lf, lit] of fronds.slice(0, stage >= 4 ? 9 : stage >= 3 ? 7 : 5)) {
+  for (const [deg, lf, lit] of fronds.slice(0, Math.round(s.fronds))) {
     const a = (deg * Math.PI) / 180;
     const L = len * lf;
-    for (let s = 0; s <= L; s += 0.5) {
-      const t = s / L;
-      const x = tx + Math.cos(a) * s * 1.15;
-      const y = ty + Math.sin(a) * s * 0.6 + t * t * L * 0.5; // droops toward the tip
+    for (let st = 0; st <= L; st += 0.5) {
+      const t = st / L;
+      const x = tx + Math.cos(a) * st * 1.15;
+      const y = ty + Math.sin(a) * st * 0.6 + t * t * L * 0.5;
       b.set(x, y, colors[lit ? 3 : 2]);
-      // leaflets fan down from the spine, longest mid-frond
-      const leaf = Math.round(Math.sin(Math.PI * Math.min(1, t * 1.1)) * 3);
+      const leaf = Math.round(Math.sin(Math.PI * Math.min(1, t * 1.1)) * Math.min(3, len / 4));
       for (let k = 1; k <= leaf; k++) b.set(x + (Math.cos(a) > 0 ? 1 : -1) * (k > 2 ? 1 : 0), y + k, colors[k === leaf ? (lit ? 2 : 1) : lit ? 3 : 2]);
       if (t < 0.6 && lit) b.set(x, y - 1, colors[4]);
     }
   }
-  if (stage >= 3) {
+  if (g >= 3) {
     b.pattern(['ab', 'bc'], tx - 2, ty + 1, { a: C.PAPER, b: C.PAPER2, c: C.PAPER3 });
     b.pattern(['ab', 'bc'], tx + 1, ty + 2, { a: C.PAPER, b: C.PAPER2, c: C.PAPER3 });
   }
+}
+
+/** Seed in its mound (g < 0.3), then a shoot that rises and unfurls two leaves. */
+function seedling(b: Buf, g: number, glow: number) {
+  if (g < 0.3) {
+    seed(b);
+    return;
+  }
+  const leaf = glow >= 3 ? BLOOM : LEAF;
+  const t = Math.min(1, (g - 0.3) / (TREE_FROM - 0.3)); // 0 → 1 across the sprout phase
+  const stem = Math.round(lerp(2, 9, t));
+  b.pattern(['..aa..', '.abba.'], AX - 3, AY - 1, { a: C.PAPER2, b: C.PAPER3 }); // disturbed soil
+  b.rect(AX, AY - stem, 1, stem, C.LIMED);
+  b.set(AX, AY - stem - 1, C.LIME);
+  if (t > 0.15) {
+    const big = t > 0.55;
+    if (big) {
+      b.pattern(['..##', '.###', '####', '##..'], AX - 4, AY - stem - 4, { '#': leaf[3] });
+      b.pattern(['##..', '###.', '####', '..##'], AX + 1, AY - stem - 3, { '#': leaf[2] });
+      b.set(AX - 3, AY - stem - 3, leaf[4]);
+      b.set(AX - 2, AY - stem - 4, leaf[4]);
+    } else {
+      b.pattern(['.#', '##'], AX - 2, AY - stem - 2, { '#': leaf[3] });
+      b.pattern(['#.', '##'], AX + 1, AY - stem - 1, { '#': leaf[2] });
+    }
+  }
+  if (t > 0.85) b.set(AX, AY - stem - 2, leaf[4]); // a third leaf budding at the tip
 }
 
 /** Blossoms scattered over a leafy crown (glow 3). */
@@ -570,30 +647,33 @@ function blossoms(b: Buf, isLeaf: (x: number, y: number) => boolean, rand: () =>
   }
 }
 
+/** Growth values are drawn in 1/16 steps — fine enough to feel continuous, few enough to cache. */
+export const GROWTH_STEPS = 16;
+export const quantizeGrowth = (g: number) => Math.round(Math.max(0, Math.min(4, g)) * GROWTH_STEPS) / GROWTH_STEPS;
+
 /** Build one tree sprite. Anchor (ax, ay) is the ground point under the trunk. */
 export function drawTree(o: TreeOpts): Buf {
   const b = new Buf(TREE_W, TREE_H);
   b.ax = AX;
   b.ay = AY;
-  const stage = Math.max(0, Math.min(4, Math.floor(o.stage)));
+  const g = quantizeGrowth(o.growth ?? o.stage);
+  const stage = Math.floor(g);
   const glow = o.glow ?? 0;
-  const rand = mulberry32((o.seed ?? 7) * 131 + stage * 17 + SPECIES.indexOf(o.species) * 7);
+  const seedN = (o.seed ?? 7) * 131 + SPECIES.indexOf(o.species) * 7;
 
   if (o.withered) {
-    dead(b, Math.max(1, stage), rand);
-  } else if (stage === 0) {
-    seed(b);
-  } else if (stage === 1) {
-    sprout(b, glow);
+    dead(b, Math.max(1, stage), mulberry32(seedN + stage * 17));
+  } else if (g < TREE_FROM) {
+    seedling(b, g, glow);
   } else {
-    const spirit = glow >= 4 && stage >= 3; // full bloom: the crown turns to blossom
+    const spirit = glow >= 4 && g >= 3; // full bloom: the crown turns to blossom
     if (o.species === 'pine') {
-      pineTree(b, stage, spirit ? BLOOM : LEAF_PINE);
+      pineTree(b, g, spirit ? BLOOM : LEAF_PINE);
     } else if (o.species === 'palm') {
-      palmTree(b, stage, spirit ? BLOOM : LEAF);
+      palmTree(b, g, spirit ? BLOOM : LEAF);
     } else {
-      const { isLeaf } = roundTree(b, stage, spirit ? BLOOM : LEAF, rand, o.species);
-      if (glow === 3 || (glow >= 3 && stage === 2)) blossoms(b, isLeaf, rand, stage * 2 + 1);
+      const { isLeaf } = roundTree(b, g, spirit ? BLOOM : LEAF, seedN, o.species);
+      if (glow === 3 || (glow >= 3 && g < 3)) blossoms(b, isLeaf, mulberry32(seedN + 3), Math.round(g * 2) + 1);
     }
   }
   cleanOrphans(b, [C.WHITE, C.PAPER, C.LIMEL, C.PAPER2, C.PAPER3, C.INK]);
@@ -872,6 +952,268 @@ export function drawSparkle(frame: number): Buf {
 export function drawMarker(): Buf {
   const b = new Buf(11, 12);
   b.pattern(['aaaaaaaaa', 'abbbbbbbc', 'abbbbbbbc', '.cbbbbbc.', '..cbbbc..', '...cbc...', '....c....'], 1, 1, { a: C.LIMEL, b: C.LIME, c: C.LIMED });
+  outline(b);
+  return b;
+}
+
+// ── Mio ──────────────────────────────────────────────────────────────────────
+// The girl who lives on the island. Chibi sprite for the world (16×24) and a
+// bust portrait for dialogue (56×56). Drawn from shapes + small hand patterns,
+// then outlined, so she sits in the same style as the trees.
+
+export type MioPose = 'idle' | 'walk' | 'water' | 'cheer' | 'sit' | 'wave';
+export type MioFace = 'smile' | 'joy' | 'calm' | 'sad' | 'surprised' | 'determined';
+
+function ellipse(b: Buf, cx: number, cy: number, rx: number, ry: number, c: number | ((x: number, y: number, dx: number, dy: number) => number | 0)) {
+  for (let y = Math.floor(cy - ry - 1); y <= Math.ceil(cy + ry + 1); y++)
+    for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x++) {
+      const dx = (x + 0.5 - cx) / rx;
+      const dy = (y + 0.5 - cy) / ry;
+      if (dx * dx + dy * dy > 1) continue;
+      const col = typeof c === 'number' ? c : c(x, y, dx, dy);
+      if (col) b.set(x, y, col);
+    }
+}
+
+/**
+ * In-world chibi, three-quarter view facing right (flip for left). 18×27,
+ * anchor at her feet. Head ~45% of her height, three tones per material,
+ * a hair "angel ring" highlight, an ahoge, and eyes with a glint — the
+ * conventions of handheld-RPG overworld sprites, in this palette.
+ */
+export function drawMio(pose: MioPose, frame: 0 | 1 = 0): Buf {
+  const b = new Buf(18, 27);
+  const cx = 9;
+  const sit = pose === 'sit';
+  const bob = (pose === 'idle' || sit) && frame ? 1 : 0;
+  const hy = 9 + bob + (sit ? 3 : 0); // head centre
+  const by = 16 + bob + (sit ? 3 : 0); // shoulders
+
+  // ── legs & boots
+  if (sit) {
+    b.rect(cx - 4, 25, 3, 1, C.COBDD);
+    b.rect(cx + 1, 25, 3, 1, C.COBDD);
+    b.set(cx - 4, 25, C.COBD);
+  } else {
+    const step = pose === 'walk' ? (frame ? 1 : -1) : 0;
+    const leg = (x: number, lift: number) => {
+      b.rect(x, 23 - lift, 2, 2, C.PAPER2); // socks
+      b.rect(x, 25 - lift, 2, 1, C.COBDD); // boot
+      b.set(x, 25 - lift, C.COBD);
+    };
+    leg(cx - 3 + (step < 0 ? -1 : 0), Math.max(0, step));
+    leg(cx + 1 + (step > 0 ? 1 : 0), Math.max(0, -step));
+  }
+
+  // ── dress under the cape (paper), then the cape (lime, lit top-left)
+  for (let y = by + 2; y <= by + 7; y++) for (let x = cx - 1; x <= cx; x++) b.set(x, y, x === cx || y === by + 7 ? C.PAPER2 : C.PAPER);
+  for (let y = by; y <= by + 7; y++) {
+    const t = (y - by) / 7;
+    const half = Math.round(3 + t * 3.2);
+    for (let x = cx - half; x <= cx + half - 1; x++) {
+      if (x >= cx - 1 && x <= cx && y > by + 1) continue; // open front shows the dress
+      const u = (x - (cx - half)) / (2 * half - 1); // 0 left .. 1 right
+      let c: number = u > 0.72 ? C.LIMED : C.LIME;
+      if (u < 0.2 && y < by + 5) c = C.LIMEL;
+      if (y === by + 7) c = u > 0.6 ? C.TEAL : C.LIMED; // hem
+      if (u > 0.9 && y > by + 4) c = C.TEAL;
+      b.set(x, y, c);
+    }
+  }
+  // cape seam lines (selective dark, not black)
+  b.set(cx - 3, by + 3, C.LIMED); b.set(cx + 2, by + 3, C.TEAL);
+
+  // ── arms
+  const hand = (x: number, y: number) => b.set(x, y, C.PAPER);
+  const sleeve = (x: number, y: number, c: number = C.LIME) => b.set(x, y, c);
+  if (pose === 'cheer') {
+    sleeve(cx - 5, by - 1); sleeve(cx - 6, by - 2); hand(cx - 6, by - 3); hand(cx - 6, by - 4);
+    sleeve(cx + 4, by - 1, C.LIMED); sleeve(cx + 5, by - 2, C.LIMED); hand(cx + 5, by - 3); hand(cx + 5, by - 4);
+  } else if (pose === 'wave') {
+    sleeve(cx + 4, by, C.LIMED); sleeve(cx + 5, by - 1, C.LIMED); hand(cx + 5 + frame, by - 2); hand(cx + 5 + frame, by - 3);
+    sleeve(cx - 5, by + 3); hand(cx - 5, by + 5);
+  } else if (pose === 'water') {
+    sleeve(cx + 4, by + 2, C.LIMED); hand(cx + 5, by + 3);
+    // watering can (cobalt tin with a paper handle), tipped on frame 1
+    b.pattern(
+      frame ? ['.pp...', 'p..p..', 'kKKKk.', 'KkKKKK', '.KKKk.'] : ['.pp...', 'p..p..', 'kKKKkK', 'KkKKk.', '.KKK..'],
+      cx + 5,
+      by + 1,
+      { p: C.PAPER, k: C.COBL, K: C.COB }
+    );
+    sleeve(cx - 5, by + 3); hand(cx - 5, by + 5);
+  } else {
+    sleeve(cx - 5, by + 2); sleeve(cx - 5, by + 3); hand(cx - 5, by + 4);
+    sleeve(cx + 4, by + 2, C.LIMED); sleeve(cx + 4, by + 3, C.LIMED); hand(cx + 4, by + 4);
+  }
+
+  // ── scarf (rose) with a knot and a tail that flutters
+  b.rect(cx - 3, by, 6, 1, C.ROSE);
+  b.rect(cx - 2, by + 1, 4, 1, C.ROSE);
+  b.set(cx + 2, by + 1, C.COBD);
+  b.set(cx + 3 + (pose === 'walk' ? frame : 0), by + 2, C.ROSE);
+  b.set(cx + 3 + (pose === 'walk' ? frame : 0), by + 3, C.ROSE);
+
+  // ── head: hair mass (3 tones), then the face
+  ellipse(b, cx, hy - 0.5, 6.6, 6.4, (_x, _y, dx, dy) => (dx > 0.55 || dy > 0.5 ? C.COBDD : C.COBD));
+  // face: wide cheeks, small chin
+  for (let y = hy - 2; y <= hy + 5; y++) {
+    const w = y <= hy + 2 ? 4 : y === hy + 3 ? 3 : y === hy + 4 ? 3 : 2;
+    for (let x = cx - w; x <= cx + w - 1; x++) b.set(x, y, x >= cx + w - 1 || y === hy - 2 ? C.PAPER2 : C.PAPER);
+  }
+  // bangs: three clumps with points, a darker inner edge
+  const fringe = [[-5, 2], [-4, 4], [-3, 3], [-2, 2], [-1, 4], [0, 3], [1, 2], [2, 3], [3, 2], [4, 1]];
+  for (const [x, len] of fringe) for (let k = 0; k < len; k++) b.set(cx + x, hy - 3 + k, k === len - 1 ? C.COBDD : C.COBD);
+  // side locks down past the jaw
+  for (let k = 0; k < 6; k++) {
+    b.set(cx - 6, hy + k - 1, k > 3 ? C.COBDD : C.COBD);
+    b.set(cx - 5, hy + k, C.COBD);
+    b.set(cx + 5, hy + k - 1, C.COBDD);
+  }
+  // angel-ring highlight across the crown
+  for (const [x, y, c] of [[-4, -4, C.COB], [-3, -5, C.COB], [-2, -5, C.COBL], [-1, -5, C.COBL], [0, -5, C.COB], [1, -5, C.COB], [2, -4, C.COB]] as [number, number, number][])
+    b.set(cx + x, hy + y, c);
+  // ahoge
+  b.set(cx, hy - 7, C.COBD); b.set(cx + 1, hy - 8, C.COBD); b.set(cx + 2, hy - 8, C.COB);
+  // leaf clip
+  b.set(cx + 4, hy - 4, C.LIME); b.set(cx + 5, hy - 5, C.LIMEL); b.set(cx + 5, hy - 4, C.LIMED);
+
+  // ── face details
+  const ey = hy;
+  if ((sit && frame) || pose === 'cheer') {
+    // closed: happy arcs (cheer) or sleepy lines (sit)
+    if (pose === 'cheer') {
+      b.set(cx - 3, ey + 1, C.INK); b.set(cx - 2, ey, C.INK); b.set(cx - 1, ey + 1, C.INK);
+      b.set(cx + 1, ey + 1, C.INK); b.set(cx + 2, ey, C.INK); b.set(cx + 3, ey + 1, C.INK);
+    } else {
+      b.rect(cx - 3, ey + 1, 2, 1, C.INK); b.rect(cx + 1, ey + 1, 2, 1, C.INK);
+    }
+  } else {
+    // eyes: lash, glint, iris — the near (right) eye a touch wider in 3/4 view
+    // big eyes: lash row, glint, dark pupil, cobalt iris at the bottom
+    for (const [x0, w] of [[cx - 3, 2], [cx + 1, 2]] as [number, number][]) {
+      b.rect(x0 - (x0 > cx ? 0 : 0), ey - 1, w + (x0 > cx ? 1 : 0), 1, C.INK);
+      b.set(x0, ey, C.WHITE); b.set(x0 + 1, ey, C.INK);
+      b.set(x0, ey + 1, C.INK); b.set(x0 + 1, ey + 1, C.COBDD);
+      b.set(x0, ey + 2, C.COB); b.set(x0 + 1, ey + 2, C.COBL);
+    }
+  }
+  // blush + mouth
+  b.set(cx - 4, ey + 3, C.ROSE); b.set(cx + 3, ey + 3, C.ROSE);
+  if (pose === 'cheer') { b.set(cx - 1, ey + 3, C.INK); b.set(cx, ey + 3, C.ROSE); b.set(cx, ey + 4, C.INK); }
+  else b.set(cx, ey + 4, C.INK);
+
+  outline(b);
+  b.ax = cx;
+  b.ay = 25;
+  return b;
+}
+
+/** Mirror a sprite horizontally (anchor follows). */
+export function flipX(src: Buf): Buf {
+  const b = new Buf(src.w, src.h);
+  for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) b.px[y * src.w + (src.w - 1 - x)] = src.px[y * src.w + x];
+  b.ax = src.w - 1 - src.ax;
+  b.ay = src.ay;
+  return b;
+}
+
+/** Bust portrait for dialogue. */
+export function drawMioPortrait(face: MioFace = 'smile', blink = false): Buf {
+  const W = 56;
+  const b = new Buf(W, W);
+  const cx = 28;
+  // shoulders: lime hooded cape with a rose scarf
+  ellipse(b, cx, 62, 25, 16, (_x, y, dx) => (dx > 0.45 ? C.LIMED : y > 54 && dx < -0.5 ? C.LIMEL : C.LIME));
+  ellipse(b, cx, 46.5, 9, 3, C.ROSE);
+  b.rect(cx + 4, 48, 3, 7, C.ROSE);
+  b.rect(cx + 6, 48, 1, 7, C.INK);
+  // neck
+  b.rect(cx - 3, 39, 6, 6, C.PAPER2);
+  b.rect(cx - 3, 39, 6, 2, C.PAPER3);
+  // hood: drapes from behind the ears down to the shoulders (open at the top)
+  ellipse(b, cx, 27, 20, 19, (_x, y, dx) => (y < 19 || y > 44 ? 0 : dx > 0.55 ? C.LIMED : C.LIME));
+  // back hair
+  ellipse(b, cx, 24, 16.5, 17, (_x, _y, dx) => (dx > 0.6 ? C.COBDD : C.COBD));
+  // face: round cheeks, soft pointed chin
+  for (let y = 15; y <= 40; y++)
+    for (let x = cx - 14; x <= cx + 14; x++) {
+      const dy = (y + 0.5 - 27) / 13;
+      let rx = 12.5 * Math.sqrt(Math.max(0, 1 - dy * dy));
+      if (y > 30) rx *= 1 - (y - 30) * 0.055; // taper to the chin
+      const dx = x + 0.5 - cx;
+      if (Math.abs(dx) > rx) continue;
+      b.set(x, y, dx > rx - 2.2 ? C.PAPER2 : C.PAPER);
+    }
+  // bangs: a solid fringe whose lower edge is a row of uneven points
+  const tips = [5, 8, 6, 9, 7, 5, 8];
+  for (let x = cx - 14; x <= cx + 14; x++) {
+    const rel = x - (cx - 14);
+    const i = Math.min(tips.length - 1, Math.floor(rel / 4.15));
+    const local = (rel % 4.15) / 4.15;
+    const depth = tips[i] * (1 - Math.abs(local * 2 - 1));
+    const bottom = Math.round(16 + depth);
+    for (let y = 8; y <= bottom; y++) {
+      const dy = (y + 0.5 - 24) / 17;
+      if (Math.abs(x + 0.5 - cx) > 16.5 * Math.sqrt(Math.max(0, 1 - dy * dy))) continue;
+      b.set(x, y, y >= bottom - 1 ? C.COBDD : C.COBD);
+    }
+    // a dark seam between strands
+    if (local < 0.2 && rel > 2 && rel < 27) for (let y = 13; y < bottom - 2; y++) b.set(x, y, C.COBDD);
+  }
+  // anime hair shine: a broken arc
+  for (const [x, y] of [[-9, 10], [-8, 9], [-7, 9], [-6, 8], [-3, 8], [-2, 8], [-1, 8], [2, 8], [3, 9]] as [number, number][]) b.set(cx + x, y, C.COB);
+  b.set(cx - 7, 8, C.COBL); b.set(cx - 2, 7, C.COBL);
+  // side locks framing the face
+  for (const side of [-1, 1])
+    for (let y = 18; y <= 40; y++) {
+      const x0 = cx + side * (13 - Math.floor((y - 18) / 6));
+      for (let i = 0; i < 3; i++) b.set(x0 + side * i, y, y > 37 ? C.COBDD : i === 0 && side < 0 ? C.COB : C.COBD);
+    }
+  // leaf hair clip
+  b.pattern(['..ab', '.aab', 'aab.', 'cb..'], cx + 9, 9, { a: C.LIME, b: C.LIMED, c: C.LIMEL });
+
+  // eyes
+  const eyeY = 24;
+  const eye = (x0: number, mirror: boolean) => {
+    if (blink || face === 'joy') {
+      // closed / smiling arcs
+      const arc = face === 'joy' ? ['.aaaaa.', 'a.....a'] : ['.......', 'aaaaaaa', '.a...a.'];
+      arc.forEach((row, j) => [...row].forEach((ch, i) => ch === 'a' && b.set(x0 + i, eyeY + 2 + j, C.INK)));
+      return;
+    }
+    const rows =
+      face === 'surprised'
+        ? ['..aaaa..', '.aiiiia.', 'aiwwiiia', 'aiwwpiia', 'aiipppia', 'aiipppia', 'aiIIIIia', '.aIIIIa.', '..aaaa..']
+        : face === 'determined'
+        ? ['aaaaaaaa', '.aaaaaaa', '.aiwwiia', '.aiwppia', '.aipppia', '.aiIIIia', '..aaaaa.']
+        : face === 'sad'
+        ? ['......aa', '...aaaa.', '.aaiiiia', 'aiwwiiia', 'aiwwppia', 'aiipppia', 'aiIIIIia', '.aaaaaa.']
+        : ['..aaaa..', '.aaaaaa.', 'aiwwiiia', 'aiwwppia', 'aiipppia', 'aiipppia', 'aiIIIIia', '.aIIIIa.', '..aaaa..'];
+    rows.forEach((row, j) =>
+      [...(mirror ? [...row].reverse().join('') : row)].forEach((ch, i) => {
+        // keep the glint on the same (left) side on both eyes
+        let c = ch;
+        if (mirror && (ch === 'w' || ch === 'p')) c = ch === 'w' ? 'p' : 'w';
+        const col = { a: C.INK, i: C.COB, I: C.COBL, w: C.WHITE, p: C.COBDD }[c as 'a'];
+        if (col) b.set(x0 + i, eyeY + j - (face === 'surprised' ? 1 : 0), col);
+      })
+    );
+  };
+  eye(cx - 11, false);
+  eye(cx + 3, true);
+  // brows (peeking through the bangs)
+  if (face === 'sad') { b.set(cx - 9, 22, C.COBDD); b.set(cx - 8, 21, C.COBDD); b.set(cx + 7, 21, C.COBDD); b.set(cx + 8, 22, C.COBDD); }
+  if (face === 'determined') { b.set(cx - 9, 21, C.COBDD); b.set(cx - 8, 22, C.COBDD); b.set(cx + 7, 22, C.COBDD); b.set(cx + 8, 21, C.COBDD); }
+  // blush
+  for (const x0 of [cx - 12, cx + 7]) { b.set(x0, 34, C.ROSE); b.set(x0 + 2, 34, C.ROSE); b.set(x0 + 4, 34, C.ROSE); b.set(x0 + 1, 35, C.ROSE); b.set(x0 + 3, 35, C.ROSE); }
+  // mouth
+  const m = { x: cx - 1, y: 36 };
+  if (face === 'joy' || face === 'smile') b.pattern(face === 'joy' ? ['a...a', '.ara.', '..a..'] : ['a..a', '.aa.'], m.x - (face === 'joy' ? 1 : 1), m.y, { a: C.INK, r: C.ROSE });
+  else if (face === 'surprised') b.pattern(['.a.', 'ara', '.a.'], m.x, m.y, { a: C.INK, r: C.ROSE });
+  else if (face === 'sad') b.pattern(['.aa.', 'a..a'], m.x - 1, m.y + 1, { a: C.INK });
+  else if (face === 'determined') b.pattern(['aaa'], m.x, m.y + 1, { a: C.INK });
+  else b.pattern(['aa'], m.x, m.y + 1, { a: C.INK });
   outline(b);
   return b;
 }

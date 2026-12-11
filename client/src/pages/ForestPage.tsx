@@ -10,16 +10,21 @@ import WorldView from '../world/WorldView';
 import type { WorldRenderer } from '../world/renderer';
 import { useIsland } from '../world/useIsland';
 import { LANDMARKS, isUnlocked, type Landmark, type Progress } from '../world/world';
-import { bufToCanvas } from '../world/renderer';
+import { bufToCanvas } from '../world/canvas';
 import { propSprite } from '../world/world';
 import type { DailyTree } from '../types';
+import { Lock } from 'lucide-react';
+import { useStory } from '../story/useStory';
+import StoryDialog from '../story/StoryDialog';
+import MioPortrait from '../story/MioPortrait';
+import { CHAPTERS, type Chapter, type Line, chapterUnlocked } from '../story/story';
 
 /**
  * Forest — your whole island to explore: drag to pan, scroll or pinch to
  * zoom, tap any tree for its day card. A side log keeps the landmarks you've
  * unlocked, the month at a glance and every session.
  */
-type Tab = 'island' | 'month' | 'log';
+type Tab = 'island' | 'story' | 'month' | 'log';
 
 export default function ForestPage() {
   const { world, progress, isLoading, today } = useIsland();
@@ -30,6 +35,10 @@ export default function ForestPage() {
   const [openDay, setOpenDay] = useState<CardDay | null>(null);
   const [tab, setTab] = useState<Tab>('island');
   const renderer = useRef<WorldRenderer | null>(null);
+  const story = useStory();
+  const [dialog, setDialog] = useState<{ title?: string; kanji?: string; lines: Line[]; chapter?: string } | null>(null);
+  const play = (c: Chapter) => setDialog({ title: `Chapter ${c.n} · ${c.title}`, kanji: c.kanji, lines: c.lines, chapter: c.id });
+  const talk = () => (story.nextUnseen ? play(story.nextUnseen) : setDialog({ lines: [story.line] }));
 
   const byDate = useMemo(() => new Map((trees ?? []).map(t => [t.date, t])), [trees]);
   const grown = (trees ?? []).filter(t => t.totalSessions > 0);
@@ -52,6 +61,9 @@ export default function ForestPage() {
         onSelect={p => p && open(p.date)}
         insets={mobile ? { top: 100 } : { right: 440, top: 60 }}
         onReady={r => (renderer.current = r)}
+        companion="island"
+        companionAlert={!!story.nextUnseen}
+        onCompanion={talk}
       >
         <div className="absolute z-10 top-3 left-3 sm:top-5 sm:left-5 max-w-[calc(100%-24px)] pointer-events-none">
           <div className="ff-panel pointer-events-auto">
@@ -98,6 +110,7 @@ export default function ForestPage() {
               onChange={setTab}
               options={[
                 { value: 'island', label: 'Island' },
+                { value: 'story', label: story.nextUnseen ? 'Story •' : 'Story' },
                 { value: 'month', label: 'Month' },
                 { value: 'log', label: 'Log' },
               ]}
@@ -111,6 +124,8 @@ export default function ForestPage() {
               <Skeleton className="h-64" />
             ) : tab === 'island' ? (
               <IslandTab progress={progress} grown={grown.length} blooms={blooms} wilted={wilted} />
+            ) : tab === 'story' ? (
+              <StoryTab story={story} onPlay={play} />
             ) : tab === 'month' ? (
               <MonthTab byDate={byDate} today={today} onOpen={open} />
             ) : (
@@ -121,6 +136,51 @@ export default function ForestPage() {
       </aside>
 
       <DayModal day={openDay} onClose={() => setOpenDay(null)} />
+      <StoryDialog
+        open={!!dialog}
+        title={dialog?.title}
+        kanji={dialog?.kanji}
+        lines={dialog?.lines ?? []}
+        onClose={() => {
+          if (dialog?.chapter) story.markRead(dialog.chapter);
+          setDialog(null);
+        }}
+      />
+    </div>
+  );
+}
+
+// ── Story: chapters unlocked so far, replayable; the next ones as goals ─────────
+function StoryTab({ story, onPlay }: { story: ReturnType<typeof useStory>; onPlay: (c: Chapter) => void }) {
+  return (
+    <div>
+      <div className="flex items-end gap-3 mb-4">
+        <MioPortrait face={story.line.face ?? 'smile'} scale={1} />
+        <div className="ff-panel-flat px-3 py-2 text-[14px] leading-snug flex-1">{story.line.text}</div>
+      </div>
+      <ol className="space-y-2">
+        {CHAPTERS.map(c => {
+          const open = chapterUnlocked(c, story.progress);
+          const isNew = open && !story.seen.has(c.id);
+          return (
+            <li key={c.id}>
+              <button
+                disabled={!open}
+                onClick={() => onPlay(c)}
+                className={cx('w-full text-left flex items-center gap-3 border-[3px] border-ink px-3 py-2 transition-transform', open ? 'bg-white/60 hover:-translate-y-px hover:bg-lime-light' : 'bg-paper-2 opacity-70 cursor-default')}
+              >
+                <span className={cx('w-10 h-10 shrink-0 border-2 border-ink flex items-center justify-center text-[22px]', open ? 'bg-lime' : 'bg-paper-3 text-ink-muted')}>{open ? c.kanji : '?'}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-ink-muted">Chapter {c.n}</span>
+                  <span className="block text-[17px] leading-tight truncate">{open ? c.title : '???'}</span>
+                  {!open && <span className="block text-[12px] text-ink-muted">{c.unlock}</span>}
+                </span>
+                {isNew ? <span className="ff-chip bg-lime !h-6 ff-bob">New</span> : open ? <span className="font-mono text-[11px] text-cobalt">Replay ▸</span> : <Lock size={14} />}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }

@@ -1,4 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAuthStore } from '../stores/authStore';
+import { buildGrove } from '../world/world';
+import { quantizeGrowth } from '../world/art';
+import { useStory } from '../story/useStory';
+import StoryDialog from '../story/StoryDialog';
+import MioPortrait from '../story/MioPortrait';
+import { STAGE_CHEERS, type Line } from '../story/story';
+import { sfxGrow, sfxStage } from '../lib/sfx';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Maximize2, Minimize2, Settings2 } from 'lucide-react';
 import { useSessionStore } from '../stores/sessionStore';
@@ -23,23 +31,30 @@ import { cardTitle } from '../world/cards';
 import type { SessionVariant } from '../types';
 
 /**
- * Focus — the game screen. Your island fills the view; a timer panel floats
- * over it. Start a session and the camera flies down to today's plot, where
- * the tree grows live until the timer ends.
+ * Focus — the game screen. Your island fills the view, Mio wanders it, and a
+ * timer panel floats over it. Start a session and the view cuts to the grove:
+ * today's tree alone on its chunk of island, growing a little every minute
+ * while Mio waters it — and celebrating every new stage.
  */
 export default function FocusPage() {
   const phase = useSessionStore(s => s.phase);
   const focusMinutes = useSessionStore(s => s.focusMinutes);
   const deadline = useSessionStore(s => s.deadline);
   const phaseSeconds = useSessionStore(s => s.phaseSeconds);
+  const lastResult = useSessionStore(s => s.lastResult);
+  const picked = useSessionStore(s => s.species);
+  const userId = useAuthStore(s => s.user?.id ?? 'guest');
   const { data: today } = useTreeToday();
   const { data: trees } = useTreeCalendar();
   const left = useCountdown(deadline);
   const mobile = useIsMobile(900);
   const [openDay, setOpenDay] = useState<CardDay | null>(null);
+  const [dialog, setDialog] = useState<{ title?: string; kanji?: string; lines: Line[]; chapter?: string } | null>(null);
+  const [cheer, setCheer] = useState<{ stage: number; key: number } | null>(null);
 
   const focusing = phase === 'focus' || phase === 'starting';
   const onBreak = phase === 'break' || phase === 'longBreak';
+  const story = useStory(focusing);
 
   // Live growth: today's progress plus this session's share so far.
   const total = phaseSeconds || focusMinutes * 60;
@@ -47,10 +62,47 @@ export default function FocusPage() {
   const elapsed = total ? 1 - remaining / total : 0;
   const base = today?.stageProgress ?? today?.stage ?? 0;
   const projected = focusing ? base + growthPreview(focusMinutes) * elapsed : base;
-  const { world, today: todayDate } = useIsland(focusing ? { stage: Math.max(today?.stage ?? 0, Math.max(1, Math.floor(projected))) } : null);
+  const growth = quantizeGrowth(Math.min(4, Math.max(0.35, projected)));
+  const { world: island, today: todayDate } = useIsland(null);
+  const grove = useMemo(
+    () =>
+      focusing
+        ? buildGrove(
+            { date: todayDate, stage: Math.floor(growth), glow: today?.glowLevel ?? 0, sessions: 1, bare: false, species: today?.species ?? picked },
+            userId,
+            growth
+          )
+        : null,
+    [focusing, todayDate, growth, today?.glowLevel, today?.species, picked, userId]
+  );
+  const world = focusing ? grove : island;
+  const insets = focusing ? { top: mobile ? 100 : 110, bottom: mobile ? 200 : 190 } : mobile ? { top: 96 } : { right: 452, top: 40 };
 
-  const focusCam = focusing && world ? { date: todayDate, scale: mobile ? 4 : 5 } : null;
-  const insets = focusing ? { top: mobile ? 120 : 140, bottom: mobile ? 230 : 210 } : mobile ? { top: 96 } : { right: 452, top: 40 };
+  // Each growth step plucks a note; a new stage plays a chord and Mio cheers.
+  const lastG = useRef(growth);
+  useEffect(() => {
+    if (focusing && phase === 'focus' && growth > lastG.current) sfxGrow(growth);
+    lastG.current = growth;
+  }, [growth, focusing, phase]);
+
+  // A new chapter plays by itself once things are calm (no popups, no session).
+  const calm = !focusing && !lastResult && phase !== 'reflect' && phase !== 'submitting' && !openDay && !dialog;
+  useEffect(() => {
+    if (!calm || !story.nextUnseen) return;
+    const c = story.nextUnseen;
+    const id = window.setTimeout(() => setDialog({ title: `Chapter ${c.n} · ${c.title}`, kanji: c.kanji, lines: c.lines, chapter: c.id }), 900);
+    return () => window.clearTimeout(id);
+  }, [calm, story.nextUnseen]);
+
+  const talk = () => {
+    const c = story.nextUnseen;
+    if (c) setDialog({ title: `Chapter ${c.n} · ${c.title}`, kanji: c.kanji, lines: c.lines, chapter: c.id });
+    else setDialog({ lines: [story.line] });
+  };
+  const closeDialog = () => {
+    if (dialog?.chapter) story.markRead(dialog.chapter);
+    setDialog(null);
+  };
 
   const openPlot = (date: string) => {
     const t = date === todayDate && today ? today : trees?.find(x => x.date === date);
@@ -61,16 +113,25 @@ export default function FocusPage() {
     <div className={cx('relative', mobile && !focusing ? 'flex flex-col' : '')} style={{ minHeight: 'calc(100dvh - var(--ff-top) - var(--ff-bottom))' }}>
       <WorldView
         world={world}
-        label="Your island. Each tree is a day you focused."
+        label={focusing ? 'Today’s tree, growing while you focus. Mio is watering it.' : 'Your island. Each tree is a day you focused.'}
         className={cx(mobile && !focusing ? 'h-[52dvh] shrink-0 border-b-[3px] border-ink' : 'absolute inset-0')}
-        focus={focusCam}
+        focus={focusing ? { date: todayDate, scale: mobile ? 4 : 6 } : null}
         live={phase === 'focus'}
         insets={insets}
         interactive={!focusing}
+        companion={focusing ? 'grove' : 'island'}
+        companionAlert={!focusing && !!story.nextUnseen}
+        onCompanion={talk}
+        onStageUp={st => {
+          if (!focusing) return;
+          sfxStage(st);
+          setCheer({ stage: st, key: Date.now() });
+        }}
         onSelect={p => p && openPlot(p.date)}
       >
         <HudTitle focusing={focusing} onBreak={onBreak} projected={projected} />
-        {!focusing && !mobile && <GrowthWidget progress={base} stage={today?.stage ?? 0} />}
+        {!focusing && !mobile && <MioWidget line={story.line} hasNews={!!story.nextUnseen} onTalk={talk} progress={base} stage={today?.stage ?? 0} />}
+        <AnimatePresence>{focusing && cheer && <StageBanner key={cheer.key} stage={cheer.stage} onDone={() => setCheer(null)} />}</AnimatePresence>
       </WorldView>
 
       <AnimatePresence mode="wait" initial={false}>
@@ -93,6 +154,7 @@ export default function FocusPage() {
       </AnimatePresence>
 
       <DayModal day={openDay} onClose={() => setOpenDay(null)} />
+      <StoryDialog open={!!dialog} title={dialog?.title} kanji={dialog?.kanji} lines={dialog?.lines ?? []} onClose={closeDialog} />
     </div>
   );
 }
@@ -128,19 +190,66 @@ function HudTitle({ focusing, onBreak, projected }: { focusing: boolean; onBreak
   );
 }
 
-/** Cobalt HUD box, like the poster's "vibes 100%". */
-function GrowthWidget({ progress, stage }: { progress: number; stage: number }) {
+/** Mio in the corner: what she's thinking, and a way to talk to her. */
+function MioWidget({ line, hasNews, onTalk, progress, stage }: { line: Line; hasNews: boolean; onTalk: () => void; progress: number; stage: number }) {
   const pct = Math.round(Math.min(1, progress / POINTS_PER_TREE) * 100);
   return (
-    <div className="absolute z-10 bottom-14 left-5 ff-widget px-3 pt-2 pb-2.5 shadow-hard pointer-events-none">
-      <div className="text-[16px] leading-none">today · {stageName(stage).toLowerCase()}</div>
-      <div className="ff-num text-[34px] text-lime mt-1">{pct}%</div>
-      <div className="flex gap-[3px] mt-1.5">
-        {Array.from({ length: 8 }, (_, i) => (
-          <span key={i} className={cx('w-3 h-3 border-2 border-lime-light', i < Math.round((pct / 100) * 8) ? 'bg-lime-light' : '')} />
-        ))}
+    <div className="absolute z-10 bottom-14 left-5 flex items-end gap-0 max-w-[480px]">
+      <button onClick={onTalk} className="shrink-0 relative -mr-1 z-[1]" aria-label="Talk to Mio">
+        <MioPortrait face={line.face ?? 'smile'} scale={2} className="drop-shadow-[3px_3px_0_#0D0D14]" />
+        {hasNews && <span className="absolute top-1 right-2 w-7 h-7 bg-lime border-[3px] border-ink flex items-center justify-center text-[16px] ff-bob">!</span>}
+      </button>
+      <div className="ff-panel mb-2 min-w-0">
+        <div className="flex items-center justify-between gap-3 px-3 pt-2">
+          <span className="ff-chip bg-lime !h-6">
+            Mio <span className="font-dot normal-case tracking-normal">ミオ</span>
+          </span>
+          <span className="font-mono text-[11px] text-ink-muted whitespace-nowrap">
+            today · {stageName(stage).toLowerCase()} · <b className="text-cobalt">{pct}%</b>
+          </span>
+        </div>
+        <p className="px-3 pt-1.5 pb-2 text-[15px] leading-snug">{line.text}</p>
+        <div className="px-3 pb-2.5">
+          <button onClick={onTalk} className="ff-link">
+            {hasNews ? 'She has something to tell you ▸' : 'Talk ▸'}
+          </button>
+        </div>
       </div>
     </div>
+  );
+}
+
+const STAGE_KANJI = ['種', '芽', '苗', '木', '樹'];
+
+/**
+ * Mio's reaction when today's tree reaches a new stage mid-session. The big
+ * moment itself (the pillar of light spelling the stage) is drawn in-world by
+ * pixelfx; this is just her voice beside it.
+ */
+function StageBanner({ stage, onDone }: { stage: number; onDone: () => void }) {
+  const cheer = STAGE_CHEERS[stage];
+  useEffect(() => {
+    const id = window.setTimeout(onDone, 4200);
+    return () => window.clearTimeout(id);
+  }, [onDone]);
+  if (!cheer) return null;
+  return (
+    <motion.div
+      className="absolute z-20 right-3 sm:right-auto sm:left-[calc(50%+150px)] top-[30%] pointer-events-none flex items-end gap-2"
+      initial={{ x: 20, opacity: 0 }}
+      animate={{ x: 0, opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ type: 'spring', stiffness: 500, damping: 26, delay: 0.5 }}
+      role="status"
+    >
+      <MioPortrait face={cheer.face ?? 'joy'} scale={2} className="drop-shadow-[3px_3px_0_#0D0D14]" />
+      <div className="ff-panel px-3 py-2 mb-3 max-w-[240px]">
+        <div className="ff-label text-cobalt mb-1">
+          {STAGE_KANJI[stage]} {stageName(stage)}!
+        </div>
+        <div className="text-[15px] leading-snug">{cheer.text}</div>
+      </div>
+    </motion.div>
   );
 }
 

@@ -41,6 +41,11 @@ export interface Plot {
   seed: number;
   /** Day number since the first plot (1-based). */
   n: number;
+  /** Small natural offset inside the tile (world px), so rows don't look ruled. */
+  dx: number;
+  dy: number;
+  /** Continuous growth 0–4 for drawing (defaults to stage). */
+  growth?: number;
 }
 
 export type PropKind = 'cabin' | 'lantern' | 'gate' | 'bench' | 'sign' | 'rock' | 'flowers' | 'tuft' | 'mushroom' | 'bush';
@@ -57,6 +62,8 @@ export interface Prop {
 export type TileKind = 'grass' | 'sand' | 'path' | 'water';
 
 export interface World {
+  /** Which kind of scene this is; the renderer only compares growth within one. */
+  id?: 'island' | 'diorama' | 'grove';
   plots: Plot[];
   props: Prop[];
   tiles: Map<string, TileKind>;
@@ -174,9 +181,14 @@ export function buildWorld(days: DayInput[], today: string, progress: Progress, 
   // Candidate plots, nearest the cabin first, swept by angle from the front.
   const cands: { i: number; j: number; d: number; a: number }[] = [];
   const R = Math.ceil(Math.sqrt(sorted.length + reserved.size) * 0.75) + 4;
-  for (let i = -R; i <= R; i++)
-    for (let j = -R; j <= R; j++) {
+  // Plots sit on a hex-like lattice — one tile in three, rows 24px apart and
+  // trees 32px apart — so every tree has room to be seen, and the tiles in
+  // between hold grass, flowers and paths.
+  for (let i = -R * 2; i <= R * 2; i++)
+    for (let j = -R * 2; j <= R * 2; j++) {
       if (reserved.has(key(i, j))) continue;
+      if ((((i + j) % 3) + 3) % 3 !== 0) continue;
+      if (Math.hypot(i, j) > R * 1.8) continue;
       const d = Math.hypot(i, j);
       // a little noise so rings don't read as perfect circles
       cands.push({ i, j, d: d + (hash2(i, j, seed) - 0.5) * 0.6, a: (Math.atan2(i - j, i + j) + Math.PI * 2.25) % (Math.PI * 2) });
@@ -197,6 +209,8 @@ export function buildWorld(days: DayInput[], today: string, progress: Progress, 
       today: d.date === today,
       seed: hashStr(d.date) % 997,
       n: n + 1,
+      dx: Math.round((hash2(c.i, c.j, seed + 21) - 0.5) * 8),
+      dy: Math.round((hash2(c.j, c.i, seed + 22) - 0.5) * 3),
     };
   });
 
@@ -204,7 +218,7 @@ export function buildWorld(days: DayInput[], today: string, progress: Progress, 
   const used = new Set<string>([...reserved, ...plots.map(p => key(p.i, p.j))]);
   let maxD = 3.2;
   for (const p of plots) maxD = Math.max(maxD, Math.hypot(p.i, p.j));
-  const coast = maxD + 1.1;
+  const coast = maxD + 1.4;
   const tiles = new Map<string, TileKind>();
   const L = Math.ceil(coast + 2);
   for (let i = -L; i <= L; i++)
@@ -251,11 +265,11 @@ export function buildWorld(days: DayInput[], today: string, progress: Progress, 
       if (r < 0.25) props.push({ kind: 'rock', i, j, seed: s, dx, dy });
       continue;
     }
-    if (r < 0.1) props.push({ kind: 'rock', i, j, seed: s, dx, dy });
-    else if (r < 0.3) props.push({ kind: 'flowers', i, j, seed: s, dx, dy });
-    else if (r < 0.48) props.push({ kind: 'tuft', i, j, seed: s, dx, dy });
-    else if (r < 0.53) props.push({ kind: 'mushroom', i, j, seed: s, dx, dy });
-    else if (r < 0.66) props.push({ kind: 'bush', i, j, seed: s, dx, dy });
+    if (r < 0.07) props.push({ kind: 'rock', i, j, seed: s, dx, dy });
+    else if (r < 0.24) props.push({ kind: 'flowers', i, j, seed: s, dx, dy });
+    else if (r < 0.4) props.push({ kind: 'tuft', i, j, seed: s, dx, dy });
+    else if (r < 0.44) props.push({ kind: 'mushroom', i, j, seed: s, dx, dy });
+    else if (r < 0.48) props.push({ kind: 'bush', i, j, seed: s, dx, dy });
   }
 
   // Bounds in world pixels.
@@ -272,7 +286,7 @@ export function buildWorld(days: DayInput[], today: string, progress: Progress, 
     y0 = Math.min(y0, sy - 50);
     y1 = Math.max(y1, sy + 16 + SIDE + 14);
   }
-  return { plots, props, tiles, bounds: { x0, y0, x1, y1 }, seed };
+  return { id: 'island', plots, props, tiles, bounds: { x0, y0, x1, y1 }, seed };
 }
 
 /** World pixel of a tile's centre. */
@@ -533,7 +547,7 @@ export function drawables(world: World): Drawable[] {
   const out: Drawable[] = [];
   for (const p of world.plots) {
     const c = tileCenter(p.i, p.j);
-    out.push({ kind: 'tree', x: c.x, y: c.y + 1, plot: p });
+    out.push({ kind: 'tree', x: c.x + p.dx, y: c.y + 1 + p.dy, plot: p });
   }
   for (const pr of world.props) {
     const c = tileCenter(pr.i, pr.j);
@@ -564,7 +578,23 @@ export function propSprite(p: Prop): Buf {
 }
 
 export function plotSprite(p: Plot): Buf {
-  return drawTree({ species: p.species, stage: p.stage, glow: p.glow, withered: p.withered, seed: p.seed });
+  return drawTree({ species: p.species, stage: p.stage, glow: p.glow, withered: p.withered, seed: p.seed, growth: p.growth });
+}
+
+/**
+ * The grove: today's plot alone on a floating chunk, for watching it grow
+ * during a session. `growth` is continuous (0–4).
+ */
+export function buildGrove(day: DayInput, seedStr: string, growth: number): World {
+  const w = buildDiorama(day, seedStr, true);
+  w.id = 'grove';
+  w.plots[0].growth = growth;
+  w.plots[0].stage = Math.floor(growth);
+  w.plots[0].withered = false;
+  // keep the corners low so nothing competes with the tree
+  w.props = w.props.filter(p => p.kind !== 'bush');
+  w.bounds = { x0: -50, y0: -58, x1: 50, y1: 56 };
+  return w;
 }
 
 /** A 3×3 floating chunk of island with one day's tree on it — the card art. */
@@ -582,6 +612,8 @@ export function buildDiorama(day: DayInput, seedStr: string, today = false, size
     today,
     seed: hashStr(day.date) % 997,
     n: 1,
+    dx: 0,
+    dy: 0,
   };
   const tiles = new Map<string, TileKind>();
   const r = size === 1 ? 0 : 1;
@@ -593,7 +625,7 @@ export function buildDiorama(day: DayInput, seedStr: string, today = false, size
     { kind: h % 3 ? 'tuft' : 'mushroom', i: 1, j: 1, seed: h % 83, dx: -3, dy: -1 },
     { kind: 'bush', i: -1, j: -1, seed: h % 79, dx: 0, dy: 0 },
   ];
-  return { plots: [plot], props, tiles, bounds: { x0: -48, y0: -40, x1: 48, y1: 48 + SIDE + 14 }, seed };
+  return { id: 'diorama', plots: [plot], props, tiles, bounds: { x0: -48, y0: -40, x1: 48, y1: 48 + SIDE + 14 }, seed };
 }
 
 /** Flatten a world (ground + objects) into one buffer. */
