@@ -130,7 +130,8 @@ export default function FocusPage() {
         onSelect={p => p && openPlot(p.date)}
       >
         <HudTitle focusing={focusing} onBreak={onBreak} projected={projected} />
-        {!focusing && !mobile && <MioWidget line={story.line} hasNews={!!story.nextUnseen} onTalk={talk} progress={base} stage={today?.stage ?? 0} />}
+        {/* Mio steps out of the corner while she's in the dialogue, and comes back after */}
+        <AnimatePresence>{!focusing && !mobile && !dialog && <MioWidget key="mio" line={story.line} hasNews={!!story.nextUnseen} onTalk={talk} progress={base} stage={today?.stage ?? 0} />}</AnimatePresence>
         <AnimatePresence>{focusing && cheer && <StageBanner key={cheer.key} stage={cheer.stage} onDone={() => setCheer(null)} />}</AnimatePresence>
       </WorldView>
 
@@ -194,7 +195,12 @@ function HudTitle({ focusing, onBreak, projected }: { focusing: boolean; onBreak
 function MioWidget({ line, hasNews, onTalk, progress, stage }: { line: Line; hasNews: boolean; onTalk: () => void; progress: number; stage: number }) {
   const pct = Math.round(Math.min(1, progress / POINTS_PER_TREE) * 100);
   return (
-    <div className="absolute z-10 bottom-14 left-5 flex items-end gap-0 max-w-[480px]">
+    <motion.div
+      className="absolute z-10 bottom-14 left-5 flex items-end gap-0 max-w-[480px]"
+      initial={{ y: 16, opacity: 0 }}
+      animate={{ y: 0, opacity: 1, transition: { delay: 0.35, duration: 0.25 } }}
+      exit={{ y: 16, opacity: 0, transition: { duration: 0.12 } }}
+    >
       <button onClick={onTalk} className="shrink-0 relative -mr-1 z-[1]" aria-label="Talk to Mio">
         <MioPortrait face={line.face ?? 'smile'} scale={2} className="drop-shadow-[3px_3px_0_#0D0D14]" />
         {hasNews && <span className="absolute top-1 right-2 w-7 h-7 bg-lime border-[3px] border-ink flex items-center justify-center text-[16px] ff-bob">!</span>}
@@ -215,7 +221,7 @@ function MioWidget({ line, hasNews, onTalk, progress, stage }: { line: Line; has
           </button>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
