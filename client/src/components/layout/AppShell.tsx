@@ -1,3 +1,4 @@
+import LofiKey, { NowPlaying } from '../LofiKey';
 import { Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { motion } from 'framer-motion';
 import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom';
@@ -103,6 +104,8 @@ function TopBar({ dev }: { dev: boolean }) {
 
         <div className="ml-auto md:ml-0 flex items-center gap-2.5">
           {dev && <DevPanel />}
+          <LofiKey compact={false} className="hidden sm:inline-flex" />
+          <LofiKey compact className="sm:hidden" />
           <StreakChip className="border-[3px] border-ink shadow-hard-sm" />
           <Link to="/me" {...prefetch('/me')} className="hidden md:inline-flex border-[3px] border-ink shadow-hard-sm hover:-translate-y-px transition-transform" aria-label="Your profile">
             <Avatar name={user?.name} url={user?.avatarUrl} size={44} />
@@ -132,6 +135,7 @@ function StatusBar() {
         <span className="whitespace-nowrap">Today’s tree loading…</span>
         <Meter value={progress} segments={10} className="!p-[2px] !border-2 [&>span]:!h-2.5 [&>span]:!w-3" label="Today's growth" />
         <span className="ff-num text-cobalt">{Math.round(progress * 100)}%</span>
+        <NowPlaying className="text-ink-soft max-w-[320px]" />
         {balance !== null && (
           <Link to="/forest" className="ml-auto flex items-center gap-2 text-ink-soft truncate hover:text-ink">
             <Sprite buf={drawNavIcon('leaf')} scale={1} />

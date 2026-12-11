@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { CATALOG, CATALOG_BY_ID, LEAVES_FULL_TREE } from '../../../../src/shared/island';
+import { CATALOG, CATALOG_BY_ID, LEAVES_FULL_TREE, MAX_EXPANSIONS, expandCost, expansionsOf } from '../../../../src/shared/island';
 import type { IslandLayout, ItemId, MyIsland } from '../../types';
 import Sprite from '../pixel/Sprite';
 import { Button, cx } from '../ui';
@@ -78,6 +78,7 @@ export function BuildPanel({
   busy,
   onBuy,
   onPlace,
+  onExpand,
   onDone,
 }: {
   mine: MyIsland | undefined;
@@ -85,6 +86,7 @@ export function BuildPanel({
   busy: boolean;
   onBuy: (id: ItemId) => void;
   onPlace: (c: Carry) => void;
+  onExpand: () => void;
   onDone: () => void;
 }) {
   const owned = useMemo(() => {
@@ -104,6 +106,8 @@ export function BuildPanel({
         </Button>
       </div>
       <p className="text-[12px] text-ink-muted leading-snug">Drag a tree or anything you placed to move it. Buy something below and tap a tile to set it down.</p>
+
+      <ExpandCard level={layout ? expansionsOf(layout) : 0} balance={balance} busy={busy} onExpand={onExpand} />
 
       {stored.length > 0 && (
         <section>
@@ -162,6 +166,39 @@ export function BuildPanel({
         </ul>
       </section>
     </div>
+  );
+}
+
+/**
+ * The one way to make the island bigger: a ring of land for leaves. (It also
+ * grows by itself as more trees are grown, so they always fit.)
+ */
+function ExpandCard({ level, balance, busy, onExpand }: { level: number; balance: number; busy: boolean; onExpand: () => void }) {
+  const maxed = level >= MAX_EXPANSIONS;
+  const cost = expandCost(level);
+  return (
+    <section className="border-[3px] border-ink bg-cobalt text-paper p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-[17px] leading-none">Expand island</div>
+          <div className="font-mono text-[10px] text-cobalt-pale mt-1.5">
+            {maxed ? 'As wide as the sky allows' : `+1 ring of land · ${level}/${MAX_EXPANSIONS} bought`}
+          </div>
+        </div>
+        <button
+          onClick={onExpand}
+          disabled={busy || maxed || balance < cost}
+          className={cx('ff-key border-[3px] border-ink !h-11 shrink-0', (maxed || balance < cost) && 'opacity-60')}
+        >
+          {maxed ? 'Max' : <Leaves n={cost} size="sm" />}
+        </button>
+      </div>
+      <div className="flex gap-1 mt-2" aria-hidden>
+        {Array.from({ length: MAX_EXPANSIONS }, (_, k) => (
+          <span key={k} className={cx('h-2 flex-1 border border-ink', k < level ? 'bg-lime' : 'bg-cobalt-deep')} />
+        ))}
+      </div>
+    </section>
   );
 }
 

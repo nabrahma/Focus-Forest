@@ -152,7 +152,7 @@ export default function ForestPage() {
           )}
           <div className="overflow-y-auto ff-scroll min-h-0 p-4">
             {building ? (
-              <BuildPanel mine={mine} layout={build.layout} busy={build.busy} onBuy={id => void tools.buy(id).then(() => mobile && window.scrollTo({ top: 0, behavior: 'smooth' }))} onPlace={build.setCarry} onDone={stopBuilding} />
+              <BuildPanel mine={mine} layout={build.layout} busy={build.busy} onBuy={id => void tools.buy(id).then(() => mobile && window.scrollTo({ top: 0, behavior: 'smooth' }))} onPlace={build.setCarry} onExpand={() => void tools.expand()} onDone={stopBuilding} />
             ) : isLoading ? (
               <Skeleton className="h-64" />
             ) : tab === 'island' ? (

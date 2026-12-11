@@ -124,3 +124,11 @@ test("island: species derivation matches the client", () => {
   assert.equal(Island.treeSpecies("2026-01-01", "nonsense", "u1"), Island.derivedSpecies("2026-01-01", Island.hashStr("u1")));
   assert.equal(Island.weekId(new Date("2026-12-12T10:00:00Z")), isoWeekId(new Date("2026-12-12T10:00:00Z")));
 });
+
+test("island: size only changes by expanding", () => {
+  assert.deepEqual([0, 1, 2].map(Island.expandCost), [40, 70, 100]);
+  const l: Island.IslandLayout = { v: 1, trees: {}, items: [], expand: 2 };
+  assert.equal(Island.layoutProblem(l, [], new Set(), 2), null);
+  assert.match(Island.layoutProblem({ ...l, expand: 5 }, [], new Set(), 2)!, /expanding/);
+  assert.equal(Island.expansionsOf({ ...l, expand: 99 }), Island.MAX_EXPANSIONS);
+});
