@@ -13,6 +13,7 @@ import { drawNavIcon, type NavIconName } from '../../world/icons';
 import SessionEngine from '../session/SessionEngine';
 import { BrandMark, StreakChip, Wordmark } from './Brand';
 import DevPanel from './DevPanel';
+import { GrowthGuideHost } from '../garden/GrowthGuide';
 import PageSkeleton from './PageSkeleton';
 import { preloadAllPages, preloadRoute } from '../../routes';
 import { isDevMode } from '../../dev/devMode';
@@ -53,6 +54,7 @@ export default function AppShell() {
   return (
     <div className="min-h-[100dvh] flex flex-col [--ff-bottom-nav:calc(71px+env(safe-area-inset-bottom))] md:[--ff-bottom-nav:39px]" style={chrome}>
       <SessionEngine />
+      <GrowthGuideHost />
       {!immersive && <TopBar dev={dev} />}
       {!immersive && !onFocusPage && <RunningBanner />}
 

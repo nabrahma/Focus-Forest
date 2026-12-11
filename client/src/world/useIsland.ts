@@ -37,6 +37,8 @@ export function useIsland(live?: { stage: number; glow?: number } | null) {
     days.push({
       date: today,
       stage: liveStage ?? t?.stage ?? 0,
+      // the same continuous growth the grove showed (a sprout at 0.6, not a seed)
+      growth: liveStage === null ? Math.min(4, Math.max(0.35, t?.stageProgress ?? t?.stage ?? 0)) : undefined,
       glow: liveGlow ?? t?.glowLevel ?? 0,
       sessions: t?.totalSessions ?? 0,
       bare: false,

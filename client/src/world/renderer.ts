@@ -8,7 +8,7 @@
  * sparkle, the island bobs; at night the palette swaps and fireflies come out.
  */
 import {
-  Buf, C, PAL_DAY, PAL_NIGHT, type MioPose, drawBird, drawButterfly, drawCloud, drawMarker, drawMio, drawSparkle, drawTree, flipX, hash2,
+  Buf, C, PAL_DAY, PAL_NIGHT, type MioPose, drawButterfly, drawCloud, drawMarker, drawMio, drawSparkle, drawTree, flipX, hash2,
   quantizeGrowth, swayFrame,
 } from './art';
 import type { Vfx } from './vfx';
@@ -64,9 +64,11 @@ interface Mio {
   until: number;
   cheerUntil: number;
   next: 'idle' | 'water';
+  /** Where the water lands: the base of the tree she is tending. */
+  aim: { x: number; y: number } | null;
 }
 
-interface Cloud { x: number; y: number; speed: number; seed: number; big: boolean }
+interface Cloud { x: number; y: number; speed: number; seed: number; big: boolean; far: boolean }
 interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; color: number }
 interface Sparkle { x: number; y: number; t0: number }
 
@@ -92,8 +94,6 @@ export class WorldRenderer {
   private hover: Hit | null = null;
   private selected: string | null = null;
   private clouds: Cloud[] = [];
-  private birds: { x: number; y: number; n: number; speed: number } | null = null;
-  private nextBirds = 4;
   private particles: Particle[] = [];
   private sparkles = new Map<string, Sparkle[]>();
   private liveDate: string | null = null;
@@ -199,7 +199,7 @@ export class WorldRenderer {
       this.mio = null;
     } else if (!this.mio || this.mio.mode !== mode) {
       if (mode === 'grove') void loadVfx();
-      this.mio = { mode, x: 0, y: 0, tx: 0, ty: 0, pose: 'idle', facing: 1, until: 0, cheerUntil: 0, next: 'idle' };
+      this.mio = { mode, x: 0, y: 0, tx: 0, ty: 0, pose: 'idle', facing: 1, until: 0, cheerUntil: 0, next: 'idle', aim: null };
       this.placeMio(mode, true);
     }
     this.dirty = true;
@@ -234,10 +234,12 @@ export class WorldRenderer {
     if (mode === 'grove') {
       const d = drawables(this.world).find(i => i.kind === 'tree');
       if (!d) return;
-      const hx = d.x - 19;
-      const hy = d.y + 5;
+      // close enough that the can's spout is just short of the trunk
+      const hx = d.x - 14;
+      const hy = d.y + 3;
       this.mio.tx = hx;
       this.mio.ty = hy;
+      this.mio.aim = { x: d.x, y: d.y - 1 };
       if (snap) {
         this.mio.x = hx;
         this.mio.y = hy;
@@ -311,8 +313,17 @@ export class WorldRenderer {
     const p = this.world?.plots.find(q => q.date === date);
     if (!p) return;
     const c = tileCenter(p.i, p.j);
-    const z = this.clampZ(Math.round(scale * this.dpr));
-    const target = { x: c.x, y: c.y - 16, z };
+    let z = this.clampZ(Math.round(scale * this.dpr));
+    let target = { x: c.x, y: c.y - 16, z };
+    if (this.world?.id === 'grove' && this.W) {
+      // the grove is the whole scene: fit all of it (cliff included) into the
+      // frame left between the title and the timer, never bigger than asked
+      const b = this.world.bounds;
+      const fw = this.W - this.inset.l - this.inset.r;
+      const fh = this.H - this.inset.t - this.inset.b;
+      z = this.clampZ(Math.min(z, Math.floor(Math.min(fw / (b.x1 - b.x0 + 8), fh / (b.y1 - b.y0 + 8)))));
+      target = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z };
+    }
     if (animate && !this.still) this.goal = target;
     else this.cam = target;
     this.dirty = true;
@@ -378,13 +389,18 @@ export class WorldRenderer {
   private seedClouds() {
     if (!this.world) return;
     const b = this.world.bounds;
-    this.clouds = Array.from({ length: 6 }, (_, k) => ({
-      x: b.x0 - 60 + hash2(k, 1, 7) * (b.x1 - b.x0 + 120),
-      y: b.y0 - 30 + hash2(k, 2, 7) * (b.y1 - b.y0 + 40),
-      speed: 2 + hash2(k, 3, 7) * 4,
-      seed: k + 1,
-      big: k % 3 === 0,
-    }));
+    // a far layer (small, shaded, slow, half see-through) and a near layer
+    this.clouds = Array.from({ length: 7 }, (_, k) => {
+      const far = k < 3;
+      return {
+        x: b.x0 - 60 + hash2(k, 1, 7) * (b.x1 - b.x0 + 120),
+        y: b.y0 - 30 + hash2(k, 2, 7) * (b.y1 - b.y0 + 40),
+        speed: far ? 1 + hash2(k, 3, 7) * 1.5 : 2.5 + hash2(k, 3, 7) * 3,
+        seed: k + 1,
+        big: !far && k % 2 === 0,
+        far,
+      };
+    });
   }
 
   private burst(p: Plot) {
@@ -469,6 +485,7 @@ export class WorldRenderer {
       if (d) {
         m.tx = d.x - 13;
         m.ty = d.y + 3;
+        m.aim = { x: d.x, y: d.y - 1 };
         m.next = 'water';
       }
     } else {
@@ -482,8 +499,23 @@ export class WorldRenderer {
     m.until = t + 2 + Math.random() * 4;
   }
 
+  /**
+   * One drop from the can's spout (10px ahead of her feet, 5px up) on a
+   * ballistic arc that lands on the plant's base, then a tiny splash.
+   */
   private droplet(m: Mio) {
-    this.particles.push({ x: m.x + m.facing * 10, y: m.y - 9, vx: m.facing * 8, vy: 4, life: 0, max: 0.6, color: Math.random() > 0.4 ? C.COBL : C.WHITE });
+    const sx = m.x + m.facing * 10;
+    const sy = m.y - 5;
+    const a = m.aim ?? { x: sx + m.facing * 4, y: m.y };
+    const ax = a.x + (Math.random() - 0.5) * 3;
+    const ay = a.y + (Math.random() - 0.5) * 1.5;
+    const T = 0.3 + Math.random() * 0.12; // flight time
+    const g = 40; // matches the particle gravity
+    const color = Math.random() > 0.4 ? C.COBL : C.WHITE;
+    this.particles.push({ x: sx, y: sy, vx: (ax - sx) / T, vy: (ay - sy - 0.5 * g * T * T) / T, life: 0, max: T, color });
+    // the splash, timed to start as the drop lands
+    for (const dir of [-1, 1])
+      this.particles.push({ x: ax, y: ay, vx: dir * 10, vy: -12, life: -T, max: 0.18, color: C.WHITE });
   }
 
   private tick(dt: number, t: number) {
@@ -507,16 +539,6 @@ export class WorldRenderer {
         c.x += c.speed * dt;
         if (c.x > b.x1 + 80) c.x = b.x0 - 140;
       }
-      this.nextBirds -= dt;
-      if (!this.birds && this.nextBirds <= 0) {
-        this.birds = { x: b.x0 - 40, y: b.y0 + Math.random() * 30, n: 2 + Math.floor(Math.random() * 3), speed: 22 + Math.random() * 10 };
-        this.nextBirds = 14 + Math.random() * 16;
-      }
-      if (this.birds) {
-        this.birds.x += this.birds.speed * dt;
-        this.birds.y -= 2 * dt;
-        if (this.birds.x > b.x1 + 60) this.birds = null;
-      }
       if (this.liveDate) {
         this.liveTimer -= dt;
         if (this.liveTimer <= 0) {
@@ -531,6 +553,7 @@ export class WorldRenderer {
     }
     for (const p of this.particles) {
       p.life += dt;
+      if (p.life < 0) continue; // scheduled, not born yet
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.vy += 40 * dt * (p.max < 1.5 ? 1 : 0.05);
@@ -603,9 +626,11 @@ export class WorldRenderer {
     const { tx, ty, bob } = this.origin(t);
     // clouds behind the island (slight parallax)
     for (const c of this.clouds) {
-      const s = this.sprite(`cloud:${c.seed}:${c.big}`, () => drawCloud(c.seed, c.big));
-      const px = c.x + (this.cam.x - c.x) * 0.15;
+      const s = this.sprite(`cloud:${c.seed}:${c.big}:${c.far}`, () => drawCloud(c.seed, c.big, c.far));
+      const px = c.x + (this.cam.x - c.x) * (c.far ? 0.3 : 0.15);
+      if (c.far) ctx.globalAlpha = 0.8;
       this.blit(s, px, c.y, tx, ty);
+      ctx.globalAlpha = 1;
     }
     if (!this.world || !this.ground) return;
 
@@ -625,6 +650,16 @@ export class WorldRenderer {
       const s = this.sprite(`diamond:${color}`, () => diamond(color));
       this.blit(s, c.x - 16, c.y - 8, tx, oy);
     };
+    // today's plot glows: a light tile under a white edge, breathing slowly,
+    // so it stands out from the grass without a hard frame
+    const todayPlot = this.world.plots.find(p => p.today);
+    if (todayPlot && this.world.id !== 'grove') {
+      const c = tileCenter(todayPlot.i, todayPlot.j);
+      const s = this.sprite('diamond:today', () => diamond(C.WHITE, C.LIMEL));
+      ctx.globalAlpha = this.still ? 0.6 : 0.45 + 0.25 * Math.sin(t * 2.4);
+      this.blit(s, c.x - 16, c.y - 8, tx, oy);
+      ctx.globalAlpha = 1;
+    }
     const hoverPlot = this.hover?.plot;
     if (hoverPlot) ring(hoverPlot, C.WHITE);
     const sel = this.selected ? this.world.plots.find(p => p.date === this.selected) : null;
@@ -688,17 +723,22 @@ export class WorldRenderer {
     }
 
     // today's marker
-    const today = this.world.plots.find(p => p.today);
+    const today = this.world.id === 'grove' ? null : this.world.plots.find(p => p.today);
     if (today) {
       const d = this.items.find(i => i.plot === today)!;
       const s = this.treeSprite(today, 0);
       const m = this.sprite('marker', drawMarker);
-      const b = this.still ? 0 : Math.round(Math.abs(Math.sin(t * 3)) * -3);
-      this.blit(m, d.x - 5, d.y - s.buf.ay + s.top - 15 + b, tx, oy);
+      // never smaller than 3 CSS px per art pixel, so it reads on the whole-island view too
+      const k = Math.max(z, Math.round(3 * this.dpr));
+      const bob = this.still ? 0 : Math.round(Math.abs(Math.sin(t * 3)) * 3) * k;
+      const px = Math.round(d.x) * z + tx; // the tree's anchor on screen
+      const py = (Math.round(d.y - s.buf.ay + s.top) - 2) * z + oy; // just above its crown
+      ctx.drawImage(m.cv, px - m.buf.ax * k, py - m.buf.ay * k - bob, m.cv.width * k, m.cv.height * k);
     }
 
     // particles
     for (const p of this.particles) {
+      if (p.life < 0) continue;
       ctx.fillStyle = pal[p.color];
       ctx.fillRect(Math.round(p.x) * z + tx, Math.round(p.y) * z + oy, z, z);
     }
@@ -714,12 +754,6 @@ export class WorldRenderer {
         const fy = b.y0 + 30 + hash2(k, 5, 1) * (b.y1 - b.y0 - 40) + Math.cos(t * 0.7 + k) * 6;
         ctx.fillRect(Math.round(fx) * z + tx, Math.round(fy) * z + oy, z, z);
       }
-    }
-    // birds
-    if (this.birds) {
-      const f = (Math.floor(t * 5) % 2) as 0 | 1;
-      const s = this.sprite(`bird:${f}`, () => drawBird(f));
-      for (let k = 0; k < this.birds.n; k++) this.blit(s, this.birds.x - k * 9, this.birds.y + (k % 2) * 5 + k * 2, tx, ty);
     }
   }
 
@@ -941,7 +975,8 @@ export class WorldRenderer {
 }
 
 /** 32×16 tile outline for hover / selection. */
-function diamond(color: number) {
+/** A tile-shaped highlight: its edge in `color`, and its inside in `fill` if given. */
+function diamond(color: number, fill = 0) {
   const b = new Buf(32, 17);
   for (let y = 0; y < 16; y++)
     for (let x = 0; x < 32; x++) {
@@ -958,6 +993,7 @@ function diamond(color: number) {
         return u.i !== 0 || u.j !== 0;
       });
       if (edge) b.set(x, y, color);
+      else if (fill) b.set(x, y, fill);
     }
   return b;
 }

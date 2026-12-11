@@ -10,6 +10,7 @@ import { Avatar, Band, Button, Spinner, Stat, Toggle } from '../components/ui';
 import DayCard, { RARITIES, rarityOf } from '../components/pixel/DayCard';
 import { useDayNumber } from '../components/garden/DayModal';
 import { localDateOf, monthName, parseDateStr } from '../lib/forest';
+import { openGrowthGuide } from '../components/garden/GrowthGuide';
 
 /**
  * Me — who you are on the board, your settings and your rarest card, side by
@@ -194,6 +195,11 @@ function Settings() {
             <span className="ff-chip">iOS</span>
           </Row>
         )}
+        <Row title="How growing works" body="Growth points, stages, blossoms, streaks and ranks, on one card.">
+          <Button size="sm" variant="secondary" onClick={openGrowthGuide}>
+            Open
+          </Button>
+        </Row>
         <Row title="Timezone" body="Your tree resets at local midnight. Follows this device.">
           <span className="ff-chip">{tz}</span>
         </Row>

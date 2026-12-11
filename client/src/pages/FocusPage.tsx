@@ -4,6 +4,7 @@ import { buildGrove } from '../world/world';
 import { quantizeGrowth } from '../world/art';
 import { useStory } from '../story/useStory';
 import StoryDialog from '../story/StoryDialog';
+import { openGrowthGuide } from '../components/garden/GrowthGuide';
 import MioPortrait from '../story/MioPortrait';
 import { STAGE_CHEERS, TUTORIAL, type Line } from '../story/story';
 import { sfxGrow, sfxStage } from '../lib/sfx';
@@ -103,15 +104,17 @@ export default function FocusPage() {
     if (c) setDialog({ title: `Chapter ${c.n} · ${c.title}`, kanji: c.kanji, lines: c.lines, chapter: c.id });
     else setDialog({ lines: [story.line] });
   };
-  const endLesson = () => {
+  const endLesson = (handOver = false) => {
     story.finishTutorial();
     setLesson(null);
+    // Mio's last line hands over Grandma's cheat sheet: the point system
+    if (handOver) window.setTimeout(openGrowthGuide, 450);
   };
   const closeDialog = () => {
     if (dialog?.chapter) story.markRead(dialog.chapter);
     // The prologue ends on "focus with me for five seconds": the lesson starts.
     if (dialog?.chapter === 'prologue' && !story.save.tutorialDone) setLesson(LESSON_FROM);
-    if (dialog?.outro) endLesson();
+    if (dialog?.outro) endLesson(true);
     setDialog(null);
   };
 
@@ -157,7 +160,7 @@ export default function FocusPage() {
               <LessonPanel
                 onGrow={setLesson}
                 onDone={() => setDialog({ lines: TUTORIAL.outro, outro: true })}
-                onSkip={endLesson}
+                onSkip={() => endLesson()}
               />
             </motion.div>
           )
@@ -491,7 +494,10 @@ function TimerPanel() {
           <PixelIcon name="sparkle" scale={1} className="text-cobalt shrink-0 mt-1" />
           <span>
             {s.carryForwardTask && task === s.carryForwardTask ? 'Carried over from last time. ' : ''}
-            Finish it for <b className="font-normal text-cobalt">1.5× growth</b> (+{growthPreview(focus, 'completed')}) and blossoms.
+            Finish it for <b className="font-normal text-cobalt">1.5× growth</b> (+{growthPreview(focus, 'completed')}) and blossoms.{' '}
+            <button type="button" onClick={openGrowthGuide} className="ff-link !text-[13px] whitespace-nowrap">
+              How growing works ?
+            </button>
           </span>
         </p>
         <Button type="submit" size="lg" block loading={starting} className="mt-4" icon={<PixelIcon name="play" scale={2} />}>

@@ -278,7 +278,8 @@ export const TUTORIAL = {
     { who: 'mio', face: 'joy', text: 'A sapling! From five seconds of you!' },
     { who: 'mio', face: 'calm', text: 'That was sped up, though. For real, every 25 minutes of focus grows the tree one stage: seed, sprout, sapling, young tree, full tree.' },
     { who: 'mio', face: 'determined', text: 'And it only grows while you stay. Leave the app mid-session and it stops drinking.' },
-    { who: 'mio', face: 'smile', text: 'Four sessions make a full tree for the day, and every tree holds the island up a little more. Shall we plant a real one?' },
+    { who: 'mio', face: 'smile', text: 'Four sessions make a full tree for the day, and every tree holds the island up a little more.' },
+    { who: 'mio', face: 'calm', text: 'Here, Grandma’s cheat sheet. It’s all on there if you forget. Now, shall we plant a real one?' },
   ] as Line[],
 };
 
