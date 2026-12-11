@@ -7,6 +7,7 @@ import path from 'node:path';
 import { PNG } from 'pngjs';
 import * as A from '../../src/world/art.ts';
 import * as W from '../../src/world/world.ts';
+import * as LM from '../../src/world/landmarks.ts';
 
 const out = process.argv[2] || '.';
 const nDays = Number(process.argv[3] || 40);
@@ -32,11 +33,11 @@ function spriteFor(d) {
   }
   const pr = d.prop;
   switch (pr.kind) {
-    case 'cabin': return A.drawCabin();
-    case 'lantern': return A.drawLantern();
-    case 'gate': return A.drawGate();
-    case 'bench': return A.drawBench();
-    case 'sign': return A.drawSign();
+    case 'cabin': return LM.drawCabin();
+    case 'lantern': return LM.drawLantern();
+    case 'gate': return LM.drawGate();
+    case 'bench': return LM.drawBench();
+    case 'sign': return LM.drawSign();
     case 'rock': return A.drawRock(pr.seed);
     case 'flowers': return A.drawFlowers(pr.seed);
     case 'tuft': return A.drawTuft(pr.seed);
@@ -80,7 +81,7 @@ A.SPECIES.forEach((sp, r) => {
   sheet.blit(A.drawTree({ species: sp, stage: 4, glow: 4, seed: 3 }), 6 * A.TREE_W, r * A.TREE_H);
 });
 for (let st = 1; st <= 4; st++) sheet.blit(A.drawTree({ species: 'oak', stage: st, withered: true, seed: 3 }), (st - 1) * A.TREE_W, 5 * A.TREE_H);
-const props = [A.drawCabin(), A.drawLantern(), A.drawGate(), A.drawBench(), A.drawSign(), A.drawRock(1), A.drawFlowers(2), A.drawMushroom(), A.drawBush(4), A.drawMarker()];
+const props = [LM.drawCabin(), LM.drawLantern(), LM.drawGate(), LM.drawBench(), LM.drawSign(), A.drawRock(1), A.drawFlowers(2), A.drawMushroom(), A.drawBush(4), A.drawMarker()];
 let x = 0;
 for (const p of props) { sheet.blit(p, x, 6 * A.TREE_H); x += p.w + 2; }
 fs.writeFileSync(path.join(out, 'sheet.png'), png(sheet, 4, A.C.PAPER));

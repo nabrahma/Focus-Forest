@@ -633,7 +633,7 @@ export class WorldRenderer {
     // objects, back to front (Mio slots in by depth)
     let mioDrawn = !this.mio;
     for (const d of this.items) {
-      if (!mioDrawn && d.y > this.mio!.y) {
+      if (!mioDrawn && (d.depth ?? d.y) > this.mio!.y) {
         this.drawMio(t, tx, oy);
         mioDrawn = true;
       }
