@@ -104,7 +104,8 @@ function seed(): DB {
     trees[date] = treeFrom(date, day, { species: day.length ? species : null });
   }
   // Today: two sessions in, a sapling on its way.
-  const todaySessions = makeSessions(today, 2).map(x => ({ ...x, createdAt: new Date(Date.now() - 3 * 3600_000 + sessions.length * 1000).toISOString() }));
+  // Today: one short sprint so far — a sprout with plenty of growing left to watch.
+  const todaySessions = [{ id: `seed-${n++}`, variant: 'sprint', focusMinutes: 15, taskText: 'Warm-up: inbox zero', taskStatus: 'none', stageProgress: 0.6, state: 'completed', createdAt: new Date(Date.now() - 2 * 3600_000).toISOString() }];
   sessions.push(...todaySessions);
   const t = treeFrom(today, todaySessions, { finalisedAt: null, species: null }); // unplanted, so the picker is live
   const todayTree = { ...t, isBare: false, stageProgress: round2(todaySessions.filter(x => x.state === 'completed').reduce((a, x) => a + x.stageProgress, 0)) };

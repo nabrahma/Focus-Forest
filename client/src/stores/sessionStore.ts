@@ -41,6 +41,8 @@ interface SessionState {
   strictMode: boolean;
   /** Tree species to plant (fixed on today's tree by its first session). */
   species: Species;
+  /** Soft chiptune sounds for growth and dialogue. */
+  sound: boolean;
 
   // Task carried into the next session (PRD 3.3 "Carry Forward")
   carryForwardTask: string | null;
@@ -79,6 +81,7 @@ export const useSessionStore = create<SessionState>()(
       alwaysUseVariant: false,
       strictMode: true,
       species: 'oak',
+      sound: true,
       carryForwardTask: null,
       ...LOOP_DEFAULTS,
       lastResult: null,

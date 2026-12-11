@@ -7,7 +7,7 @@
  */
 import { C, PAL_DAY, drawCloud } from './art';
 import { buildDiorama, composeScene } from './world';
-import { bufToCanvas } from './renderer';
+import { bufToCanvas } from './canvas';
 
 export interface CardDay {
   date: string;

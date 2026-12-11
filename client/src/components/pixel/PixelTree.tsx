@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { TREE_H, TREE_W, drawTree, type Species } from '../../world/art';
-import { bufToCanvas } from '../../world/renderer';
+import { bufToCanvas } from '../../world/canvas';
 import { cx } from '../ui';
 
 /**

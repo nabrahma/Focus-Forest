@@ -36,6 +36,12 @@ interface Props {
   night?: 'auto' | boolean;
   label: string;
   children?: ReactNode;
+  /** Show Mio wandering the island or tending the grove. */
+  companion?: 'island' | 'grove' | null;
+  /** "!" over Mio: she has a new chapter to tell. */
+  companionAlert?: boolean;
+  onCompanion?: () => void;
+  onStageUp?: (stage: number) => void;
   /** Screen space covered by HUD panels, in CSS px. */
   insets?: { left?: number; right?: number; top?: number; bottom?: number };
   /** Expose the renderer (zoom buttons etc.). */
@@ -46,7 +52,7 @@ interface Props {
  * The island on a canvas, with a pixel tooltip for whatever is under the
  * pointer. Everything visual lives in the renderer; this only wires React in.
  */
-export default function WorldView({ world, className, interactive = true, focus, live, selected, onSelect, night = 'auto', label, children, onReady, insets }: Props) {
+export default function WorldView({ world, className, interactive = true, focus, live, selected, onSelect, night = 'auto', label, children, onReady, insets, companion = null, companionAlert = false, onCompanion, onStageUp }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const r = useRef<WorldRenderer | null>(null);
   const [tip, setTip] = useState<{ hit: Hit; x: number; y: number } | null>(null);
@@ -55,6 +61,10 @@ export default function WorldView({ world, className, interactive = true, focus,
   nightRef.current = isNight;
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const onCompanionRef = useRef(onCompanion);
+  onCompanionRef.current = onCompanion;
+  const onStageUpRef = useRef(onStageUp);
+  onStageUpRef.current = onStageUp;
 
   useEffect(() => {
     const canvas = ref.current!;
@@ -62,6 +72,8 @@ export default function WorldView({ world, className, interactive = true, focus,
       interactive,
       onSelect: p => onSelectRef.current?.(p),
       onHover: (hit, at) => setTip(hit && at ? { hit, ...at } : null),
+      onCompanion: () => onCompanionRef.current?.(),
+      onStageUp: st => onStageUpRef.current?.(st),
     });
     r.current = renderer;
     renderer.setNight(nightRef.current);
@@ -89,6 +101,15 @@ export default function WorldView({ world, className, interactive = true, focus,
   useEffect(() => {
     if (world) r.current?.setWorld(world);
   }, [world]);
+
+  useEffect(() => {
+    if (world) r.current?.setCompanion(companion);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companion, !!world]);
+
+  useEffect(() => {
+    r.current?.setCompanionAlert(companionAlert);
+  }, [companionAlert]);
 
   const fKey = focus ? `${focus.date}@${focus.scale}` : 'all';
   useEffect(() => {
@@ -128,6 +149,9 @@ function Tooltip({ hit, x, y }: { hit: Hit; x: number; y: number }) {
     const p = hit.plot;
     title = p.today ? 'Today' : `Day ${p.n} · ${shortDate(p.date)}`;
     sub = p.today && p.stage === 0 ? 'Start a session to plant it' : cardTitle(p).full;
+  } else if (hit.companion) {
+    title = 'Mio ミオ';
+    sub = 'Tap to talk';
   } else if (hit.landmark) {
     title = hit.landmark.name;
     sub = hit.landmark.blurb;

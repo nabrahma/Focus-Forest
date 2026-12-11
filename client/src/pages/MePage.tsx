@@ -120,6 +120,7 @@ function Settings() {
   const updateProfile = useAuthStore(s => s.updateProfile);
   const qc = useQueryClient();
   const strict = useSessionStore(s => s.strictMode);
+  const sound = useSessionStore(s => s.sound);
   const setSession = useSessionStore(s => s.set);
   const [savingPrivacy, setSavingPrivacy] = useState(false);
   const pwa = useInstall();
@@ -150,6 +151,9 @@ function Settings() {
       <div className="divide-y-2 divide-ink/15">
         <Row title="Private mode" body="Hide your name and trees from the global board. Your squads still see you.">
           <Toggle checked={user.isPrivate} onChange={togglePrivate} label="Private mode" disabled={savingPrivacy} />
+        </Row>
+        <Row title="Sounds" body="Soft chiptune plucks as your tree grows, and Mio's voice blips.">
+          <Toggle checked={sound} onChange={v => setSession({ sound: v })} label="Sounds" />
         </Row>
         <Row title="Deep Focus" body="Leaving the tab for 10+ seconds during a session wilts it.">
           <Toggle checked={strict} onChange={v => setSession({ strictMode: v })} label="Deep Focus" />

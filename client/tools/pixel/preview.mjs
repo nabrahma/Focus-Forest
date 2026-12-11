@@ -85,3 +85,20 @@ let x = 0;
 for (const p of props) { sheet.blit(p, x, 6 * A.TREE_H); x += p.w + 2; }
 fs.writeFileSync(path.join(out, 'sheet.png'), png(sheet, 4, A.C.PAPER));
 console.log('ok', world.plots.length, 'plots', world.tiles.size, 'tiles');
+
+// Mio
+{
+  const poses = ['idle', 'walk', 'water', 'cheer', 'sit', 'wave'];
+  const row = new A.Buf(poses.length * 2 * 20, 28);
+  poses.forEach((p, i) => [0, 1].forEach(f => row.blit(A.drawMio(p, f), (i * 2 + f) * 20 + 1, 2)));
+  fs.writeFileSync(path.join(out, 'mio.png'), png(row, 8, A.C.PAPER));
+  const faces = ['smile', 'joy', 'calm', 'sad', 'surprised', 'determined'];
+  const sheet = new A.Buf(faces.length * 60, 60);
+  faces.forEach((f, i) => sheet.blit(A.drawMioPortrait(f), i * 60 + 2, 2));
+  fs.writeFileSync(path.join(out, 'mio-faces.png'), png(sheet, 5, A.C.PAPER));
+  // growth strip: oak and pine through 0..4
+  const steps = 17;
+  const g = new A.Buf(steps * 30, A.TREE_H * 2);
+  ['oak', 'pine'].forEach((sp, r) => { for (let k = 0; k < steps; k++) g.blit(A.drawTree({ species: sp, stage: 0, growth: (k / (steps - 1)) * 4, seed: 3 }), k * 30 - 9, r * A.TREE_H); });
+  fs.writeFileSync(path.join(out, 'growth.png'), png(g, 3, A.C.PAPER));
+}

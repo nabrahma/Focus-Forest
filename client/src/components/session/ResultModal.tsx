@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { sfxComplete } from '../../lib/sfx';
 import { Button, Chip, Modal, StageBar } from '../ui';
 import PixelTree from '../pixel/PixelTree';
 import PixelIcon from '../pixel/PixelIcon';
@@ -19,6 +21,9 @@ export default function ResultModal() {
   const phase = useSessionStore(s => s.phase);
   const completedInSet = useSessionStore(s => s.completedInSet);
   const userId = useAuthStore(s => s.user?.id ?? 'guest');
+  useEffect(() => {
+    if (result) sfxComplete();
+  }, [result]);
 
   if (!result) return <Modal open={false}>{null}</Modal>;
 
