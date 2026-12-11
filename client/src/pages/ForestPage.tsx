@@ -19,6 +19,9 @@ import { useStory } from '../story/useStory';
 import StoryDialog from '../story/StoryDialog';
 import MioPortrait from '../story/MioPortrait';
 import { CHAPTERS, type Chapter, type Line } from '../story/story';
+import Sprite from '../components/pixel/Sprite';
+import { Stamp } from '../components/pixel/Stamp';
+import { drawNavIcon, type NavIconName } from '../world/icons';
 
 /**
  * Forest — your whole island to explore: drag to pan, scroll or pinch to
@@ -26,6 +29,8 @@ import { CHAPTERS, type Chapter, type Line } from '../story/story';
  * unlocked, the month at a glance and every session.
  */
 type Tab = 'island' | 'story' | 'month' | 'log';
+
+const TAB_ICON: Record<string, NavIconName> = { island: 'forest', story: 'book', month: 'cal', log: 'scroll' };
 
 export default function ForestPage() {
   const { data: mine } = useMyIsland();
@@ -84,6 +89,7 @@ export default function ForestPage() {
           <div className="ff-panel pointer-events-auto">
             <div className="flex items-start justify-between gap-6 px-4 pt-2.5 pb-2">
               <div className="ff-title !text-[30px] sm:!text-[40px]">{building ? 'Build mode' : 'My forest'}</div>
+              <Stamp icon={building ? 'hammer' : 'forest'} tone={building ? 'cobalt' : 'lime'} tilt={4} className="-mt-0.5 -mb-1" />
             </div>
             <Band className="!text-[16px] sm:!text-[18px]">
               {building
@@ -123,7 +129,11 @@ export default function ForestPage() {
         <section className={cx('ff-panel flex flex-col', !mobile && 'max-h-full min-h-0')}>
           {building ? (
             <div className="px-4 pt-3 pb-3 border-b-[3px] border-ink flex items-center justify-between gap-3">
-              <span className="ff-h2">Shop</span>
+              <span className="flex items-center gap-2.5">
+                <Sprite buf={drawNavIcon('leaf')} scale={2} className="-my-1" />
+                <span className="ff-h2">Shop</span>
+              </span>
+              <span className="ff-label text-ink-muted">spend leaves · build</span>
             </div>
           ) : (
           <div className="px-4 pt-3 pb-3 border-b-[3px] border-ink flex items-center justify-between gap-3">
@@ -139,6 +149,7 @@ export default function ForestPage() {
                 { value: 'log', label: 'Log' },
               ]}
             />
+            <Sprite buf={drawNavIcon(TAB_ICON[tab])} scale={2} className="-my-1" />
           </div>
           )}
           <div className="overflow-y-auto ff-scroll min-h-0 p-4">

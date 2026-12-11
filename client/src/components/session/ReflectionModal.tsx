@@ -28,7 +28,7 @@ export default function ReflectionModal() {
   };
 
   return (
-    <Modal open={open} dismissible={false} width={560} eyebrow={`${variantLabel(variant)} · ${focusMinutes} min`} title="Session complete!">
+    <Modal open={open} dismissible={false} icon="star" width={560} eyebrow={`${variantLabel(variant)} · ${focusMinutes} min`} title="Session complete!">
       {taskText ? (
         <>
           <div className="relative border-[3px] border-ink bg-lime px-4 py-3 mb-5">

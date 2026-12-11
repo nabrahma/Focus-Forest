@@ -43,7 +43,7 @@ export default function VariantPickerModal({ open, onClose }: Props) {
   const toTree = Math.ceil(POINTS_PER_TREE / perSession);
 
   return (
-    <Modal open={open} onClose={onClose} width={500} eyebrow="Timer settings" title="Make it yours">
+    <Modal open={open} onClose={onClose} width={500} icon="gear" eyebrow="Timer settings" title="Make it yours">
       <div
         className={cx('border-[3px] border-ink p-4 transition-colors', useCustom ? 'bg-lime-light' : 'bg-paper')}
       >

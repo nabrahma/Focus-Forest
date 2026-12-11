@@ -11,6 +11,7 @@ import WorldView from '../world/WorldView';
 import { buildWorld } from '../world/world';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { Leaves } from '../components/island/BuildPanel';
+import { Stamp } from '../components/pixel/Stamp';
 
 /**
  * Visiting someone's island: walk around it (read-only), see how it scores,
@@ -73,6 +74,7 @@ export default function VisitPage() {
                 <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-cobalt">Visiting</div>
                 <div className="text-[24px] leading-tight truncate">{data.isMe ? 'Your island' : `${data.owner.name}’s island`}</div>
               </div>
+              <Stamp icon="forest" tone="cobalt" tilt={4} />
             </div>
             <Band>
               {data.trees.length} trees + {data.layout.items.filter(i => i.at).length} decorations = {data.score.total} points

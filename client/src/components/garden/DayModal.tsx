@@ -47,7 +47,7 @@ export default function DayModal({ day, onClose }: { day: CardDay | null; onClos
   };
 
   return (
-    <Modal open={!!day} onClose={onClose} width={720} eyebrow={day ? longDate(day.date) : ''} title={isToday ? 'Today' : `Day ${day ? dayNumber(day.date) : ''}`}>
+    <Modal open={!!day} onClose={onClose} icon="cal" width={720} eyebrow={day ? longDate(day.date) : ''} title={isToday ? 'Today' : `Day ${day ? dayNumber(day.date) : ''}`}>
       {day && (
         <div className="grid sm:grid-cols-[auto_minmax(0,1fr)] gap-6 items-start">
           <div className="flex flex-col items-center gap-4">

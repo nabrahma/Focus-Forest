@@ -8,6 +8,8 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
 } from 'react';
+import type { NavIconName } from '../../world/icons';
+import { Stamp } from '../pixel/Stamp';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, animate, motion, useInView } from 'framer-motion';
 import { X } from 'lucide-react';
@@ -99,13 +101,14 @@ export const Card = Panel;
  * Poster header: a big title, and a lime band underneath with
  * the one line that matters — like the top of a risograph poster.
  */
-export function PosterHead({ title, band, right, className }: { title: ReactNode; band?: ReactNode; right?: ReactNode; className?: string }) {
+export function PosterHead({ title, icon, band, right, className }: { title: ReactNode; icon?: NavIconName; band?: ReactNode; right?: ReactNode; className?: string }) {
   return (
     <div className={cx('ff-panel-flat', className)}>
       <div className="flex items-start justify-between gap-4 px-4 sm:px-5 pt-3 pb-2.5">
         <h1 className="ff-title min-w-0">{title}</h1>
         <div className="flex items-center gap-3 shrink-0">
           {right}
+          {icon && <Stamp icon={icon} tilt={4} className="-my-1" />}
         </div>
       </div>
       {band && <Band>{band}</Band>}
@@ -346,11 +349,13 @@ interface ModalProps {
   width?: number;
   dismissible?: boolean;
   footer?: ReactNode;
+  /** A stamp beside the title. */
+  icon?: NavIconName;
   /** Render children edge to edge (no padding, no header) — for card views. */
   bare?: boolean;
 }
 
-export function Modal({ open, onClose, title, eyebrow, children, width = 480, dismissible = true, footer, bare }: ModalProps) {
+export function Modal({ open, onClose, title, eyebrow, icon, children, width = 480, dismissible = true, footer, bare }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -416,7 +421,8 @@ export function Modal({ open, onClose, title, eyebrow, children, width = 480, di
             ) : (
               <div className="overflow-y-auto ff-scroll min-h-0">
                 {(eyebrow || title) && (
-                  <div className="px-5 sm:px-6 pt-4 pb-3 !pr-[60px] border-b-[3px] border-ink flex items-end justify-between gap-3">
+                  <div className="px-5 sm:px-6 pt-4 pb-3 !pr-[60px] border-b-[3px] border-ink flex items-center gap-4">
+                    {icon && <Stamp icon={icon} tone="lime" tilt={-4} className="shrink-0" />}
                     <div className="min-w-0">
                       {eyebrow && <div className="ff-label text-cobalt mb-1.5">{eyebrow}</div>}
                       {title && <h2 className="font-dot text-[26px] sm:text-[28px] leading-none">{title}</h2>}

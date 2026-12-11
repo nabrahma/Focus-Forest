@@ -86,6 +86,16 @@
   .ff-panel {
     @apply bg-paper border-[3px] border-ink shadow-hard;
   }
+  /* A booklet: spiral on top (see <Spiral/>), two page edges peeking below. */
+  .ff-booklet {
+    @apply relative mt-2;
+    box-shadow:
+      0 5px 0 -3px #CFCEC1,
+      0 5px 0 0 #0D0D14,
+      0 10px 0 -6px #EEEDE3,
+      0 10px 0 -3px #0D0D14,
+      4px 14px 0 -3px #0D0D14;
+  }
   .ff-panel-flat {
     @apply bg-paper border-[3px] border-ink;
   }
