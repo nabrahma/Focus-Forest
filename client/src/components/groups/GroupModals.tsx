@@ -54,7 +54,7 @@ export function CreateGroupModal({ open, onClose, onCreated }: { open: boolean; 
   });
 
   return (
-    <Modal open={open} onClose={onClose} width={480} eyebrow="New squad" title={created ? 'Your squad is ready' : 'Start a squad'}>
+    <Modal open={open} onClose={onClose} width={480} icon="squad" eyebrow="New squad" title={created ? 'Your squad is ready' : 'Start a squad'}>
       {!created ? (
         <form
           onSubmit={e => {
@@ -171,7 +171,7 @@ export function JoinGroupModal({ open, onClose, onJoined }: { open: boolean; onC
   };
 
   return (
-    <Modal open={open} onClose={onClose} width={480} eyebrow="Join a squad" title="Enter the invite code">
+    <Modal open={open} onClose={onClose} width={480} icon="squad" eyebrow="Join a squad" title="Enter the invite code">
       <form
         onSubmit={e => {
           e.preventDefault();

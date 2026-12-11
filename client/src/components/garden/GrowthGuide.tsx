@@ -39,7 +39,7 @@ const SESSIONS: [string, number][] = [
 export default function GrowthGuide({ open, onClose }: { open: boolean; onClose: () => void }) {
   const mobile = useIsMobile(640);
   return (
-    <Modal open={open} onClose={onClose} eyebrow="Grandma's cheat sheet" title="How growing works" width={720}>
+    <Modal open={open} onClose={onClose} icon="sprout" eyebrow="Grandma's cheat sheet" title="How growing works" width={720}>
       <div className="space-y-5">
         {/* the five stages, drawn by the game */}
         <div className="border-[3px] border-ink bg-cobalt bg-[linear-gradient(#84EE3E33_1px,transparent_1px),linear-gradient(90deg,#84EE3E33_1px,transparent_1px)] bg-[length:24px_24px] px-2 pt-2">

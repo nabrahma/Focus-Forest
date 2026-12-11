@@ -4,6 +4,7 @@ import { BrandMark, Wordmark } from './Brand';
 import { Band } from '../ui';
 import WorldView from '../../world/WorldView';
 import { demoWorld } from '../../world/demo';
+import { Stamp } from '../pixel/Stamp';
 
 /**
  * Sign-in frame. The left half is a living sample island — the thing you are
@@ -21,6 +22,7 @@ export default function AuthLayout({ children }: { children: ReactNode; title?: 
               <div className="ff-title !text-[46px]">Forest mode</div>
               <div className="text-[18px] mt-1 text-ink-soft">focus timer · pixel world · leaderboards</div>
             </div>
+            <Stamp icon="forest" tone="lime" scale={3} tilt={5} className="-mb-2" />
           </div>
           <Band className="!text-[18px]">25 min + you = one more tree on your island</Band>
         </div>

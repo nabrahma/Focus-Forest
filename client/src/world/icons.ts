@@ -7,7 +7,9 @@
  */
 import { Buf, C, outline } from './art.ts';
 
-export type NavIconName = 'timer' | 'forest' | 'ranks' | 'me' | 'flame' | 'flame-cold' | 'leaf' | 'hammer' | 'radio';
+export type NavIconName =
+  | 'timer' | 'forest' | 'ranks' | 'me' | 'flame' | 'flame-cold' | 'leaf' | 'hammer' | 'radio'
+  | 'cal' | 'sprout' | 'star' | 'gear' | 'wilt' | 'cup' | 'book' | 'scroll' | 'squad';
 /** Art is drawn on 16x16; the sprite is 18x18 so the outline has room. */
 export const NAV_ICON_SIZE = 18;
 
@@ -216,6 +218,201 @@ function radio(b: Buf) {
   );
 }
 
+/** Shared key for the hand-placed icons below. */
+const K = {
+  W: C.WHITE, P: C.PAPER, Q: C.PAPER2, R: C.PAPER3,
+  L: C.LIMEL, l: C.LIME, d: C.LIMED, t: C.TEAL,
+  b: C.COBL, c: C.COB, C: C.COBD, D: C.COBDD, k: C.INK, s: C.ROSE,
+};
+
+/** A day: a desk calendar page, cobalt header on two rings, today in lime. */
+function cal(b: Buf) {
+  b.pattern(
+    [
+      '..R.....R...',
+      'bbRbbbbbRbbc',
+      'cccccccccccC',
+      'CCCCCCCCCCCC',
+      'WPPPPPPPPPPQ',
+      'PRRPRRPRRPRQ',
+      'PPPPPPPPPPPQ',
+      'PRRPLlPRRPRQ',
+      'PPPPldPPPPPQ',
+      'PRRPRRPRRPRQ',
+      'QQQQQQQQQQQR',
+    ],
+    2,
+    2,
+    K
+  );
+}
+
+/** A sprout in a cobalt pot: the first two leaves. */
+function sprout(b: Buf, wilted = false) {
+  const leafKey = wilted ? { ...K, L: C.PAPER, l: C.PAPER2, d: C.PAPER3 } : K;
+  b.pattern(
+    wilted
+      ? [
+          '..............',
+          '..............',
+          '......dd......',
+          '.....d..d.....',
+          '....d....ld...',
+          '...Ld....lld..',
+          '..Lld....Lld..',
+          '..lld.....d...',
+          '...d....d.....',
+          '.....dd.......',
+        ]
+      : [
+          '.........LL...',
+          '..LL....Llld..',
+          '.Llll..Lllld..',
+          '.lllld.Llldd..',
+          '..llld.lldd...',
+          '...dddddd.....',
+          '.....dd.......',
+          '.....dd.......',
+          '.....dd.......',
+          '.....dd.......',
+        ],
+    1,
+    0,
+    leafKey
+  );
+  b.pattern(
+    ['.bbbbbbbbbbc..', '.cccccccccCC..', '..ccccccCCC...', '..cccccCCCC...', '...ccccCCC....', '...CCCCCCC....'],
+    1,
+    10,
+    K
+  );
+  if (wilted) b.set(12, 8, C.PAPER3);
+}
+
+/** A finished session: a lime star with a white glint. */
+function star(b: Buf) {
+  b.pattern(
+    [
+      '......L......',
+      '.....LLl.....',
+      '.....LWl.....',
+      '....LLlld....',
+      'LLLLLlllllldd',
+      '.LLllllllldd.',
+      '..Llllllldd..',
+      '...lllllldd..',
+      '...llldlldd..',
+      '..llldd.lldd.',
+      '..ldd....ldd.',
+      '.ld.......dd.',
+    ],
+    1,
+    2,
+    K
+  );
+}
+
+/** Settings: a cobalt cog, lit from the upper left, with a paper hub. */
+function gear(b: Buf) {
+  const cx = 8, cy = 8;
+  for (let y = 0; y < 16; y++)
+    for (let x = 0; x < 16; x++) {
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+      const r = Math.hypot(dx, dy);
+      const a = (Math.atan2(dy, dx) / (2 * Math.PI) + 1) % 1;
+      const tooth = (a * 8 + 0.25) % 1 < 0.5;
+      if (r > (tooth ? 7.2 : 5.4)) continue;
+      const l = side(dx / 7, dy / 7);
+      if (r < 2.2) b.set(x, y, C.INK);
+      else if (r < 3.4) b.set(x, y, l < 0 ? C.WHITE : C.PAPER2);
+      else b.set(x, y, l < -0.35 ? C.COBL : l < 0.3 ? C.COB : C.COBD);
+    }
+}
+
+/** A break: a paper mug with a cobalt band and white steam. */
+function cup(b: Buf) {
+  b.pattern(
+    [
+      '...W..W.....',
+      '..W..W......',
+      '...W..W.....',
+      '............',
+      'WPPPPPPQ....',
+      'PPPPPPPQRR..',
+      'cccccccCR.R.',
+      'cccccccCR.R.',
+      'PPPPPPPQRR..',
+      'PPPPPPPQ....',
+      'QPPPPPQR....',
+      '.QQQQQR.....',
+    ],
+    2,
+    2,
+    K
+  );
+}
+
+/** The story: an open book, its left page lit, a lime ribbon. */
+function book(b: Buf) {
+  b.pattern(
+    [
+      '..WPP...QQR..',
+      '.WPPPPP.QQQQR.',
+      '.PRRRPPWQRRQR.',
+      '.PPPPPPWQQQQR.',
+      '.PRRRRPWQRRRR.',
+      '.PPPPPPWQQQQR.',
+      '.PRRPPPWQRRQR.',
+      '.PPPPPPWQQQQR.',
+      'cccccccWCCCCCC',
+      '.CCCCCCLCCCCC.',
+      '.......l......',
+      '......l.l.....',
+    ],
+    1,
+    2,
+    K
+  );
+}
+
+/** The log: a paper scroll, rolled at both ends. */
+function scroll(b: Buf) {
+  b.pattern(
+    [
+      '.WPPPPPPPPQ.',
+      'WPPPPPPPPPPQ',
+      '.QQQQQQQQQR.',
+      '..PPPPPPPQ..',
+      '..PRRRRRPQ..',
+      '..PPPPPPPQ..',
+      '..PRRRRPPQ..',
+      '..PPPPPPPQ..',
+      '..PRRRRRPQ..',
+      '..PPPPPPPQ..',
+      '.WPPPPPPPPQ.',
+      'WPPPPPPPPPPQ',
+      '.QQQQQQQQQR.',
+    ],
+    2,
+    1,
+    K
+  );
+}
+
+/** A squad: three keepers, two behind and one in front. */
+function squad(b: Buf) {
+  const person = (cx: number, cy: number, r: number, ramp: readonly number[]) => {
+    disc(b, cx, cy + r + 2.6, r + 1.8, 2.8, (nx, ny) => (side(nx, ny) < -0.2 ? ramp[1] : ramp[2]));
+    disc(b, cx, cy, r, r, (nx, ny) => (side(nx, ny) < -0.4 ? ramp[0] : side(nx, ny) < 0.35 ? ramp[1] : ramp[2]));
+    disc(b, cx, cy + 0.8, r * 0.62, r * 0.55, (nx, ny) => (side(nx, ny) > 0.5 ? C.PAPER2 : C.PAPER));
+    b.set(Math.floor(cx - 1), Math.floor(cy + 0.8), C.INK);
+    b.set(Math.floor(cx + 1), Math.floor(cy + 0.8), C.INK);
+  };
+  person(3.5, 4.5, 3, [C.LIMEL, C.LIME, C.LIMED]);
+  person(12.5, 4.5, 3, [C.WHITE, C.PAPER2, C.PAPER3]);
+  person(8, 8, 3.4, [C.COBL, C.COB, C.COBD]);
+}
+
 const cache = new Map<NavIconName, Buf>();
 
 export function drawNavIcon(name: NavIconName): Buf {
@@ -229,6 +426,15 @@ export function drawNavIcon(name: NavIconName): Buf {
   else if (name === 'leaf') leaf(art);
   else if (name === 'hammer') hammer(art);
   else if (name === 'radio') radio(art);
+  else if (name === 'cal') cal(art);
+  else if (name === 'sprout') sprout(art);
+  else if (name === 'wilt') sprout(art, true);
+  else if (name === 'star') star(art);
+  else if (name === 'gear') gear(art);
+  else if (name === 'cup') cup(art);
+  else if (name === 'book') book(art);
+  else if (name === 'scroll') scroll(art);
+  else if (name === 'squad') squad(art);
   else flame(art, name === 'flame-cold');
   b = new Buf(NAV_ICON_SIZE, NAV_ICON_SIZE);
   b.blit(art, 1, 1);

@@ -8,6 +8,8 @@
 import { C, PAL_DAY, drawCloud } from './art';
 import { buildDiorama, composeScene } from './world';
 import { bufToCanvas } from './canvas';
+import { drawStamp, STAMP_SIZE } from './decor';
+import type { NavIconName } from './icons';
 
 export interface CardDay {
   date: string;
@@ -54,6 +56,13 @@ export function cardTitle(p: { stage: number; glow: number; withered?: boolean }
 /** A past day with no focus is a wilted tree; today with none is still a seed. */
 export function cardTitleForDay(d: CardDay, today = false) {
   return cardTitle({ stage: d.stage, glow: d.glowLevel, withered: !today && (!!d.isBare || d.totalSessions === 0) });
+}
+
+/** The header stamp: what the day became. */
+function stampIcon(d: CardDay, today = false): NavIconName {
+  if (!today && (d.isBare || d.totalSessions === 0)) return 'wilt';
+  if (d.glowLevel >= 3) return 'star';
+  return d.stage >= 3 ? 'forest' : 'sprout';
 }
 
 export function cardNumber(n: number) {
@@ -155,8 +164,10 @@ export async function renderCard({ day, n, minutes, seed, today }: CardInput): P
   fill(2, 2, W - 4, H - 4, C.PAPER);
 
   // ── header: big name
-  const bigScale = measure(t.big) * 2 <= W - 16 ? 2 : 1;
+  const bigScale = measure(t.big) * 2 <= W - 16 - STAMP_SIZE ? 2 : 1;
   text(ctx, t.big, 9, 6, C.INK, bigScale);
+  const stamp = drawStamp(stampIcon(day, today), day.glowLevel >= 3 ? 'lime' : 'paper');
+  ctx.drawImage(bufToCanvas(stamp), W - 7 - stamp.w, 5);
   const rarity = rarityOf(day);
   const sub = `${t.small ? t.small + ' ' : ''}${cardNumber(n)}`;
   text(ctx, sub, 9, 40, C.INK);

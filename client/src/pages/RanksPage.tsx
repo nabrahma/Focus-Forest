@@ -8,6 +8,8 @@ import PixelIcon from '../components/pixel/PixelIcon';
 import PixelTree from '../components/pixel/PixelTree';
 import { CreateGroupModal, JoinGroupModal } from '../components/groups/GroupModals';
 import type { LeaderboardEntry, LeaderboardScope } from '../types';
+import Sprite from '../components/pixel/Sprite';
+import { drawNavIcon } from '../world/icons';
 
 /**
  * Ranks — the competitive layer. Friends (everyone in your squads), Global, and
@@ -23,6 +25,7 @@ export default function RanksPage() {
     <PageContainer narrow>
       <PosterHead
         title="Ranks"
+        icon={tab === 'squads' ? 'squad' : tab === 'islands' ? 'forest' : 'ranks'}
         className="mb-4"
         band={tab === 'squads' ? 'you + 4 friends = one forest' : tab === 'islands' ? 'likes + island score = best island' : 'full trees + streaks = your rank'}
       />
@@ -260,7 +263,7 @@ function SquadBoard() {
   if (isLoading || entries.length === 0) return null;
   return (
     <section className="mt-10">
-      <div className="flex items-end justify-between mb-3"><h2 className="ff-h2">Squad board</h2></div>
+      <div className="flex items-center gap-2.5 mb-3"><Sprite buf={drawNavIcon('squad')} scale={2} /><h2 className="ff-h2">Squad board</h2></div>
       <ol className="space-y-2">
         {entries.map(e => (
           <li

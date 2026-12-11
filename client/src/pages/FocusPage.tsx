@@ -24,6 +24,9 @@ import { POINTS_PER_TREE, SESSIONS_PER_SET, VARIANTS, formatClock, getDurations,
 import { Band, Button, Meter, Modal, cx } from '../components/ui';
 import PixelTree from '../components/pixel/PixelTree';
 import PixelIcon from '../components/pixel/PixelIcon';
+import Sprite from '../components/pixel/Sprite';
+import { Spiral, Stamp } from '../components/pixel/Stamp';
+import { drawNavIcon } from '../world/icons';
 import VariantPickerModal from '../components/session/VariantPickerModal';
 import DayModal from '../components/garden/DayModal';
 import type { CardDay } from '../components/pixel/DayCard';
@@ -208,6 +211,7 @@ function HudTitle({ focusing, onBreak, projected }: { focusing: boolean; onBreak
           <div>
             <div className="ff-title !text-[30px] sm:!text-[40px]">{focusing ? 'Focus mode' : onBreak ? 'Break mode' : 'Ready mode'}</div>
           </div>
+          <Stamp icon={onBreak ? 'cup' : 'timer'} tone={focusing ? 'lime' : onBreak ? 'cobalt' : 'paper'} tilt={4} className={cx('-mt-0.5 -mb-1', focusing && 'max-sm:hidden')} />
         </div>
         <Band className="!text-[16px] sm:!text-[18px]">
           <span className="line-clamp-2 break-words">{band}</span>
@@ -222,7 +226,7 @@ function MioWidget({ line, hasNews, waiting, onTalk, progress, stage }: { line: 
   const pct = Math.round(Math.min(1, progress / POINTS_PER_TREE) * 100);
   return (
     <motion.div
-      className="absolute z-10 bottom-14 left-5 flex items-end gap-0 max-w-[480px]"
+      className="absolute z-10 bottom-0 left-5 flex items-end gap-0 max-w-[480px]"
       initial={{ y: 16, opacity: 0 }}
       animate={{ y: 0, opacity: 1, transition: { delay: 0.35, duration: 0.25 } }}
       exit={{ y: 16, opacity: 0, transition: { duration: 0.12 } }}
@@ -231,7 +235,7 @@ function MioWidget({ line, hasNews, waiting, onTalk, progress, stage }: { line: 
         <MioPortrait face={line.face ?? 'smile'} scale={2} className="drop-shadow-[3px_3px_0_#0D0D14]" />
         {hasNews && <span className="absolute top-1 right-2 w-7 h-7 bg-lime border-[3px] border-ink flex items-center justify-center text-[16px] ff-bob">!</span>}
       </button>
-      <div className="ff-panel mb-2 min-w-0">
+      <div className="ff-panel mb-4 min-w-0">
         <div className="flex items-center justify-between gap-3 px-3 pt-2">
           <span className="ff-chip bg-lime !h-6">
             Mio
@@ -266,6 +270,7 @@ function LessonTitle() {
       <div className="ff-panel">
         <div className="flex items-start justify-between gap-6 px-4 pt-2.5 pb-2">
           <div className="ff-title !text-[30px] sm:!text-[40px]">First seed</div>
+          <Stamp icon="sprout" tone="lime" tilt={4} className="-mt-0.5 -mb-1" />
         </div>
         <Band className="!text-[16px] sm:!text-[18px]">attention = water · 5 seconds, sped up</Band>
       </div>
@@ -425,9 +430,11 @@ function TimerPanel() {
   const start = () => void beginFocus(task.trim() || null);
 
   return (
-    <section className="ff-panel" aria-label="Timer">
-      <div className="flex items-center justify-between px-4 pt-3">
+    <section className="ff-panel ff-booklet" aria-label="Timer">
+      <Spiral />
+      <div className="flex items-center justify-between px-4 pt-6">
         <span className="ff-label">Timer</span>
+        <DateTab />
       </div>
       <div className="grid grid-cols-5 gap-2 px-4 mt-2.5" role="radiogroup" aria-label="Session length">
         {QUICK.map(id => {
@@ -565,6 +572,18 @@ function SpeciesPicker() {
   );
 }
 
+/** The booklet's page tab: today's date, like a planner. */
+function DateTab() {
+  const d = new Date();
+  const label = `${d.toLocaleDateString('en', { weekday: 'short' })} · ${d.toLocaleDateString('en', { month: 'short', day: 'numeric' })}`;
+  return (
+    <span className="flex items-center gap-1.5 ff-label text-ink-muted">
+      <Sprite buf={drawNavIcon('cal')} scale={1} />
+      {label}
+    </span>
+  );
+}
+
 function SetDots({ done, className, light }: { done: number; className?: string; light?: boolean }) {
   return (
     <div className={cx('flex items-center gap-1.5', className)} aria-label={`${done} of ${SESSIONS_PER_SET} sessions in this set`}>
@@ -581,9 +600,11 @@ function BreakPanel() {
   const { focus } = getDurations({ variant: s.variant, customFocus: s.customFocus, customBreak: s.customBreak });
   const long = s.phase === 'longBreak';
   return (
-    <section className="ff-panel" aria-label="Break">
-      <div className="flex items-center justify-between px-4 pt-3">
+    <section className="ff-panel ff-booklet" aria-label="Break">
+      <Spiral />
+      <div className="flex items-center justify-between px-4 pt-6">
         <span className="ff-label">{long ? 'Long break' : 'Short break'}</span>
+        <DateTab />
       </div>
       <div className="text-center mt-3 mx-4 py-5 bg-lime border-[3px] border-ink">
         <div className="ff-num text-[64px] sm:text-[76px] text-ink">{formatClock(left ?? 0)}</div>
@@ -641,8 +662,9 @@ function SessionHud({ remaining, elapsed, projected }: { remaining: number; elap
         </Button>
       </div>
 
-      <section className="ff-panel w-full max-w-[560px]" aria-label="Focus session">
-        <div className="flex items-end justify-between gap-4 px-4 pt-3 pb-2">
+      <section className="ff-panel ff-booklet w-full max-w-[560px]" aria-label="Focus session">
+        <Spiral />
+        <div className="flex items-end justify-between gap-4 px-4 pt-6 pb-2">
           <div>
             <div className="ff-label text-ink-muted">
               {variantLabel(s.variant)} · {s.focusMinutes} min
@@ -664,7 +686,7 @@ function SessionHud({ remaining, elapsed, projected }: { remaining: number; elap
         </div>
       </section>
 
-      <Modal open={confirmGiveUp} onClose={() => setConfirmGiveUp(false)} width={440} eyebrow="Give up" title="Stop this session?">
+      <Modal open={confirmGiveUp} onClose={() => setConfirmGiveUp(false)} width={440} icon="wilt" eyebrow="Give up" title="Stop this session?">
         <div className="flex gap-4 items-center">
           <PixelTree stage={3} withered scale={1} animated={false} />
           <p className="text-[16px] text-ink-soft">This session won’t count and its sapling wilts. Today’s tree keeps everything it already earned.</p>

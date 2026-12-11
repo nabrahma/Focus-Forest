@@ -5,7 +5,11 @@ import toast from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../stores/authStore';
 import { useSessionStore } from '../stores/sessionStore';
-import { useStatsSummary, useStreak, useTreeCalendar } from '../hooks/useForestData';
+import { useMyIsland, useStatsSummary, useStreak, useTreeCalendar } from '../hooks/useForestData';
+import { Link } from 'react-router-dom';
+import Sprite from '../components/pixel/Sprite';
+import { drawNavIcon } from '../world/icons';
+import { Leaves } from '../components/island/BuildPanel';
 import { Avatar, Band, Button, Spinner, Stat, Toggle } from '../components/ui';
 import DayCard, { RARITIES, rarityOf } from '../components/pixel/DayCard';
 import { useDayNumber } from '../components/garden/DayModal';
@@ -34,6 +38,7 @@ function Identity() {
   const uploadAvatar = useAuthStore(s => s.uploadAvatar);
   const { data: streak } = useStreak();
   const { data: summary } = useStatsSummary();
+  const { data: island } = useMyIsland();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(user?.name ?? '');
   const [saving, setSaving] = useState(false);
@@ -123,7 +128,17 @@ function Identity() {
           <Stat label="Sessions" value={summary.sessions} />
         </div>
       )}
-      <div className="flex items-center justify-end gap-3 px-4 py-3 border-t-[3px] border-ink">
+      <div className="flex items-center justify-between gap-3 px-4 py-3 border-t-[3px] border-ink">
+        {island ? (
+          <Link to="/forest" className="group flex items-center gap-3 min-w-0" title="Your island">
+            <Leaves n={island.leaves.balance} />
+            <span className="font-mono text-[11px] text-ink-muted whitespace-nowrap group-hover:text-cobalt">
+              island <b className="text-cobalt">{island.score.total}</b> pts ▸
+            </span>
+          </Link>
+        ) : (
+          <span />
+        )}
         <Button variant="secondary" size="sm" icon={<LogOut size={14} />} onClick={() => useAuthStore.getState().logout()}>
           Log out
         </Button>
@@ -164,7 +179,10 @@ function Settings() {
 
   return (
     <section className="ff-panel p-4 sm:px-5 min-h-0 md:overflow-y-auto">
-      <h2 className="ff-h2">Settings</h2>
+      <div className="flex items-center justify-between">
+        <h2 className="ff-h2">Settings</h2>
+        <Sprite buf={drawNavIcon('gear')} scale={2} className="-my-1" />
+      </div>
       <div className="divide-y-2 divide-ink/15">
         <Row title="Private mode" body="Hide your name and trees from the global board. Your squads still see you.">
           <Toggle checked={user.isPrivate} onChange={togglePrivate} label="Private mode" disabled={savingPrivacy} />
