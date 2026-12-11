@@ -51,3 +51,13 @@ export const markTutorialDone = (userId: string) => updateSave(userId, s => ({ .
 /** Called when a focus session completes: it opens the gate to the next chapter. */
 export const noteFocusSession = (userId: string) => updateSave(userId, s => ({ ...s, focusSinceRead: s.focusSinceRead + 1 }));
 
+/** Forget everything (dev demo reset): the prologue and the lesson play again. */
+export function resetStory(userId: string) {
+  try {
+    localStorage.removeItem(saveKey(userId));
+    localStorage.removeItem(legacyKey(userId));
+  } catch {
+    /* nothing saved */
+  }
+  window.dispatchEvent(new Event(STORY_EVENT));
+}

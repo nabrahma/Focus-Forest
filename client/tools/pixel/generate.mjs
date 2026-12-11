@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import * as A from '../../src/world/art.ts';
 import * as W from '../../src/world/world.ts';
+import { drawLogo } from '../../src/world/logo.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUB = path.resolve(HERE, '../../public');
@@ -34,15 +35,16 @@ function toPNG(buf, scale = 1) {
 // The island chunk with a full blossoming oak — the brand image.
 const day = { date: '2026-01-01', stage: 4, glow: 0, sessions: 4, bare: false };
 const chunk = W.composeScene(W.buildDiorama(day, 'icon')).buf;
-// small icons: one tile, so the tree stays big enough to read
-const tile = W.composeScene(W.buildDiorama(day, 'icon', false, 1)).buf;
+
+const logo = drawLogo();
 
 /**
- * Icon: cobalt blueprint tile with lime grid and the island chunk, drawn at
- * 1 art px per `px` device pixels. Maskable keeps the art in the 80% safe zone.
+ * Icon: cobalt blueprint tile with lime grid and the stopwatch mark (see
+ * src/world/logo.ts), at a whole-number scale. Maskable keeps the art in the
+ * safe zone.
  */
 function icon(size, { maskable = false, rounded = true } = {}) {
-  const subject = size < 300 ? tile : chunk;
+  const subject = logo;
   const art = Math.max(1, Math.floor((size * (maskable ? 0.66 : 0.8)) / Math.max(subject.w, subject.h)));
   const b = new A.Buf(size, size);
   const r = rounded && !maskable ? Math.round(size * 0.16) : 0;
@@ -59,7 +61,7 @@ function icon(size, { maskable = false, rounded = true } = {}) {
       b.px[y * size + x] = edge ? A.C.INK : grid ? A.C.GRID : A.C.SKY;
     }
   const ox = Math.round((size - subject.w * art) / 2);
-  const oy = Math.round((size - subject.h * art) / 2 + size * 0.02);
+  const oy = Math.round((size - subject.h * art) / 2);
   for (let y = 0; y < subject.h * art; y++)
     for (let x = 0; x < subject.w * art; x++) {
       const c = subject.px[Math.floor(y / art) * subject.w + Math.floor(x / art)];
@@ -72,7 +74,8 @@ fs.writeFileSync(path.join(PUB, 'icon-192.png'), toPNG(icon(192)));
 fs.writeFileSync(path.join(PUB, 'icon-512.png'), toPNG(icon(512)));
 fs.writeFileSync(path.join(PUB, 'icon-maskable-512.png'), toPNG(icon(512, { maskable: true })));
 fs.writeFileSync(path.join(PUB, 'apple-touch-icon.png'), toPNG(icon(180, { maskable: true })));
-fs.writeFileSync(path.join(PUB, 'favicon.png'), toPNG(icon(64)));
+// favicon: the mark alone at 2x, transparent, so it stays crisp in a tab
+fs.writeFileSync(path.join(PUB, 'favicon.png'), toPNG(logo, 2));
 
 // Boot splash art: the island chunk at 1×, scaled by CSS.
 fs.mkdirSync(path.join(PUB, 'sprites'), { recursive: true });

@@ -1,22 +1,28 @@
 import type { ReactNode } from 'react';
 import { useStreak } from '../../hooks/useForestData';
-import PixelIcon from '../pixel/PixelIcon';
+import Sprite from '../pixel/Sprite';
 import { cx } from '../ui';
+import { drawLogo } from '../../world/logo';
+import { drawNavIcon } from '../../world/icons';
 
-/** App mark: a pixel tree on a lime tile. */
-export function BrandMark({ size = 32 }: { size?: number }) {
-  const scale = Math.max(1, Math.floor((size - 8) / 12));
-  return (
-    <span className="inline-flex items-center justify-center bg-lime text-ink border-[3px] border-ink shrink-0" style={{ width: size, height: size }} aria-hidden>
-      <PixelIcon name="tree" scale={scale} />
-    </span>
-  );
+const LOGO = drawLogo();
+
+/**
+ * App mark: a stopwatch whose face holds a floating island and its tree, the
+ * lime track around it the focus timer (see world/logo.ts). `size` is the
+ * box it should fit; the art is drawn at the largest whole-number scale.
+ */
+export function BrandMark({ size = 32, className }: { size?: number; className?: string }) {
+  return <Sprite buf={LOGO} scale={Math.max(1, Math.floor(size / LOGO.w))} className={className} />;
 }
 
-export function Wordmark({ size = 22 }: { size?: number }) {
+export function Wordmark({ size = 22, tagline }: { size?: number; tagline?: boolean }) {
   return (
-    <span className="font-dot leading-none whitespace-nowrap" style={{ fontSize: size }}>
-      Focus<span className="text-cobalt">Forest</span>
+    <span className="inline-flex flex-col leading-none whitespace-nowrap">
+      <span className="font-dot" style={{ fontSize: size }}>
+        Focus<span className="text-cobalt">Forest</span>
+      </span>
+      {tagline && <span className="mt-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-ink-muted">集中の森 · grow by focusing</span>}
     </span>
   );
 }
@@ -26,12 +32,9 @@ export function StreakChip({ className }: { className?: string }) {
   const { data } = useStreak();
   const n = data?.currentStreak ?? 0;
   return (
-    <span
-      className={cx('inline-flex items-center gap-1.5 h-10 px-2.5 border-[3px] border-ink', n ? 'bg-cobalt text-paper' : 'bg-paper text-ink-muted', className)}
-      title={n ? `${n}-day streak` : 'No streak yet — grow a tree today'}
-    >
-      <PixelIcon name="flame" scale={1} className={n ? 'text-lime' : ''} />
-      <span className="ff-num text-[17px]">{n}</span>
+    <span className={cx('ff-key !cursor-default gap-1.5 !px-2.5', n ? 'ff-key-dark' : '', className)} title={n ? `${n}-day streak` : 'No streak yet — grow a tree today'}>
+      <Sprite buf={drawNavIcon(n ? 'flame' : 'flame-cold')} scale={2} className="-my-1" />
+      <span className={cx('ff-num text-[20px]', n ? 'text-lime' : 'text-ink-muted')}>{n}</span>
     </span>
   );
 }
