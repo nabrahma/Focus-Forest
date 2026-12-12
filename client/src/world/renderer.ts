@@ -18,6 +18,7 @@ let vfxMod: typeof import('./vfx') | null = null;
 let vfxLoading: Promise<unknown> | null = null;
 const loadVfx = () => (vfxLoading ??= import('./vfx').then(m => (vfxMod = m)));
 import { type Drawable, ITEM_PROP, type Plot, type Prop, type World, drawables, paintGround, propSprite, tileAt, tileCenter } from './world';
+import { type Pt, type Trip, Walk } from './walk';
 import type { ItemId } from '../../../src/shared/island';
 
 export { bufToCanvas } from './canvas';
@@ -74,13 +75,15 @@ interface Mio {
   mode: CompanionMode;
   x: number;
   y: number;
-  tx: number;
-  ty: number;
+  /** Waypoints still ahead of her. */
+  path: Pt[];
   pose: MioPose;
   facing: 1 | -1;
   until: number;
   cheerUntil: number;
-  next: 'idle' | 'water';
+  /** The tree she is on her way to water, or watering. */
+  water: Trip['water'] | null;
+  asleep: boolean;
   /** Where the water lands: the base of the tree she is tending. */
   aim: { x: number; y: number } | null;
 }
@@ -131,6 +134,8 @@ export class WorldRenderer {
   private cleanup: (() => void)[] = [];
   private interactive = false;
   private mio: Mio | null = null;
+  /** Where Mio can walk on this island. */
+  private nav: Walk | null = null;
   private mioAlert = false;
   private pops = new Map<string, number>(); // plot date → time a growth step landed
   private rings: { x: number; y: number; t0: number }[] = [];
@@ -168,6 +173,7 @@ export class WorldRenderer {
     this.ground = { cv: bufToCanvas(g.buf, this.night), ox: g.ox, oy: g.oy };
     this.groundBuf = g;
     this.items = drawables(world);
+    this.nav = null; // rebuilt when Mio next needs it
     // celebrate any plot that grew since the last world: a small pop for every
     // growth step, a big burst (and Mio's cheer) for every new named stage
     if (prev && prev.id !== world.id) {
@@ -219,7 +225,7 @@ export class WorldRenderer {
       this.mio = null;
     } else if (!this.mio || this.mio.mode !== mode) {
       if (mode === 'grove') void loadVfx();
-      this.mio = { mode, x: 0, y: 0, tx: 0, ty: 0, pose: 'idle', facing: 1, until: 0, cheerUntil: 0, next: 'idle', aim: null };
+      this.mio = { mode, x: 0, y: 0, path: [], pose: 'idle', facing: 1, until: 0, cheerUntil: 0, water: null, asleep: false, aim: null };
       this.placeMio(mode, true);
     }
     this.dirty = true;
@@ -257,8 +263,7 @@ export class WorldRenderer {
       // close enough that the can's spout is just short of the trunk
       const hx = d.x - 14;
       const hy = d.y + 3;
-      this.mio.tx = hx;
-      this.mio.ty = hy;
+      this.mio.path = snap ? [] : [{ x: hx, y: hy }];
       this.mio.aim = { x: d.x, y: d.y - 1 };
       if (snap) {
         this.mio.x = hx;
@@ -267,8 +272,9 @@ export class WorldRenderer {
       this.mio.facing = 1;
     } else if (snap) {
       const c = tileCenter(1, 0);
-      this.mio.x = this.mio.tx = c.x;
-      this.mio.y = this.mio.ty = c.y + 2;
+      this.mio.x = c.x;
+      this.mio.y = c.y + 2;
+      this.mio.path = [];
     }
   }
 
@@ -500,17 +506,38 @@ export class WorldRenderer {
       m.pose = 'cheer';
       return;
     }
-    const dx = m.tx - m.x;
-    const dy = m.ty - m.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist > 0.6) {
-      const sp = 15 * dt;
-      m.x += (dx / dist) * Math.min(sp, dist);
-      m.y += (dy / dist) * Math.min(sp, dist);
+    if (m.mode === 'island' && !this.nav) {
+      // the island changed: carry on if the way is still open, else think again
+      this.nav = new Walk(this.world);
+      const way = [m, ...m.path];
+      if (!this.nav.canStand(m)) m.path = [this.nav.nearestFree(m)];
+      else if (way.some((p, k) => k > 0 && !this.nav!.isClear(way[k - 1], p))) m.path = [];
+      else if (m.path.length) m.pose = 'walk';
+      if (!m.path.length) m.water = null;
+    }
+    if (m.path.length) {
+      let step = 15 * dt;
+      while (step > 0 && m.path.length) {
+        const dx = m.path[0].x - m.x;
+        const dy = m.path[0].y - m.y;
+        const dist = Math.hypot(dx, dy);
+        if (Math.abs(dx) > 0.3) m.facing = dx > 0 ? 1 : -1;
+        if (dist > step) {
+          m.x += (dx / dist) * step;
+          m.y += (dy / dist) * step;
+        } else {
+          m.x = m.path[0].x;
+          m.y = m.path[0].y;
+          m.path.shift();
+        }
+        step -= dist;
+      }
       m.pose = 'walk';
-      if (Math.abs(dx) > 0.3) m.facing = dx > 0 ? 1 : -1;
+      // there: water straight away, or look around for a while
+      if (!m.path.length && m.mode === 'island') m.until = m.water ? t : t + 2 + Math.random() * 4;
       return;
     }
+    if (m.pose === 'walk') m.pose = 'idle';
     if (m.mode === 'grove') {
       m.facing = 1;
       if (t > m.until) {
@@ -522,44 +549,40 @@ export class WorldRenderer {
       return;
     }
     // island life
+    const nav = this.nav!;
     if (this.night) {
-      const home = tileCenter(1, 0);
-      if (Math.hypot(home.x - m.x, home.y + 2 - m.y) > 1) {
-        m.tx = home.x;
-        m.ty = home.y + 2;
-      } else m.pose = 'sit';
+      if (m.asleep) m.pose = 'sit';
+      else {
+        // home by the cabin, then sleep (or right here, if she's been fenced in)
+        const c = tileCenter(1, 0);
+        m.path = nav.route(m, nav.nearestFree({ x: c.x, y: c.y + 2 })) ?? [];
+        m.water = null;
+        m.asleep = true;
+      }
       return;
     }
+    m.asleep = false;
     if (m.pose === 'water' && t < m.until && Math.random() < dt * 10) this.droplet(m);
     if (t < m.until) return;
-    if (m.next === 'water') {
+    if (m.water && m.pose !== 'water') {
       m.pose = 'water';
-      m.facing = 1;
+      m.facing = m.water.facing;
+      m.aim = m.water.aim;
       m.until = t + 3;
-      m.next = 'idle';
+      return;
+    }
+    if (m.pose === 'water') {
+      // done: a breath before the next errand
+      m.pose = 'idle';
+      m.water = null;
+      m.until = t + 1.5 + Math.random() * 2;
       return;
     }
     m.pose = 'idle';
-    // pick somewhere to go: often a grown tree to water, sometimes just a stroll
-    const grown = this.world.plots.filter(p => !p.withered && p.stage >= 1 && Math.hypot(p.i, p.j) < 6);
-    if (grown.length && Math.random() < 0.45) {
-      const p = grown[Math.floor(Math.random() * grown.length)];
-      const d = this.items.find(i => i.plot === p);
-      if (d) {
-        m.tx = d.x - 13;
-        m.ty = d.y + 3;
-        m.aim = { x: d.x, y: d.y - 1 };
-        m.next = 'water';
-      }
-    } else {
-      const tiles = [...this.world.tiles.entries()].filter(([k, kind]) => kind === 'grass' && Math.hypot(...(k.split(',').map(Number) as [number, number])) < 5);
-      const [k] = tiles[Math.floor(Math.random() * tiles.length)] ?? ['1,0'];
-      const [i, j] = k.split(',').map(Number);
-      const c = tileCenter(i, j);
-      m.tx = c.x + (Math.random() - 0.5) * 10;
-      m.ty = c.y + (Math.random() - 0.5) * 4;
-    }
-    m.until = t + 2 + Math.random() * 4;
+    const trip = nav.trip(m);
+    m.path = trip?.path ?? [];
+    m.water = trip?.water ?? null;
+    if (!trip) m.until = t + 4;
   }
 
   /**
