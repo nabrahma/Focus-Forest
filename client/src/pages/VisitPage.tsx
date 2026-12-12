@@ -62,18 +62,18 @@ export default function VisitPage() {
 
   return (
     <div className="relative" style={{ minHeight: 'calc(100dvh - var(--ff-top) - var(--ff-bottom))' }}>
-      <WorldView world={world} label={data ? `${data.owner.name}'s island` : 'An island'} className="absolute inset-0" insets={mobile ? { top: 150, bottom: 150 } : { top: 60, left: 430 }} />
-      <div className={cx('absolute z-10 top-3 left-3 sm:top-5 sm:left-5', mobile ? 'right-3' : 'w-[390px]')}>
+      <WorldView world={world} label={data ? `${data.owner.name}'s island` : 'An island'} className="absolute inset-0" insets={mobile ? { top: 330, bottom: 10 } : { top: 60, left: 430 }} />
+      <div className={cx('absolute z-10 left-5', mobile ? 'top-4 right-5' : 'top-7 w-[390px]')}>
         {isLoading || !data ? (
           <Skeleton className="h-40" />
         ) : (
           <div className="ff-panel relative">
             <Tape />
-            <div className="flex items-center gap-3 px-4 pt-3 pb-3">
-              <Avatar name={data.owner.name} url={data.owner.avatarUrl} size={52} />
+            <div className="flex items-center gap-3 px-4 pt-4 pb-2.5 md:pt-5 md:pb-3">
+              <Avatar name={data.owner.name} url={data.owner.avatarUrl} size={mobile ? 40 : 52} />
               <div className="min-w-0 flex-1">
                 <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-cobalt">Visiting</div>
-                <div className="text-[24px] leading-tight truncate">{data.isMe ? 'Your island' : `${data.owner.name}’s island`}</div>
+                <div className="text-[20px] md:text-[24px] leading-tight truncate">{data.isMe ? 'Your island' : `${data.owner.name}’s island`}</div>
               </div>
               <Stamp icon="forest" tone="cobalt" tilt={4} />
             </div>
@@ -118,7 +118,7 @@ export default function VisitPage() {
             </div>
           </div>
         )}
-        <Link to="/ranks?tab=islands" className="ff-link inline-flex items-center gap-1 mt-3 !text-paper">
+        <Link to="/ranks?tab=islands" className="ff-btn ff-btn-secondary ff-btn-sm mt-3 gap-1">
           <ArrowLeft size={14} /> Best islands
         </Link>
       </div>

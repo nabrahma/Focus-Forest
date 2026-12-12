@@ -105,8 +105,8 @@ export function PosterHead({ title, icon, band, right, className }: { title: Rea
   return (
     <div className={cx('ff-panel-flat relative', className)}>
       <Tape />
-      <div className="flex items-start justify-between gap-4 px-4 sm:px-5 pt-3 pb-2.5">
-        <h1 className="ff-title min-w-0">{title}</h1>
+      <div className="flex items-center md:items-start justify-between gap-4 px-4 sm:px-5 pt-3 pb-2 md:pt-4 md:pb-2.5">
+        <h1 className="ff-title max-md:!text-[28px] min-w-0">{title}</h1>
         <div className="flex items-center gap-3 shrink-0">
           {right}
           {icon && <Stamp icon={icon} tilt={4} className="-my-1" />}
@@ -271,7 +271,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.value)}
             className={cx(
               'relative font-dot whitespace-nowrap transition-colors',
-              size === 'sm' ? 'h-7 px-2.5 text-[15px]' : 'h-9 px-3.5 text-[17px]',
+              size === 'sm' ? 'h-7 px-2.5 text-[15px]' : 'h-9 px-3.5 max-[400px]:px-2.5 text-[17px]',
               active ? 'text-lime' : 'text-ink hover:bg-paper-2'
             )}
           >

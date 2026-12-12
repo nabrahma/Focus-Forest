@@ -9,18 +9,21 @@ import { flipX, type Buf } from '../../world/art';
 import { AWNING_H, COIL_EDGE, drawAwning, drawPin, type PinTone, drawBunting, drawClip, drawCoil, drawScrew, drawStamp, drawTail, drawTape, type StampTone } from '../../world/decor';
 import type { NavIconName } from '../../world/icons';
 import { bufToCanvas } from '../../world/canvas';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import Sprite from './Sprite';
 
 const join = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(' ');
 
-/** A perforated pixel stamp with an icon: the badge in a panel or popup corner. */
-export function Stamp({ icon, tone = 'paper', scale = 2, tilt = 0, className }: { icon: NavIconName; tone?: StampTone; scale?: number; tilt?: number; className?: string }) {
+/** A perforated pixel stamp with an icon: the badge in a panel or popup corner. Half size on phones. */
+export function Stamp({ icon, tone = 'paper', scale, tilt = 0, className }: { icon: NavIconName; tone?: StampTone; scale?: number; tilt?: number; className?: string }) {
+  const mobile = useIsMobile();
   return (
     <Sprite
       buf={drawStamp(icon, tone)}
-      scale={scale}
-      className={join('drop-shadow-[3px_3px_0_#0D0D14]', className)}
-      style={tilt ? { transform: `rotate(${tilt}deg)` } : undefined}
+      scale={scale ?? (mobile ? 1 : 2)}
+      className={join(mobile ? 'drop-shadow-[2px_2px_0_#0D0D14]' : 'drop-shadow-[3px_3px_0_#0D0D14]', className)}
+      // at 1x a tilt only smears the pixels
+      style={tilt && !mobile ? { transform: `rotate(${tilt}deg)` } : undefined}
     />
   );
 }
@@ -74,10 +77,13 @@ let tapeR: Buf | null = null;
 export function Tape({ corners = 'both', className }: { corners?: 'both' | 'left' | 'right'; className?: string }) {
   const t = drawTape();
   tapeR ??= flipX(t);
+  const mobile = useIsMobile();
+  const scale = mobile ? 2 : S;
+  const out = mobile ? -10 : -15;
   return (
     <>
-      {corners !== 'right' && <Prop buf={t} className={className} style={{ left: -15, top: -15 }} />}
-      {corners !== 'left' && <Prop buf={tapeR} className={className} style={{ right: -15, top: -15 }} />}
+      {corners !== 'right' && <Prop buf={t} scale={scale} className={className} style={{ left: out, top: out }} />}
+      {corners !== 'left' && <Prop buf={tapeR} scale={scale} className={className} style={{ right: out, top: out }} />}
     </>
   );
 }
@@ -148,5 +154,5 @@ export function Bunting() {
 
 /** A pushpin through the top edge, centred: a note pinned to a board. */
 export function Pin({ tone = 'lime' }: { tone?: PinTone }) {
-  return <Prop buf={drawPin(tone)} scale={3} style={{ left: '50%', top: -18, transform: 'translateX(-50%)' }} />;
+  return <Prop buf={drawPin(tone)} scale={2} style={{ left: '50%', top: -14, transform: 'translateX(-50%)' }} />;
 }

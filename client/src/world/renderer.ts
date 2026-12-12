@@ -353,8 +353,8 @@ export class WorldRenderer {
     const fh = this.H - this.inset.t - this.inset.b;
     const z = this.clampZ(Math.floor(Math.min(fw / (b.x1 - b.x0 + 16), fh / (b.y1 - b.y0 + 8))));
     const target = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z };
-    if (animate) this.goal = target;
-    else this.cam = target;
+    this.goal = animate ? target : null; // a jump drops any glide still under way
+    if (!animate) this.cam = target;
     this.userMoved = false;
     this.dirty = true;
   }
@@ -377,8 +377,9 @@ export class WorldRenderer {
       z = this.clampZ(Math.min(z, Math.floor(Math.min(fw / (b.x1 - b.x0 + 8), fh / (b.y1 - b.y0 + 8)))));
       target = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z };
     }
-    if (animate && !this.still) this.goal = target;
-    else this.cam = target;
+    const glide = animate && !this.still;
+    this.goal = glide ? target : null;
+    if (!glide) this.cam = target;
     this.dirty = true;
   }
 
@@ -436,7 +437,8 @@ export class WorldRenderer {
 
   // ── simulation ─────────────────────────────────────────────────────────────
   private clampZ(z: number) {
-    const min = Math.max(1, Math.round(this.dpr));
+    // still whole device pixels: a dense phone screen can show the island at half size
+    const min = Math.max(1, Math.ceil(this.dpr / 2));
     return Math.max(min, Math.min(Math.round(9 * this.dpr), z));
   }
 
