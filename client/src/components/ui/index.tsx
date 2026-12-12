@@ -364,6 +364,8 @@ export function Modal({ open, onClose, title, eyebrow, icon, children, width = 4
     const prev = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && dismissible) onClose?.();
+      // a key still held from before the popup must not press its buttons
+      if (e.repeat && (e.key === ' ' || e.key === 'Enter') && e.target instanceof HTMLButtonElement) e.preventDefault();
     };
     document.addEventListener('keydown', onKey);
     const t = setTimeout(() => {

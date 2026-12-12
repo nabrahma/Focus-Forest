@@ -306,9 +306,9 @@ function LessonPanel({ onGrow, onDone, onSkip }: { onGrow: (g: number) => void; 
   // Space works like the button; looking away lets go.
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.key !== ' ' || e.repeat) return;
-      e.preventDefault();
-      setHolding(true);
+      if (e.key !== ' ') return;
+      e.preventDefault(); // repeats too, or they scroll the page and press buttons
+      if (!e.repeat) setHolding(true);
     };
     const up = (e: KeyboardEvent) => e.key === ' ' && setHolding(false);
     const away = () => setHolding(false);
@@ -355,7 +355,7 @@ function LessonPanel({ onGrow, onDone, onSkip }: { onGrow: (g: number) => void; 
         >
           <span className="absolute inset-y-0 left-0 bg-lime" style={{ width: `${pct * 100}%` }} aria-hidden />
           <span className="relative flex items-center justify-center gap-3 text-[20px] sm:text-[22px]">
-            {done ? 'Sapling!' : holding ? `Focusing… ${(LESSON_SECONDS - held).toFixed(1)}s` : held > 0 ? 'Hold again to keep growing' : 'Press and hold to focus'}
+            {done ? 'Sapling! You can let go' : holding ? `Focusing… ${(LESSON_SECONDS - held).toFixed(1)}s` : held > 0 ? 'Hold again to keep growing' : 'Press and hold to focus'}
           </span>
         </button>
         <div className="flex items-center justify-between mt-2.5">

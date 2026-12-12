@@ -6,6 +6,9 @@ import MioPortrait from './MioPortrait';
 import { type Line, SPEAKER_NAMES } from './story';
 import { sfxBlip } from '../lib/sfx';
 
+/** How long a line must be on screen, and then fully shown, before a press counts. */
+const BEAT = 350;
+
 /** A 1-art-pixel paper outline around the portrait, then a hard ink shadow. */
 const outline = (s: number) =>
   [`0 ${-s}px 0 #EEEDE3`, `0 ${s}px 0 #EEEDE3`, `${-s}px 0 0 #EEEDE3`, `${s}px 0 0 #EEEDE3`, `${s * 2}px ${s * 2}px 0 #0D0D14`]
@@ -16,7 +19,9 @@ const outline = (s: number) =>
  * Visual-novel dialogue, in the style of a handheld RPG text box: a dark framed
  * box with the speaker's name on a tab, text that types itself out, and Mio's
  * portrait standing on the box (fully opaque) whenever she is the one talking.
- * Click, Space or Enter finishes the line, then advances. Esc skips.
+ * Click, Space or Enter finishes the line, then advances. Esc skips. Each step
+ * needs its own press: a held key never runs through the lines, and a line
+ * stays a beat after it appears so a quick double press can't swallow it.
  */
 export default function StoryDialog({ open, title, lines, onClose }: { open: boolean; title?: string; lines: Line[]; onClose: () => void }) {
   const [i, setI] = useState(0);
@@ -26,6 +31,7 @@ export default function StoryDialog({ open, title, lines, onClose }: { open: boo
   const full = line ? line.text.length : 0;
   const typing = shown < full;
   const timer = useRef<number>();
+  const since = useRef(0);
 
   useEffect(() => {
     const on = () => setSmall(window.innerWidth < 640);
@@ -58,7 +64,13 @@ export default function StoryDialog({ open, title, lines, onClose }: { open: boo
     return () => window.clearInterval(timer.current);
   }, [open, line]);
 
+  // a new line, or the end of its typing, starts a fresh beat
+  useEffect(() => {
+    since.current = performance.now();
+  }, [open, line, typing]);
+
   const advance = useCallback(() => {
+    if (performance.now() - since.current < BEAT) return;
     if (typing) {
       window.clearInterval(timer.current);
       setShown(full);
@@ -73,7 +85,7 @@ export default function StoryDialog({ open, title, lines, onClose }: { open: boo
     const onKey = (e: KeyboardEvent) => {
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
-        advance();
+        if (!e.repeat) advance(); // held down: wait for a new press
       } else if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
