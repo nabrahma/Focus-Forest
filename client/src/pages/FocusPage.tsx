@@ -5,6 +5,7 @@ import { buildGrove } from '../world/world';
 import { quantizeGrowth } from '../world/art';
 import { useStory } from '../story/useStory';
 import StoryDialog from '../story/StoryDialog';
+import Sign from '../components/pixel/Sign';
 import { openGrowthGuide } from '../components/garden/GrowthGuide';
 import MioPortrait from '../story/MioPortrait';
 import { STAGE_CHEERS, TUTORIAL, type Line } from '../story/story';
@@ -21,11 +22,11 @@ import { useCountdown } from '../hooks/useCountdown';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { abandonSession, beginFocus, endSet, skipBreak } from '../lib/sessionEngine';
 import { POINTS_PER_TREE, SESSIONS_PER_SET, VARIANTS, formatClock, getDurations, growthPreview, stageName, variantLabel } from '../lib/forest';
-import { Band, Button, Meter, Modal, cx } from '../components/ui';
+import { Button, Meter, Modal, cx } from '../components/ui';
 import PixelTree from '../components/pixel/PixelTree';
 import PixelIcon from '../components/pixel/PixelIcon';
 import Sprite from '../components/pixel/Sprite';
-import { Spiral, Stamp, Tail, Tape } from '../components/pixel/Decor';
+import { Spiral, Tail, Tape } from '../components/pixel/Decor';
 import { drawNavIcon } from '../world/icons';
 import VariantPickerModal from '../components/session/VariantPickerModal';
 import DayModal from '../components/garden/DayModal';
@@ -85,7 +86,7 @@ export default function FocusPage() {
     [inGrove, todayDate, growth, today?.glowLevel, today?.species, picked, userId]
   );
   const world = inGrove ? grove : island;
-  const insets = inGrove ? { top: mobile ? 100 : 110, bottom: mobile ? 200 : 190 } : mobile ? { top: 96 } : { right: 452, top: 40 };
+  const insets = inGrove ? { top: mobile ? 100 : 110, bottom: mobile ? 200 : 190 } : mobile ? { top: window.innerHeight <= 720 ? 50 : 92, bottom: 42 } : { right: 452, top: 40 };
 
   // Each growth step plucks a note; a new stage plays a chord and Mio cheers.
   const lastG = useRef(growth);
@@ -132,7 +133,7 @@ export default function FocusPage() {
       <WorldView
         world={world}
         label={inGrove ? 'Today’s tree, growing while you focus. Mio is watering it.' : 'Your island. Each tree is a day you focused.'}
-        className={cx(mobile && !focusing ? 'h-[52dvh] shrink-0 border-b-[3px] border-ink' : 'absolute inset-0')}
+        className={cx(mobile && !focusing ? 'h-[clamp(176px,calc(100dvh-var(--ff-top)-var(--ff-bottom)-364px),46dvh)] shrink-0 border-b-[3px] border-ink' : 'absolute inset-0')}
         focus={inGrove ? { date: todayDate, scale: mobile ? 4 : 6 } : null}
         live={phase === 'focus' || teaching}
         insets={insets}
@@ -205,20 +206,15 @@ function HudTitle({ focusing, onBreak, projected }: { focusing: boolean; onBreak
     ? 'break + water + stretch = good focus'
     : `${focus} min + you = ${cardTitle({ stage: Math.max(1, after), glow: 0 }).full.toLowerCase()}`;
   return (
-    <div className={cx('absolute z-10 top-3 left-3 sm:top-5 sm:left-5 pointer-events-none', focusing ? 'max-w-[min(520px,calc(100%-150px))] sm:max-w-[min(560px,calc(100%-200px))]' : 'max-w-[min(520px,calc(100%-24px))]')}>
-      <div className="ff-panel relative pointer-events-auto">
-        <Tape />
-        <div className="flex items-start justify-between gap-6 px-4 pt-2.5 pb-2">
-          <div>
-            <div className="ff-title !text-[30px] sm:!text-[40px]">{focusing ? 'Focus mode' : onBreak ? 'Break mode' : 'Ready mode'}</div>
-          </div>
-          <Stamp icon={onBreak ? 'cup' : 'timer'} tone={focusing ? 'lime' : onBreak ? 'cobalt' : 'paper'} tilt={4} className={cx('-mt-0.5 -mb-1', focusing && 'max-sm:hidden')} />
-        </div>
-        <Band className="!text-[16px] sm:!text-[18px]">
-          <span className="line-clamp-2 break-words">{band}</span>
-        </Band>
-      </div>
-    </div>
+    // while focusing on a phone, the sign hangs below the top-right buttons
+    <Sign
+      title={focusing ? 'Focus mode' : onBreak ? 'Break mode' : 'Ready mode'}
+      icon={onBreak ? 'cup' : 'timer'}
+      tone={focusing ? 'lime' : onBreak ? 'cobalt' : 'paper'}
+      className={focusing ? 'max-md:top-[74px]' : 'ff-sign-tight'}
+    >
+      {band}
+    </Sign>
   );
 }
 
@@ -268,16 +264,9 @@ const LESSON_TO = 2;
 
 function LessonTitle() {
   return (
-    <div className="absolute z-10 top-3 left-3 sm:top-5 sm:left-5 pointer-events-none max-w-[min(520px,calc(100%-24px))]">
-      <div className="ff-panel relative">
-        <Tape />
-        <div className="flex items-start justify-between gap-6 px-4 pt-2.5 pb-2">
-          <div className="ff-title !text-[30px] sm:!text-[40px]">First seed</div>
-          <Stamp icon="sprout" tone="lime" tilt={4} className="-mt-0.5 -mb-1" />
-        </div>
-        <Band className="!text-[16px] sm:!text-[18px]">attention = water · 5 seconds, sped up</Band>
-      </div>
-    </div>
+    <Sign title="First seed" icon="sprout" tone="lime">
+      attention = water · 5 seconds, sped up
+    </Sign>
   );
 }
 
@@ -422,6 +411,7 @@ const TASK_MAX = 120;
 
 function TimerPanel() {
   const s = useSessionStore();
+  const mobile = useIsMobile();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [task, setTask] = useState(s.carryForwardTask ?? '');
   const { focus, shortBreak, longBreak } = getDurations({ variant: s.variant, customFocus: s.customFocus, customBreak: s.customBreak });
@@ -435,13 +425,14 @@ function TimerPanel() {
   const start = () => void beginFocus(task.trim() || null);
 
   return (
-    <section className="ff-panel ff-booklet" aria-label="Timer">
+    // phones: length, task and start come first; the tree picker follows
+    <section className="ff-panel ff-booklet max-md:flex max-md:flex-col" aria-label="Timer">
       <Spiral />
-      <div className="flex items-center justify-between px-4 pt-6">
+      <div className="flex items-center justify-between px-4 pt-5 md:pt-6">
         <span className="ff-label">Timer</span>
         <DateTab />
       </div>
-      <div className="grid grid-cols-5 gap-2 px-4 mt-2.5" role="radiogroup" aria-label="Session length">
+      <div className="grid grid-cols-5 gap-1.5 md:gap-2 px-4 mt-2 md:mt-2.5" role="radiogroup" aria-label="Session length">
         {QUICK.map(id => {
           const v = VARIANTS.find(x => x.id === id)!;
           const active = s.variant === id;
@@ -452,10 +443,10 @@ function TimerPanel() {
               aria-checked={active}
               onClick={() => pick(id)}
               title={`${v.label} · ${v.tagline}`}
-              className={cx('border-[3px] border-ink py-2 text-center transition-[transform,box-shadow]', active ? 'bg-cobalt text-paper shadow-hard-sm -translate-x-px -translate-y-px' : 'bg-paper hover:bg-lime-light')}
+              className={cx('border-[3px] border-ink py-1 md:py-2 text-center transition-[transform,box-shadow]', active ? 'bg-cobalt text-paper shadow-hard-sm -translate-x-px -translate-y-px' : 'bg-paper hover:bg-lime-light')}
             >
               <div className="ff-num text-[24px]">{v.focus}</div>
-              <div className="font-mono text-[9px] font-bold uppercase tracking-[0.06em] mt-1 opacity-80">{v.label}</div>
+              <div className="font-mono text-[9px] font-bold uppercase tracking-[0.06em] mt-1 opacity-80">{mobile && id === 'deep_work' ? 'Deep' : v.label}</div>
             </button>
           );
         })}
@@ -469,31 +460,31 @@ function TimerPanel() {
         </button>
       </div>
 
-      <div className="text-center mt-4 mx-4 py-4 ff-grid border-[3px] border-ink text-paper">
-        <div className="ff-num text-[64px] sm:text-[76px] [text-shadow:4px_4px_0_#0D0D14]">{formatClock(focus * 60)}</div>
-        <div className="font-mono text-[11px] font-bold mt-2 text-lime-light">
+      <div className="text-center mt-3 md:mt-4 mx-4 py-2.5 md:py-4 ff-grid border-[3px] border-ink text-paper">
+        <div className="ff-num text-[56px] md:text-[76px] [text-shadow:4px_4px_0_#0D0D14]">{formatClock(focus * 60)}</div>
+        <div className="font-mono text-[11px] font-bold mt-1 md:mt-2 text-lime-light">
           {variantLabel(s.variant).toUpperCase()} · {shortBreak}m BREAK · {longBreak}m AFTER {SESSIONS_PER_SET}
         </div>
-        <SetDots done={s.completedInSet} className="mt-2.5 justify-center" />
+        <SetDots done={s.completedInSet} className="mt-1.5 md:mt-2.5 justify-center" />
       </div>
 
       <SpeciesPicker />
 
       <form
-        className="px-4 pb-4 pt-3"
+        className="px-4 pb-1 md:pb-4 pt-3 max-md:flex max-md:flex-col"
         onSubmit={e => {
           e.preventDefault();
           start();
         }}
       >
-        <label htmlFor="task" className="ff-label">
+        <label htmlFor="task" className="ff-label max-md:sr-only">
           What are you working on? <span className="normal-case tracking-normal font-normal text-ink-muted">— optional</span>
         </label>
-        <div className="relative mt-2">
-          <input id="task" className="ff-input pr-16" placeholder="e.g. Finish chapter 4 notes" value={task} maxLength={TASK_MAX} onChange={e => setTask(e.target.value)} />
+        <div className="relative md:mt-2">
+          <input id="task" className="ff-input pr-16 max-md:!h-11" placeholder={mobile ? 'What are you working on?' : 'e.g. Finish chapter 4 notes'} value={task} maxLength={TASK_MAX} onChange={e => setTask(e.target.value)} />
           {task && <span className="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[11px] text-ink-muted">{task.length}/{TASK_MAX}</span>}
         </div>
-        <p className="text-[14px] mt-2 flex items-start gap-1.5 text-ink-soft leading-snug">
+        <p className="max-md:order-last text-[14px] mt-2.5 md:mt-2 flex items-start gap-1.5 text-ink-soft leading-snug">
           <PixelIcon name="sparkle" scale={1} className="text-cobalt shrink-0 mt-1" />
           <span>
             {s.carryForwardTask && task === s.carryForwardTask ? 'Carried over from last time. ' : ''}
@@ -503,7 +494,7 @@ function TimerPanel() {
             </button>
           </span>
         </p>
-        <Button type="submit" size="lg" block loading={starting} className="mt-4" icon={<PixelIcon name="play" scale={2} />}>
+        <Button type="submit" size="lg" block loading={starting} className="mt-3 md:mt-4" icon={<PixelIcon name="play" scale={2} />}>
           Plant &amp; focus
         </Button>
       </form>
@@ -527,7 +518,7 @@ function SpeciesPicker() {
   const info = SPECIES_INFO.find(x => x.id === shown);
 
   return (
-    <div className="px-4 pt-4">
+    <div className="px-4 pt-3 pb-4 md:pt-4 md:pb-0 max-md:order-last">
       <div className="flex items-center justify-between">
         <span className="ff-label">{planted ? 'Planted today' : 'Plant'}</span>
         <span className="text-[13px] text-ink-muted">

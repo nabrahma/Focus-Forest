@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, LocateFixed, Minus, Plus, Scan } from 'lucid
 import { useSessionHistory, useStatsSummary, useStreak, useTreeCalendar, useTreeToday } from '../hooks/useForestData';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { addDays, formatMinutes, monthName, parseDateStr, shortDate, timeOf, toDateStr, todayStr, variantLabel } from '../lib/forest';
-import { Band, Button, Segmented, Skeleton, Stat, cx } from '../components/ui';
+import { Button, Segmented, Skeleton, Stat, cx } from '../components/ui';
 import DayModal from '../components/garden/DayModal';
 import type { CardDay } from '../components/pixel/DayCard';
 import WorldView from '../world/WorldView';
@@ -17,10 +17,11 @@ import type { DailyTree } from '../types';
 import { Lock } from 'lucide-react';
 import { useStory } from '../story/useStory';
 import StoryDialog from '../story/StoryDialog';
+import Sign from '../components/pixel/Sign';
 import MioPortrait from '../story/MioPortrait';
 import { CHAPTERS, type Chapter, type Line } from '../story/story';
 import Sprite from '../components/pixel/Sprite';
-import { Awning, Clip, Stamp, Tail, Tape } from '../components/pixel/Decor';
+import { Awning, Clip, Tail } from '../components/pixel/Decor';
 import { drawNavIcon, type NavIconName } from '../world/icons';
 
 /**
@@ -85,20 +86,11 @@ export default function ForestPage() {
         companionAlert={!!story.nextUnseen}
         onCompanion={talk}
       >
-        <div className="absolute z-10 top-3 left-3 sm:top-5 sm:left-5 max-w-[calc(100%-24px)] pointer-events-none">
-          <div className="ff-panel relative pointer-events-auto">
-            <Tape />
-            <div className="flex items-start justify-between gap-6 px-4 pt-2.5 pb-2">
-              <div className="ff-title !text-[30px] sm:!text-[40px]">{building ? 'Build mode' : 'My forest'}</div>
-              <Stamp icon={building ? 'hammer' : 'forest'} tone={building ? 'cobalt' : 'lime'} tilt={4} className="-mt-0.5 -mb-1" />
-            </div>
-            <Band className="!text-[16px] sm:!text-[18px]">
-              {building
-                ? 'drag to move · tap a tile to set down'
-                : `${grown.length} days + ${streak?.longestStreak ?? 0} best streak = ${world ? world.tiles.size : 0} tiles of island`}
-            </Band>
-          </div>
-        </div>
+        <Sign title={building ? 'Build mode' : 'My forest'} icon={building ? 'hammer' : 'forest'} tone={building ? 'cobalt' : 'lime'}>
+          {building
+            ? 'drag to move · tap a tile to set down'
+            : `${grown.length} days + ${streak?.longestStreak ?? 0} streak = ${world ? world.tiles.size : 0} tiles`}
+        </Sign>
 
         <div className={cx('absolute z-10 flex flex-col gap-2', mobile ? 'right-3 bottom-3' : 'bottom-14 right-[460px]')}>
           <MapButton label="Zoom in" onClick={() => renderer.current?.zoomBy(1)}>
@@ -162,6 +154,7 @@ export default function ForestPage() {
             ) : tab === 'island' ? (
               <IslandTab mine={mine} grown={grown.length} blooms={blooms} wilted={wilted} onBuild={() => {
                   setBuilding(true);
+                  if (mobile) window.scrollTo({ top: 0, behavior: 'smooth' }); // the island, not the shop
                   renderer.current?.lookAt(0, 1, mobile ? 3 : 4);
                 }} />
             ) : tab === 'story' ? (

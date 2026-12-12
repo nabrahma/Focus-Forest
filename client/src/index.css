@@ -86,6 +86,21 @@
   .ff-panel {
     @apply bg-paper border-[3px] border-ink shadow-hard;
   }
+  /* A title sign taped over the map: centred on phones, top left on wider
+     screens. The insets leave room for its tape, which sticks out 15px (10px on phones). */
+  .ff-sign {
+    @apply absolute z-10 pointer-events-none inset-x-5 top-4 flex justify-center
+      md:right-auto md:top-7 md:block md:max-w-[min(560px,calc(100%-200px))];
+  }
+  /* short phones: the idle sign keeps only its title, so the island shows */
+  @media (max-width: 767px) and (max-height: 720px) {
+    .ff-sign-tight .ff-band {
+      display: none;
+    }
+  }
+  .ff-sign > * {
+    @apply min-w-0 max-w-full;
+  }
   /* A booklet: spiral on top (see <Spiral/>), two page edges peeking below. */
   .ff-booklet {
     @apply relative mt-2;

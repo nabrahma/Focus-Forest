@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, Check, Download, LogOut, Pencil, X } from 'lucide-react';
 import { useInstall } from '../lib/pwa';
+import { useIsMobile } from '../hooks/useIsMobile';
 import toast from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../stores/authStore';
@@ -180,7 +181,7 @@ function Settings() {
   };
 
   return (
-    <section className="ff-panel relative p-4 sm:px-6 min-h-0 md:overflow-y-auto">
+    <section className="ff-panel relative px-6 pt-5 pb-5 sm:py-4 min-h-0 md:overflow-y-auto">
       <Screws />
       <div className="flex items-center justify-between">
         <h2 className="ff-h2">Settings</h2>
@@ -237,6 +238,7 @@ function Row({ title, body, children }: { title: string; body: string; children:
 function Showcase() {
   const { data: trees } = useTreeCalendar();
   const dayNumber = useDayNumber();
+  const mobile = useIsMobile();
   const best = useMemo(() => {
     const grown = (trees ?? []).filter(t => t.totalSessions > 0);
     if (!grown.length) return null;
@@ -249,7 +251,7 @@ function Showcase() {
       <div className="ff-label mb-5">Rarest card · {rarityOf(best).name}</div>
       <div className="relative">
         <Tape />
-        <DayCard day={best} number={dayNumber(best.date)} scale={2} tilt />
+        <DayCard day={best} number={dayNumber(best.date)} scale={mobile ? Math.min(2, (window.innerWidth - 62) / 192) : 2} tilt />
       </div>
     </section>
   );
