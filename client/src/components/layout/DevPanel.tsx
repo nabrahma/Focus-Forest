@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CloudSun, FastForward, LogOut, RotateCcw, Sprout, Wrench, X } from 'lucide-react';
+import { CloudSun, FastForward, LogOut, RotateCcw, Sprout, UserPlus, Wrench, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useSessionStore } from '../../stores/sessionStore';
@@ -49,6 +49,20 @@ export default function DevPanel() {
   const speedUp = () => {
     warp(90);
     toast('Timer running 90× fast', { icon: '⏩' });
+  };
+
+  /** Everything a first-time keeper sees: an empty island, the prologue, the first lesson. */
+  const newPlayer = async () => {
+    setOpen(false);
+    stopWarp();
+    const { startDevAsNewPlayer } = await import('../../dev/mockBackend');
+    startDevAsNewPlayer();
+    resetStory(userId);
+    useSessionStore.getState().resetLoop();
+    useSessionStore.getState().set({ carryForwardTask: null, lastResult: null, variant: 'classic' });
+    await queryClient.resetQueries();
+    navigate('/');
+    toast.success('You’re a new keeper: day one, empty island');
   };
 
   const reset = async () => {
@@ -101,6 +115,9 @@ export default function DevPanel() {
               </button>
               <button onClick={() => void nextDevSky()} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start !shadow-none">
                 <CloudSun size={14} /> {sky === null ? 'Preview sky: story start → end' : `Sky after chapter ${sky - 1} · next`}
+              </button>
+              <button onClick={() => void newPlayer()} disabled={!idle} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start !shadow-none">
+                <UserPlus size={14} /> Start as a new player
               </button>
               <button onClick={reset} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start !shadow-none">
                 <RotateCcw size={14} /> Reset demo (data + story)

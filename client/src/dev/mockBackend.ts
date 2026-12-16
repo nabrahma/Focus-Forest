@@ -210,6 +210,26 @@ export function resetDevDb() {
   save();
 }
 
+/**
+ * A brand-new keeper: no history, no streak, no squads, an empty island and
+ * today's seed not yet planted. What someone sees the day they sign up.
+ */
+export function startDevAsNewPlayer() {
+  const authed = load().authed;
+  const d = seed();
+  d.authed = authed;
+  d.trees = {};
+  d.sessions = [];
+  d.today = freshToday();
+  d.streak = { currentStreak: 0, longestStreak: 0, lastActiveDate: null };
+  d.groups = [];
+  delete d.island;
+  d.prefs = { ...d.prefs, leafCount: 0, lastTaskText: '' };
+  d.me = { ...d.me, createdAt: new Date().toISOString() };
+  db = d;
+  save();
+}
+
 export function setDevAuthed(on: boolean) {
   load().authed = on;
   save();

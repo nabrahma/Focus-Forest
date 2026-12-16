@@ -418,6 +418,8 @@ export class WorldRenderer {
       target = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z };
       this.home = target;
       this.arrangeSky();
+      // the grove's sky spans the screen, not the little grove
+      this.seedClouds();
     }
     const glide = animate && !this.still;
     this.goal = glide ? target : null;
@@ -517,7 +519,9 @@ export class WorldRenderer {
     this.isletsKey = key;
     this.dirty = true;
 
-    const z = home.z;
+    // laid out at the sky's zoom; your island keeps its real size on screen
+    const z = this.skyZ(home.z);
+    const big = home.z / z;
     const d = this.dpr;
     const ox = home.x - (this.W + this.inset.l - this.inset.r) / 2 / z;
     const oy = home.y - (this.H + this.inset.t - this.inset.b) / 2 / z;
@@ -530,12 +534,14 @@ export class WorldRenderer {
       return { x0: x, y0: y, x1: x + (a.w * d) / z, y1: y + (a.h * d) / z };
     });
     // your island is a circle of tiles: twice as wide as it is tall on screen
-    const rx = (w.bounds.x1 - w.bounds.x0) / 2;
+    const rx = ((w.bounds.x1 - w.bounds.x0) / 2) * big;
     const ry = rx / 2;
+    // the grove is framed on its middle; your island sits on the origin
+    const mid = w.id === 'grove' ? home : { x: 0, y: 0 };
 
     const placed: Islet[] = [];
-    // a session's view is close up and calm: only small and distant ones
-    const specs = w.id === 'grove' ? ISLETS.filter(s => s.tier !== 'near' && (s.tier !== 'mid' || s.r < 1)) : ISLETS;
+    // a session is for focusing: a calm sky, with only a few small, far-off ones
+    const specs = w.id === 'grove' ? ISLETS.filter(s => (s.tier === 'mid' && s.r < 1) || (s.tier === 'speck' && s.r < 3)) : ISLETS;
     specs.forEach((spec, n) => {
       const life = lifeOf(spec, read);
       // sized as it will be when whole, so it wakes exactly where it slept
@@ -552,8 +558,8 @@ export class WorldRenderer {
         const cy = y - h / 2;
         // trees stand above your island's rim and rock hangs below it; distant
         // ones may be half hidden behind it
-        const ex = x / (rx + hw * (distant ? 0.2 : 1) + (distant ? 0 : 8));
-        const ey = (cy - 4) / (ry + (h / 2) * (distant ? 0.5 : 1) + 24);
+        const ex = (x - mid.x) / (rx + hw * (distant ? 0.2 : 1) + (distant ? 0 : 8));
+        const ey = (cy - mid.y - 4) / (ry + (h / 2) * (distant ? 0.5 : 1) + 24);
         if (ex * ex + ey * ey < 1) continue;
         const hit = (b: { x0: number; y0: number; x1: number; y1: number }, pad: number) => x + hw + pad > b.x0 && x - hw - pad < b.x1 && y + pad > b.y0 && y - h - pad < b.y1;
         if (boxes.some(b => hit(b, near ? -16 : 4))) continue;
@@ -618,7 +624,7 @@ export class WorldRenderer {
   private drawIslets(t: number, tx0: number, ty0: number) {
     const home = this.home;
     if (!home) return;
-    const z = this.cam.z;
+    const z = this.skyZ();
     const pal = this.night ? PAL_NIGHT : PAL_DAY;
     for (const s of this.islets) {
       const a = this.isletArt(s.spec, s.life);
@@ -638,7 +644,7 @@ export class WorldRenderer {
       if ((cx + s.w) * z + tx < 0 || (cx - s.w) * z + tx > this.W) continue;
       const x = Math.round(cx - a.ax);
       const y = Math.round(by - a.buf.h + sink + bob);
-      this.blit(a, x, y, tx, ty);
+      this.blit(a, x, y, tx, ty, z);
       if (s.spec.signal && a.lamp && s.life > 0) {
         // two blinks, then a wait: an answer to your lanterns
         const beat = this.still ? 0 : t % 5;
@@ -664,7 +670,7 @@ export class WorldRenderer {
         }
         const drift = this.still ? 0 : Math.round((Math.sin(t * 0.2 + ph) * 2) / shrink);
         this.ctx.globalAlpha = fade;
-        this.blit(bank, Math.round(cx - w / 2 + drift), Math.round(by - bank.buf.h + 2 + (s.life * 14 - (s.spec.tier === 'near' ? 10 : 0)) / shrink), tx, ty);
+        this.blit(bank, Math.round(cx - w / 2 + drift), Math.round(by - bank.buf.h + 2 + (s.life * 14 - (s.spec.tier === 'near' ? 10 : 0)) / shrink), tx, ty, z);
       }
     }
     this.ctx.globalAlpha = 1;
@@ -672,7 +678,7 @@ export class WorldRenderer {
 
   private seedClouds() {
     if (!this.world) return;
-    const b = this.world.bounds;
+    const b = this.skyBounds();
     // a far layer (small, shaded, slow, half see-through) and a near layer
     this.clouds = Array.from({ length: 7 }, (_, k) => {
       const far = k < 3;
@@ -838,7 +844,7 @@ export class WorldRenderer {
       }
     }
     if (animated && this.world) {
-      const b = this.world.bounds;
+      const b = this.skyBounds();
       for (const c of this.clouds) {
         c.x += c.speed * dt;
         if (c.x > b.x1 + 80) c.x = b.x0 - 140;
@@ -886,6 +892,25 @@ export class WorldRenderer {
     return this.sprite(`${base}:${sway}`, () => swayFrame(this.sprite(base, make).buf, sway));
   }
 
+  /**
+   * The sky's own zoom. A session looks at the grove close up, but its sky
+   * stays as far away as on the island page: the grid, the clouds and the
+   * islands keep their usual size instead of blowing up with the camera.
+   */
+  private skyZ(z = this.cam.z) {
+    return this.world?.id === 'grove' ? Math.min(z, Math.max(1, Math.round(2 * this.dpr))) : z;
+  }
+
+  /** The part of the sky the clouds drift across, in sky units. */
+  private skyBounds() {
+    const w = this.world!;
+    if (w.id !== 'grove' || !this.home || !this.W) return w.bounds;
+    const z = this.skyZ(this.home.z);
+    const hw = this.W / 2 / z;
+    const hh = this.H / 2 / z;
+    return { x0: this.home.x - hw + 60, y0: this.home.y - hh + 30, x1: this.home.x + hw - 40, y1: this.home.y + hh - 60 };
+  }
+
   private origin(t: number) {
     const bob = this.still ? 0 : Math.round(Math.sin(t * 0.8) * 1);
     const cx = (this.W + this.inset.l - this.inset.r) / 2;
@@ -893,8 +918,7 @@ export class WorldRenderer {
     return { tx: Math.round(cx - this.cam.x * this.cam.z), ty: Math.round(cy - this.cam.y * this.cam.z), bob };
   }
 
-  private blit(s: { cv: HTMLCanvasElement }, x: number, y: number, tx: number, ty: number) {
-    const z = this.cam.z;
+  private blit(s: { cv: HTMLCanvasElement }, x: number, y: number, tx: number, ty: number, z = this.cam.z) {
     this.ctx.drawImage(s.cv, Math.round(x) * z + tx, Math.round(y) * z + ty, s.cv.width * z, s.cv.height * z);
   }
 
@@ -908,12 +932,13 @@ export class WorldRenderer {
     ctx.fillStyle = pal[C.SKY];
     ctx.fillRect(0, 0, W, H);
 
+    const zs = this.skyZ();
     // Background grid with parallax, like graph paper behind the poster.
-    const cell = 24 * z;
-    const gx = (((Math.round(W / 2 - this.cam.x * z * 0.5)) % cell) + cell) % cell;
-    const gy = (((Math.round(H / 2 - this.cam.y * z * 0.5)) % cell) + cell) % cell;
+    const cell = 24 * zs;
+    const gx = (((Math.round(W / 2 - this.cam.x * zs * 0.5)) % cell) + cell) % cell;
+    const gy = (((Math.round(H / 2 - this.cam.y * zs * 0.5)) % cell) + cell) % cell;
     ctx.fillStyle = pal[C.GRID];
-    const lw = Math.max(1, Math.round(z / 3));
+    const lw = Math.max(1, Math.round(zs / 3));
     for (let x = gx; x < W; x += cell) ctx.fillRect(x, 0, lw, H);
     for (let y = gy; y < H; y += cell) ctx.fillRect(0, y, W, lw);
 
@@ -923,23 +948,26 @@ export class WorldRenderer {
       for (let k = 0; k < 60; k++) {
         const sx = hash2(k, 1, 3) * W;
         const sy = hash2(k, 2, 3) * H * 0.8;
-        if (Math.sin(t * (1 + hash2(k, 3, 3) * 2) + k) > 0.2) ctx.fillRect(Math.round(sx), Math.round(sy), z, z);
+        if (Math.sin(t * (1 + hash2(k, 3, 3) * 2) + k) > 0.2) ctx.fillRect(Math.round(sx), Math.round(sy), zs, zs);
       }
     }
 
     const { tx, ty, bob } = this.origin(t);
+    // the sky's origin: the same centre, at the sky's zoom
+    const stx = Math.round(tx + this.cam.x * (z - zs));
+    const sty = Math.round(ty + this.cam.y * (z - zs));
     // clouds behind the island (slight parallax)
     let sky = false;
     for (const c of this.clouds) {
       if (!c.far && !sky) {
-        this.drawIslets(t, tx, ty); // between the far clouds and the near ones
+        this.drawIslets(t, stx, sty); // between the far clouds and the near ones
         sky = true;
       }
       const s = this.sprite(`cloud:${c.seed}:${c.big}:${c.far}`, () => drawCloud(c.seed, c.big, c.far));
       const px = c.x + (this.cam.x - c.x) * (c.far ? 0.3 : 0.15);
-      const [sx, sy] = this.shift(c.far ? 2.5 : 11, tx, ty);
+      const [sx, sy] = this.shift(c.far ? 2.5 : 11, stx, sty);
       if (c.far) ctx.globalAlpha = 0.8;
-      this.blit(s, px, c.y, sx, sy);
+      this.blit(s, px, c.y, sx, sy, zs);
       ctx.globalAlpha = 1;
     }
     if (!this.world || !this.ground) return;

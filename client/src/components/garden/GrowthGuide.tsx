@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Modal } from '../ui';
+import { Modal, cx } from '../ui';
 import PixelTree from '../pixel/PixelTree';
 import Sprite from '../pixel/Sprite';
-import { drawNavIcon } from '../../world/icons';
+import { type NavIconName, drawNavIcon } from '../../world/icons';
 import { POINTS_PER_TREE, STAGE_NAMES, growthPreview } from '../../lib/forest';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { LEAVES_FULL_TREE } from '../../../../src/shared/island';
-import { Pin } from '../pixel/Decor';
 
 /**
- * "How growing works": the point system on one card, with the five stages
+ * "How growing works": the point system on one screen, with the five stages
  * drawn by the game's own tree art. New players get it once at the end of the
  * first lesson; anyone can reopen it (timer panel, session result, Me page).
  */
@@ -37,77 +36,76 @@ const SESSIONS: [string, number][] = [
   ['Flow', 90],
 ];
 
+/**
+ * Everything on one screen, phone included: the five stages, what a session
+ * gives, four rules as tickets and four quick facts. No scrolling.
+ */
 export default function GrowthGuide({ open, onClose }: { open: boolean; onClose: () => void }) {
   const mobile = useIsMobile(640);
   return (
-    <Modal open={open} onClose={onClose} icon="sprout" eyebrow="Grandma's cheat sheet" title="How growing works" width={720}>
-      <div className="space-y-5">
-        {/* the five stages, drawn by the game */}
-        <div className="border-[3px] border-ink bg-cobalt bg-[linear-gradient(#84EE3E33_1px,transparent_1px),linear-gradient(90deg,#84EE3E33_1px,transparent_1px)] bg-[length:24px_24px] px-2 pt-2">
-          <div className="grid grid-cols-5 items-end">
+    <Modal open={open} onClose={onClose} icon="sprout" eyebrow="Grandma's cheat sheet" title="How growing works" width={900}>
+      <div className="space-y-2.5 sm:space-y-4 -my-2 -mx-1 sm:mx-0">
+        {/* the five stages, drawn by the game, and what one session gives */}
+        <div className="border-[3px] border-ink shadow-hard-sm">
+          <div className="bg-cobalt bg-[linear-gradient(#84EE3E33_1px,transparent_1px),linear-gradient(90deg,#84EE3E33_1px,transparent_1px)] bg-[length:24px_24px] px-2 pt-1.5">
+            <div className="grid grid-cols-5 items-end">
+              {STAGE_NAMES.map((name, k) => (
+                <div key={name} className="flex flex-col items-center">
+                  <PixelTree stage={k} growth={Math.max(0.35, k)} seed={41} species="oak" scale={mobile ? 1 : 2} animated={false} />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-5 border-t-[3px] border-ink bg-paper">
             {STAGE_NAMES.map((name, k) => (
-              <div key={name} className="flex flex-col items-center">
-                <PixelTree stage={k} growth={Math.max(0.35, k)} seed={41} species="oak" scale={mobile ? 1 : 2} animated={false} />
+              <div key={name} className="text-center py-1 sm:py-1.5 border-r-2 last:border-r-0 border-ink/20">
+                <span className="ff-num text-[15px] sm:text-[18px] text-cobalt leading-none max-sm:[@media(max-height:760px)]:hidden">{k}</span>
+                <span className="block font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-wide text-ink-muted mt-0.5 truncate px-0.5">{name}</span>
               </div>
             ))}
           </div>
-          <div className="grid grid-cols-5 border-t-[3px] border-ink -mx-2 bg-paper">
-            {STAGE_NAMES.map((name, k) => (
-              <div key={name} className="text-center py-1.5 border-r-2 last:border-r-0 border-ink/20">
-                <div className="ff-num text-[18px] text-cobalt leading-none">{k}</div>
-                <div className="font-mono text-[10px] font-bold uppercase tracking-wide text-ink-muted mt-1">{name}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid sm:grid-cols-2 gap-x-3 gap-y-6 pt-3">
-          <Rule n="1" title="25 minutes of focus = 1 growth">
-            Growth is your focused time. {POINTS_PER_TREE} growth makes today's tree a full tree.
-            <span className="mt-2 grid grid-cols-4 gap-1">
+          <div className="flex items-center gap-2 sm:gap-3 border-t-[3px] border-ink bg-lime-light px-2 sm:px-3 py-1.5">
+            <span className="ff-label shrink-0 max-sm:hidden">One session</span>
+            <span className="ff-label shrink-0 sm:hidden">Gives</span>
+            <span className="grid grid-cols-4 gap-1 sm:gap-2 flex-1">
               {SESSIONS.map(([label, min]) => (
-                <span key={min} className="border-2 border-ink bg-paper-2 text-center py-1">
-                  <span className="block font-mono text-[10px] text-ink-muted">{min}m</span>
-                  <span className="block ff-num text-[15px] text-cobalt">+{growthPreview(min)}</span>
+                <span key={min} className="border-2 border-ink bg-paper flex items-baseline justify-center gap-1 sm:gap-1.5 py-0.5">
+                  <span className="font-mono text-[10px] text-ink-muted">{min}m</span>
+                  <span className="ff-num text-[14px] sm:text-[16px] text-cobalt leading-none">+{growthPreview(min)}</span>
                   <span className="sr-only">{label}</span>
                 </span>
               ))}
             </span>
-          </Rule>
-          <Rule n="2" title="Finish your task: ×1.5 and blossoms">
-            Write what you're working on before you start. Mark it done at the end and that session grows 1.5× as much. The more sessions
-            you finish, the more your tree blossoms.
-          </Rule>
-          <Rule n="3" title="It only grows while you stay">
-            Give up and the session doesn't count. With Deep Focus on, leaving the app for 10+ seconds wilts the session. The growth you
-            already have is never taken away.
-          </Rule>
-          <Rule n="4" title="One tree a day">
-            Every day you focus plants a new tree on your island; a new seed starts at your local midnight. Growth past a full tree shows as a bonus.
-          </Rule>
-        </div>
-
-        <div className="flex gap-3 items-start border-[3px] border-ink bg-lime-light p-3">
-          <Sprite buf={drawNavIcon('leaf')} scale={2} />
-          <div>
-            <div className="text-[17px] leading-tight">Trees pay leaves. Leaves build your island.</div>
-            <p className="mt-1.5 text-[13px] leading-snug text-ink-soft">
-              Each day's tree pays 1 leaf per stage, or {LEAVES_FULL_TREE} for a full tree plus 1 per blossom. Spend leaves on lanterns, a well,
-              ponds, paths and fences in <b className="font-normal">Forest → Build</b>, and move your trees anywhere. Trees are never spent.
-              Keepers visit and like each other's islands; the best of the week top the Islands board.
-            </p>
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-3 gap-3">
-          <Fact icon="flame" title="Streak">
-            Any finished session counts the day. Days in a row light lanterns and raise the gate.
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-3">
+          <Ticket icon="timer" value="+1" unit="per 25 min" title="Focus grows it" tone="cobalt">
+            {POINTS_PER_TREE} growth makes today's tree a full tree.
+          </Ticket>
+          <Ticket icon="star" value="×1.5" unit="task done" title="Finish your task" tone="lime">
+            Name it first, tick it when done. Finished tasks blossom too.
+          </Ticket>
+          <Ticket icon="wilt" value="10s" unit="away = wilt" title="Stay to grow" tone="rose">
+            Give up and it won't count. In Deep Focus, leaving 10s wilts it.
+          </Ticket>
+          <Ticket icon="cal" value="1" unit="tree a day" title="One tree a day" tone="paper">
+            A new seed each midnight. Extra growth is a bonus.
+          </Ticket>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-[2px] border-[3px] border-ink bg-ink/20">
+          <Fact icon="leaf" title="Leaves" short="Trees pay them; build with them.">
+            1 a stage, {LEAVES_FULL_TREE} a full tree, +1 a blossom. Build with them in Forest.
           </Fact>
-          <Fact icon="ranks" title="Ranks">
-            The global board counts your full trees. Squads add up everyone's.
+          <Fact icon="flame" title="Streak" short="Any session counts the day.">
+            Any finished session counts the day. Keep the days in a row.
           </Fact>
-          <Fact icon="forest" title="Island">
-            Your score: trees, species variety and all you build. The grey islands around you are dead; as Mio’s story goes on, some of them come back.
+          <Fact icon="ranks" title="Ranks" short="Full trees. Squads add up.">
+            Full trees rank you. Squads add theirs up.
+          </Fact>
+          <Fact icon="forest" title="Island" short="Grey islands wake with the story.">
+            Trees, variety and builds. Grey islands wake with Mio's story.
           </Fact>
         </div>
       </div>
@@ -115,28 +113,47 @@ export default function GrowthGuide({ open, onClose }: { open: boolean; onClose:
   );
 }
 
-const PIN_TONES = ['lime', 'cobalt', 'rose'] as const;
+const TONES = {
+  cobalt: 'bg-cobalt text-paper',
+  lime: 'bg-lime text-ink',
+  rose: 'bg-[#FF6FA6] text-ink',
+  paper: 'bg-paper-3 text-ink',
+} as const;
 
-function Rule({ n, title, children }: { n: string; title: string; children: React.ReactNode }) {
+/**
+ * A rule as a ticket: the number that matters on a coloured stub, torn off
+ * along a perforation from the rule itself. Stub on top on wide screens,
+ * on the left on phones.
+ */
+function Ticket({ icon, value, unit, title, tone, children }: { icon: NavIconName; value: string; unit: string; title: string; tone: keyof typeof TONES; children: React.ReactNode }) {
   return (
-    <div className="relative border-[3px] border-ink bg-white/60 p-3">
-      <Pin tone={PIN_TONES[(Number(n) - 1) % PIN_TONES.length]} />
-      <div className="flex items-center gap-2">
-        <span className="w-6 h-6 shrink-0 bg-lime border-2 border-ink flex items-center justify-center ff-num text-[14px]">{n}</span>
-        <span className="text-[17px] leading-tight">{title}</span>
+    <div className="flex sm:flex-col border-[3px] border-ink bg-white/70 shadow-hard-sm">
+      <div className={cx('relative shrink-0 flex items-center gap-2 px-2.5 py-2 max-sm:w-[84px] max-[380px]:w-[72px] max-sm:flex-col max-sm:justify-center max-sm:gap-0.5 max-sm:text-center', TONES[tone])}>
+        <Sprite buf={drawNavIcon(icon)} scale={2} className="max-sm:hidden" />
+        <span className="flex flex-col leading-none">
+          <span className="ff-num text-[21px] sm:text-[28px]">{value}</span>
+          <span className="font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-wide opacity-80 mt-1">{unit}</span>
+        </span>
+        {/* the perforation */}
+        <span aria-hidden className="absolute max-sm:right-[-3px] max-sm:top-1 max-sm:bottom-1 max-sm:border-r-[3px] sm:left-1 sm:right-1 sm:bottom-[-3px] sm:border-b-[3px] border-dotted border-ink" />
       </div>
-      <p className="mt-2 text-[13px] leading-snug text-ink-soft">{children}</p>
+      <div className="px-2.5 py-1.5 sm:py-2 sm:pt-2.5 min-w-0">
+        <div className="text-[15px] sm:text-[17px] leading-tight">{title}</div>
+        <p className="mt-0.5 sm:mt-1 text-[11.5px] sm:text-[12.5px] leading-snug text-ink-soft">{children}</p>
+      </div>
     </div>
   );
 }
 
-function Fact({ icon, title, children }: { icon: 'flame' | 'ranks' | 'forest'; title: string; children: React.ReactNode }) {
+/** A quick fact; phones get the one-line version. */
+function Fact({ icon, title, short, children }: { icon: NavIconName; title: string; short: string; children: React.ReactNode }) {
   return (
-    <div className="flex gap-2.5 items-start border-[3px] border-ink bg-paper-2 p-2.5">
-      <Sprite buf={drawNavIcon(icon)} scale={2} />
-      <div>
-        <div className="text-[16px] leading-none">{title}</div>
-        <p className="mt-1.5 text-[12px] leading-snug text-ink-muted">{children}</p>
+    <div className="flex gap-2 items-start bg-paper-2 px-2 py-1.5 sm:p-2.5">
+      <Sprite buf={drawNavIcon(icon)} scale={1} className="shrink-0 mt-0.5" />
+      <div className="min-w-0">
+        <div className="text-[14px] sm:text-[15px] leading-none">{title}</div>
+        <p className="mt-1 text-[11px] leading-snug text-ink-muted sm:hidden">{short}</p>
+        <p className="mt-1 text-[12px] leading-snug text-ink-muted max-sm:hidden">{children}</p>
       </div>
     </div>
   );

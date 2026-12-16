@@ -428,11 +428,11 @@ export function Modal({ open, onClose, title, eyebrow, icon, children, width = 4
                     {icon && <Stamp icon={icon} tone="lime" tilt={-4} className="shrink-0" />}
                     <div className="min-w-0">
                       {eyebrow && <div className="ff-label text-cobalt mb-1.5">{eyebrow}</div>}
-                      {title && <h2 className="font-dot text-[26px] sm:text-[28px] leading-none">{title}</h2>}
+                      {title && <h2 className="font-dot text-[26px] max-[380px]:text-[22px] sm:text-[28px] leading-none">{title}</h2>}
                     </div>
                   </div>
                 )}
-                <div className="px-5 sm:px-6 py-5">{children}</div>
+                <div className="px-5 sm:px-6 py-4 sm:py-5">{children}</div>
                 {footer && <div className="px-5 sm:px-6 pb-6 -mt-2">{footer}</div>}
               </div>
             )}
