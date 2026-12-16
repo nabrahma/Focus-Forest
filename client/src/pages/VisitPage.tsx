@@ -32,6 +32,7 @@ export default function VisitPage() {
     const w = buildWorld(days, last, { grownDays: days.length, bestStreak: data.bestStreak }, data.owner.id, data.layout);
     // "today" is the owner's marker, not a visitor's
     for (const p of w.plots) p.today = false;
+    w.sky = days.filter(d => d.sessions > 0).length;
     return w;
   }, [data]);
 
@@ -60,9 +61,11 @@ export default function VisitPage() {
     );
   }
 
+  const avoid = mobile ? [{ x: 0, y: 0, w: 2000, h: 340 }] : [{ x: -520, y: -110, w: 520, h: 110 }];
+
   return (
     <div className="relative" style={{ minHeight: 'calc(100dvh - var(--ff-top) - var(--ff-bottom))' }}>
-      <WorldView world={world} label={data ? `${data.owner.name}'s island` : 'An island'} className="absolute inset-0" insets={mobile ? { top: 330, bottom: 10 } : { top: 60, left: 430 }} />
+      <WorldView world={world} label={data ? `${data.owner.name}'s island` : 'An island'} className="absolute inset-0" avoid={avoid} insets={mobile ? { top: 330, bottom: 10 } : { top: 60, left: 430 }} />
       <div className={cx('absolute z-10 left-5', mobile ? 'top-4 right-5' : 'top-7 w-[390px]')}>
         {isLoading || !data ? (
           <Skeleton className="h-40" />

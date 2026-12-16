@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { FastForward, LogOut, RotateCcw, Sprout, Wrench, X } from 'lucide-react';
+import { CloudSun, FastForward, LogOut, RotateCcw, Sprout, Wrench, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useSessionStore } from '../../stores/sessionStore';
@@ -9,6 +9,7 @@ import { queryClient } from '../../lib/queryClient';
 import { beginFocus } from '../../lib/sessionEngine';
 import { resetStory } from '../../story/save';
 import { stopWarp, warp } from '../../dev/timeWarp';
+import { nextDevSky, useDevSky } from '../../dev/devSky';
 
 /**
  * Floating dev-mode console: watch a tree grow in fast-forward, skip the
@@ -42,6 +43,8 @@ export default function DevPanel() {
     await beginFocus('Demo: sapling to full tree');
     warp(90);
   };
+
+  const sky = useDevSky();
 
   const speedUp = () => {
     warp(90);
@@ -95,6 +98,9 @@ export default function DevPanel() {
               </button>
               <button onClick={finishTimer} disabled={!timing} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start !shadow-none">
                 <FastForward size={14} /> Finish timer now
+              </button>
+              <button onClick={() => void nextDevSky()} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start !shadow-none">
+                <CloudSun size={14} /> {sky === null ? 'Preview sky: day 0 → 60' : `Sky as on day ${sky} · next`}
               </button>
               <button onClick={reset} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start !shadow-none">
                 <RotateCcw size={14} /> Reset demo (data + story)

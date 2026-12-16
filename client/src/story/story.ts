@@ -3,9 +3,13 @@
  *
  * Amagi was a sky archipelago held aloft by the roots of its forests. When
  * people stopped tending them — the Long Quiet — the forests thinned and the
- * islands sank into the clouds, one by one. Mio wakes on the last fragment.
+ * islands fell asleep, one by one: grey, bare, sunk in the cloud. They are still
+ * out there. Mio's is the last one awake.
  * Trees here only grow from someone's focused time, and she can't give it to
  * herself. You can. Every session is rain for the roots.
+ *
+ * The sky: roots reach further than one island. Every day grown stirs the
+ * others, and they wake around you one at a time (see world/islets).
  *
  * Building: every tree drops leaves, and the island trades leaves for
  * lanterns, ponds, gates and more. Mio and the keeper rebuild it together,
@@ -44,9 +48,9 @@ export const CHAPTERS: Chapter[] = [
     unlock: 'From the start',
     lines: [
       { who: 'narrator', text: 'Above the clouds there were once a hundred floating islands. Their forests held them up.' },
-      { who: 'narrator', text: 'Then people stopped paying attention to them. The forests thinned, and the islands sank into the white.' },
+      { who: 'narrator', text: 'Then people stopped paying attention to them. The forests thinned, and one by one the islands went grey and sank into the white.' },
       { who: 'mio', face: 'surprised', text: '…Hello? Someone’s there. I can feel you, like warmth coming up through the ground.' },
-      { who: 'mio', face: 'calm', text: 'I’m Mio. This is the last island. And the trees here don’t drink water.' },
+      { who: 'mio', face: 'calm', text: 'I’m Mio. This is the last island awake. Those grey ones out there are only sleeping… and trees here don’t drink water.' },
       { who: 'journal', text: '“Trees on Amagi drink attention. Time given fully, without looking away.”' },
       { who: 'mio', face: 'determined', text: 'I can never sit still long enough for them. But you can. Focus with me for five seconds, and watch.' },
     ],
@@ -78,6 +82,8 @@ export const CHAPTERS: Chapter[] = [
       { who: 'journal', text: '“A forest is not built in a day. It is built in days. Small ones count the most — they are the ones people skip.”' },
       { who: 'mio', face: 'smile', text: 'She drew little trees in the margins. One for every day she tended the island. Pages and pages of them.' },
       { who: 'mio', face: 'determined', text: 'I started drawing ours too. Three so far. Don’t laugh — they look like broccoli.' },
+      { who: 'mio', face: 'surprised', text: 'Wait. Look out past the edge. That grey island… is that grass? It was bare stone yesterday!' },
+      { who: 'journal', text: '“Roots talk to roots, even through cloud. Wake one island, and its neighbours stir.”' },
     ],
   },
   {
@@ -158,7 +164,7 @@ export const CHAPTERS: Chapter[] = [
       { who: 'narrator', text: 'On the thirtieth morning, something white tumbles out of the clouds and lands in the pond. A paper crane, soaked through.' },
       { who: 'mio', face: 'surprised', text: '…It’s his folding. The wings are uneven. He always did the left one wrong.' },
       { who: 'sora', text: '“Mio — if this reaches you, the islands are rising again. Someone out here is growing forests. Hold on. I’m coming.”' },
-      { who: 'mio', face: 'joy', text: 'He’s alive. He’s ALIVE. And he said the islands are rising — that’s us. That’s you!' },
+      { who: 'mio', face: 'joy', text: 'He’s alive. He’s ALIVE. And he sees them rising too — every green one out there. That’s us. That’s you!' },
       { who: 'mio', face: 'smile', text: 'I don’t know how to thank you. So I’ll just keep watering. Same time tomorrow, keeper?' },
     ],
   },
@@ -170,7 +176,7 @@ export const CHAPTERS: Chapter[] = [
     unlock: 'Grow 50 days',
     lines: [
       { who: 'mio', face: 'calm', text: 'Fifty days. I counted them twice in the journal to be sure.' },
-      { who: 'mio', face: 'smile', text: 'The island is twice as big as when I woke up. There are birds now. Birds! They came from somewhere.' },
+      { who: 'mio', face: 'smile', text: 'I used to count the grey islands to fall asleep. Now I count the green ones. I keep losing my place.' },
       { who: 'mio', face: 'determined', text: 'Sora’s cranes keep coming, a little drier each time. He’s getting closer. The gate hums at night.' },
       { who: 'narrator', text: 'To be continued — the story grows with your forest.' },
     ],
@@ -213,6 +219,8 @@ export interface MoodInput {
   streak: number;
   wiltedYesterday: boolean;
   focusing: boolean;
+  /** Days until the next sleeping island stirs; null once all have. */
+  wakeIn: number | null;
 }
 
 /** One line of small talk for the HUD, picked from the day's state. */
@@ -244,6 +252,12 @@ export function mioLine(m: MoodInput, salt = 0): Line {
       { who: 'mio', face: 'calm', text: 'The fireflies are out. One short session before bed? I’ll stay up with you.' },
       { who: 'mio', face: 'calm', text: 'It’s late. Even a small session counts — the roots don’t mind the dark.' },
     ]);
+  if (m.wakeIn !== null && m.wakeIn <= 3 && salt % 2 === 0)
+    return {
+      who: 'mio',
+      face: 'surprised',
+      text: m.wakeIn <= 1 ? 'One of the grey islands is trembling. I think today’s tree could wake it!' : `One of the grey islands creaked last night. ${m.wakeIn} more days and I think it’ll wake.`,
+    };
   if (m.hour < 12)
     return pick([
       { who: 'mio', face: 'smile', text: 'Morning! The soil’s still warm from yesterday. Shall we plant?' },

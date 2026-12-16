@@ -80,6 +80,7 @@ export default function ForestPage() {
         selected={building ? null : openDay?.date ?? null}
         onSelect={p => !building && p && open(p.date)}
         editor={editor}
+        avoid={mobile ? [{ x: 50, y: 0, w: 290, h: 100 }, { x: -60, y: -230, w: 60, h: 230 }] : [{ x: 0, y: 0, w: 450, h: 165 }, { x: 0, y: -110, w: 320, h: 110 }, { x: -510, y: -265, w: 70, h: 265 }]}
         insets={mobile ? { top: 100 } : { right: 440, top: 60 }}
         onReady={r => (renderer.current = r)}
         companion={building ? null : 'island'}

@@ -70,13 +70,17 @@ export type TileKind = 'grass' | 'sand' | 'path' | 'water';
 
 export interface World {
   /** Which kind of scene this is; the renderer only compares growth within one. */
-  id?: 'island' | 'diorama' | 'grove';
+  id?: 'island' | 'diorama' | 'grove' | 'islet';
   plots: Plot[];
   props: Prop[];
   tiles: Map<string, TileKind>;
   /** World-pixel box of everything that is drawn (ground + tallest trees). */
   bounds: { x0: number; y0: number; x1: number; y1: number };
   seed: number;
+  /** Extra rock hanging under the middle, for small islands (px). */
+  hang?: number;
+  /** Days the keeper has grown: how many of the sleeping islands around are awake. */
+  sky?: number;
 }
 
 export interface Progress {
@@ -337,8 +341,10 @@ export function paintGround(world: World): Ground {
     x0 = Math.min(x0, sx - 17);
     x1 = Math.max(x1, sx + 17);
     y0 = Math.min(y0, sy - 2);
-    y1 = Math.max(y1, sy + 16 + SIDE + 16);
+    y1 = Math.max(y1, sy + 16 + SIDE + 16 + (world.hang ?? 0));
   }
+  const midX = (x0 + x1) / 2;
+  const halfW = (x1 - x0) / 2;
   const ox = x0;
   const oy = y0;
   const buf = new Buf(x1 - x0 + 1, y1 - y0 + 1);
@@ -401,7 +407,7 @@ export function paintGround(world: World): Ground {
           else break;
         }
         const drip = 2 + Math.floor(hash2(x, 3, seed) * 3.2);
-        const under = Math.floor(vnoise(x, 0, 7, seed + 5) * 9 + hash2(x, 9, seed) * 2);
+        const under = Math.floor(vnoise(x, 0, 7, seed + 5) * 9 + hash2(x, 9, seed) * 2) + Math.round((world.hang ?? 0) * Math.max(0, 1 - Math.abs(x - midX) / halfW));
         for (let d = 1; d <= SIDE + under; d++) {
           const y = edge + d;
           let c: number;

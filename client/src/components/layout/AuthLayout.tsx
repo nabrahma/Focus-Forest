@@ -15,7 +15,7 @@ export default function AuthLayout({ children }: { children: ReactNode; title?: 
   return (
     <div className="min-h-[100dvh] grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <aside className="relative hidden lg:block border-r-[3px] border-ink">
-        <WorldView world={world} interactive={false} label="A sample FocusForest island" className="absolute inset-0" insets={{ top: 150, bottom: 60 }} />
+        <WorldView world={world} interactive={false} label="A sample FocusForest island" className="absolute inset-0" insets={{ top: 150, bottom: 60 }} avoid={[{ x: 0, y: 0, w: 4000, h: 190 }, { x: 0, y: -85, w: 340, h: 85 }]} />
         <div className="absolute top-8 left-8 right-8 ff-panel">
           <Tape />
           <div className="flex items-start justify-between gap-4 px-5 pt-3 pb-2.5">

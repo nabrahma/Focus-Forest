@@ -1,5 +1,5 @@
 /** Palette buffers → canvases. Kept apart from the renderer so small UI bits don't pull it in. */
-import { type Buf, PAL_DAY, PAL_NIGHT } from './art';
+import { type Buf, C, PAL_DAY, PAL_NIGHT } from './art';
 
 type Pal = readonly string[];
 
@@ -12,9 +12,16 @@ function rgba(pal: Pal) {
 const RGBA_DAY = rgba(PAL_DAY);
 const RGBA_NIGHT = rgba(PAL_NIGHT);
 
-/** Render a palette buffer to a canvas (cached by the caller). */
-export function bufToCanvas(b: Buf, night = false): HTMLCanvasElement {
-  const pal = night ? RGBA_NIGHT : RGBA_DAY;
+/**
+ * Render a palette buffer to a canvas (cached by the caller). `haze` mixes every
+ * colour toward the sky: the further away a thing is, the more air is in front.
+ */
+export function bufToCanvas(b: Buf, night = false, haze = 0): HTMLCanvasElement {
+  let pal = night ? RGBA_NIGHT : RGBA_DAY;
+  if (haze) {
+    const sky = pal[C.SKY];
+    pal = pal.map(p => p.map((v, k) => (k < 3 ? Math.round(v + (sky[k] - v) * haze) : v)));
+  }
   const cv = document.createElement('canvas');
   cv.width = b.w;
   cv.height = b.h;

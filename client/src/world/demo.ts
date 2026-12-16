@@ -17,5 +17,6 @@ export function demoWorld(days = 48) {
     });
   }
   list.push({ date: today, stage: 2, glow: 0, sessions: 2, bare: false });
-  return buildWorld(list, today, { grownDays: days, bestStreak: 21 }, 'demo-island');
+  // part of the sky awake, part still asleep
+  return { ...buildWorld(list, today, { grownDays: days, bestStreak: 21 }, 'demo-island'), sky: 24 };
 }

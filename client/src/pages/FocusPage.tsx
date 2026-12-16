@@ -73,20 +73,32 @@ export default function FocusPage() {
   const teaching = lesson !== null;
   const growth = quantizeGrowth(teaching ? lesson : Math.min(4, Math.max(0.35, projected)));
   const inGrove = focusing || teaching;
-  const { world: island, today: todayDate } = useIsland(null);
+  const { world: island, today: todayDate, sky } = useIsland(null);
   const grove = useMemo(
     () =>
       inGrove
-        ? buildGrove(
+        ? {
+            ...buildGrove(
             { date: todayDate, stage: Math.floor(growth), glow: today?.glowLevel ?? 0, sessions: 1, bare: false, species: today?.species ?? picked },
             userId,
             growth
-          )
+          ),
+            sky,
+          }
         : null,
-    [inGrove, todayDate, growth, today?.glowLevel, today?.species, picked, userId]
+    [sky, inGrove, todayDate, growth, today?.glowLevel, today?.species, picked, userId]
   );
   const world = inGrove ? grove : island;
   const insets = inGrove ? { top: mobile ? 100 : 110, bottom: mobile ? 200 : 190 } : mobile ? { top: window.innerHeight <= 720 ? 50 : 92, bottom: 42 } : { right: 452, top: 40 };
+
+  // where the sign, Mio and the top-right keys are, so no island hides behind them
+  const avoid = inGrove
+    ? mobile
+      ? [{ x: 0, y: 0, w: 2000, h: 165 }]
+      : [{ x: 0, y: 0, w: 500, h: 160 }, { x: -240, y: 0, w: 240, h: 70 }]
+    : mobile
+    ? [{ x: 40, y: 0, w: 310, h: 100 }]
+    : [{ x: 0, y: 0, w: 345, h: 165 }, { x: 0, y: -175, w: 510, h: 175 }];
 
   // Each growth step plucks a note; a new stage plays a chord and Mio cheers.
   const lastG = useRef(growth);
@@ -137,6 +149,7 @@ export default function FocusPage() {
         focus={inGrove ? { date: todayDate, scale: mobile ? 4 : 6 } : null}
         live={phase === 'focus' || teaching}
         insets={insets}
+        avoid={avoid}
         interactive={!inGrove}
         companion={inGrove ? 'grove' : 'island'}
         companionAlert={!inGrove && !!story.nextUnseen}

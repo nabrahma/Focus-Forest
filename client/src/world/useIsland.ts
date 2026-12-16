@@ -5,6 +5,7 @@ import { useAuthStore } from '../stores/authStore';
 import { useSessionStore } from '../stores/sessionStore';
 import { todayStr } from '../lib/forest';
 import { type DayInput, type Progress, buildWorld } from './world';
+import { useDevSky } from '../dev/devSky';
 
 /**
  * The user's island, built from their whole tree history and their saved
@@ -31,6 +32,9 @@ export function useIsland(live?: { stage: number; glow?: number } | null, layout
     [trees, streak]
   );
 
+  /** Days grown, as the islands around see it (see world/islets). */
+  const sky = useDevSky() ?? progress.grownDays;
+
   const liveStage = live ? Math.min(4, Math.floor(live.stage)) : null;
   const liveGlow = live?.glow;
 
@@ -51,8 +55,8 @@ export function useIsland(live?: { stage: number; glow?: number } | null, layout
       // until the first session fixes it, today's tree previews the picked species
       species: t?.species ?? picked,
     });
-    return buildWorld(days, today, progress, userId, layout);
-  }, [trees, todayTree, today, progress, userId, liveStage, liveGlow, picked, layout, layoutReady]);
+    return { ...buildWorld(days, today, progress, userId, layout), sky };
+  }, [sky, trees, todayTree, today, progress, userId, liveStage, liveGlow, picked, layout, layoutReady]);
 
-  return { world, progress, isLoading, today };
+  return { world, progress, sky, isLoading, today };
 }

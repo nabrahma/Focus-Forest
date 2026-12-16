@@ -19,6 +19,7 @@ let vfxLoading: Promise<unknown> | null = null;
 const loadVfx = () => (vfxLoading ??= import('./vfx').then(m => (vfxMod = m)));
 import { type Drawable, ITEM_PROP, type Plot, type Prop, type World, drawables, paintGround, propSprite, tileAt, tileCenter } from './world';
 import { type Pt, type Trip, Walk } from './walk';
+import { ISLETS, type IsletArt, type IsletSpec, TIERS, drawBank, isletReady, isletSize, lifeOf, paintIslet } from './islets';
 import type { ItemId } from '../../../src/shared/island';
 
 export { bufToCanvas } from './canvas';
@@ -88,6 +89,19 @@ interface Mio {
   aim: { x: number; y: number } | null;
 }
 
+/** A sleeping (or waking) island in the sky around yours. */
+interface Islet {
+  spec: IsletSpec;
+  life: number;
+  /** Bottom centre, in world px, as seen from the home view. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+/** A box the scenery keeps clear of, in CSS px; negative x / y count from the right / bottom. */
+export interface Avoid { x: number; y: number; w: number; h: number }
+
 interface Cloud { x: number; y: number; speed: number; seed: number; big: boolean; far: boolean }
 interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; color: number }
 interface Sparkle { x: number; y: number; t0: number }
@@ -117,6 +131,13 @@ export class WorldRenderer {
   private ghost: { i: number; j: number } | null = null;
   private carryDrag: { x: number; y: number; moved: boolean } | null = null;
   private clouds: Cloud[] = [];
+  private islets: Islet[] = [];
+  /** Where the pointer is on screen (-1 … 1), eased: the sky shifts a little with it. */
+  private look = { x: 0, y: 0, tx: 0, ty: 0 };
+  private isletsKey = '';
+  private avoid: Avoid[] = [];
+  /** The view the sky was arranged for. */
+  private home: { x: number; y: number; z: number } | null = null;
   private particles: Particle[] = [];
   private sparkles = new Map<string, Sparkle[]>();
   private liveDate: string | null = null;
@@ -162,6 +183,13 @@ export class WorldRenderer {
     this.bindInput();
     const vis = () => (document.hidden ? this.stop() : this.start());
     document.addEventListener('visibilitychange', vis);
+    const look = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' || this.still) return;
+      this.look.tx = (2 * e.clientX) / window.innerWidth - 1;
+      this.look.ty = (2 * e.clientY) / window.innerHeight - 1;
+    };
+    window.addEventListener('pointermove', look, { passive: true });
+    this.cleanup.push(() => window.removeEventListener('pointermove', look));
     this.cleanup.push(() => document.removeEventListener('visibilitychange', vis));
   }
 
@@ -207,6 +235,7 @@ export class WorldRenderer {
     if (this.mio) this.placeMio(this.mio.mode, false);
     if (!prev) this.seedClouds();
     if (!prev) this.reframe(false);
+    this.arrangeSky();
     this.dirty = true;
   }
   private groundBuf: ReturnType<typeof paintGround> | null = null;
@@ -215,6 +244,7 @@ export class WorldRenderer {
     if (night === this.night) return;
     this.night = night;
     this.cache.clear();
+    this.isletCache.clear();
     if (this.groundBuf) this.ground = { cv: bufToCanvas(this.groundBuf.buf, night), ox: this.groundBuf.ox, oy: this.groundBuf.oy };
     this.dirty = true;
   }
@@ -357,8 +387,12 @@ export class WorldRenderer {
     this.mode = { kind: 'all' };
     const fw = this.W - this.inset.l - this.inset.r;
     const fh = this.H - this.inset.t - this.inset.b;
-    const z = this.clampZ(Math.floor(Math.min(fw / (b.x1 - b.x0 + 16), fh / (b.y1 - b.y0 + 8))));
+    // the biggest whole-pixel zoom that fits; a rim that just misses may spill a little
+    const fit = Math.min(fw / (b.x1 - b.x0 + 16), fh / (b.y1 - b.y0 + 8));
+    const z = this.clampZ(fit > Math.ceil(fit) * 0.9 ? Math.ceil(fit) : Math.floor(fit));
     const target = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z };
+    this.home = target;
+    this.arrangeSky();
     this.goal = animate ? target : null; // a jump drops any glide still under way
     if (!animate) this.cam = target;
     this.userMoved = false;
@@ -382,6 +416,8 @@ export class WorldRenderer {
       const fh = this.H - this.inset.t - this.inset.b;
       z = this.clampZ(Math.min(z, Math.floor(Math.min(fw / (b.x1 - b.x0 + 8), fh / (b.y1 - b.y0 + 8)))));
       target = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z };
+      this.home = target;
+      this.arrangeSky();
     }
     const glide = animate && !this.still;
     this.goal = glide ? target : null;
@@ -399,7 +435,8 @@ export class WorldRenderer {
 
   zoomBy(step: number, at?: { x: number; y: number }) {
     const z0 = this.cam.z;
-    const z1 = this.clampZ(z0 + step * Math.max(1, Math.round(this.dpr)));
+    // about a fifth bigger or smaller per step, and never less than one device pixel
+    const z1 = this.clampZ(step > 0 ? Math.max(z0 + 1, Math.round(z0 * 1.2)) : Math.min(z0 - 1, Math.round(z0 / 1.2)));
     if (z1 === z0) return;
     const cx = (this.W + this.inset.l - this.inset.r) / 2;
     const cy = (this.H + this.inset.t - this.inset.b) / 2;
@@ -453,6 +490,184 @@ export class WorldRenderer {
     const b = this.world.bounds;
     this.cam.x = Math.max(b.x0, Math.min(b.x1, this.cam.x));
     this.cam.y = Math.max(b.y0, Math.min(b.y1, this.cam.y));
+  }
+
+  /** Keep scenery from hiding behind HUD panels. */
+  setAvoid(boxes: Avoid[]) {
+    this.avoid = boxes;
+    this.arrangeSky();
+  }
+
+  /**
+   * Spread the other islands over the empty sky of the home view: clear of your
+   * island, the panels and each other, far ones higher up. Small screens
+   * simply fit fewer. Same screen, same sky: nothing here is random.
+   */
+  private arrangeSky() {
+    const w = this.world;
+    const home = this.home;
+    if (!w || !home || !this.W || w.sky === undefined) {
+      this.islets = [];
+      this.isletsKey = '';
+      return;
+    }
+    const days = w.sky;
+    const key = [w.id, w.seed, days, this.W, this.H, home.x, home.y, home.z, JSON.stringify(this.inset), JSON.stringify(this.avoid)].join('|');
+    if (key === this.isletsKey) return;
+    this.isletsKey = key;
+    this.dirty = true;
+
+    const z = home.z;
+    const d = this.dpr;
+    const ox = home.x - (this.W + this.inset.l - this.inset.r) / 2 / z;
+    const oy = home.y - (this.H + this.inset.t - this.inset.b) / 2 / z;
+    const left = ox + this.inset.l / z;
+    const right = ox + (this.W - this.inset.r) / z;
+    const bottom = oy + (this.H - this.inset.b) / z;
+    const boxes = this.avoid.map(a => {
+      const x = ox + ((a.x < 0 ? this.W + a.x * d : a.x * d) / z);
+      const y = oy + ((a.y < 0 ? this.H + a.y * d : a.y * d) / z);
+      return { x0: x, y0: y, x1: x + (a.w * d) / z, y1: y + (a.h * d) / z };
+    });
+    // your island is a circle of tiles: twice as wide as it is tall on screen
+    const rx = (w.bounds.x1 - w.bounds.x0) / 2;
+    const ry = rx / 2;
+
+    const placed: Islet[] = [];
+    // a session's view is close up and calm: only small and distant ones
+    const specs = w.id === 'grove' ? ISLETS.filter(s => s.tier !== 'near' && (s.tier !== 'mid' || s.r < 1)) : ISLETS;
+    specs.forEach((spec, n) => {
+      const life = lifeOf(spec, days);
+      // sized as it will be when whole, so it wakes exactly where it slept
+      const { w: bw, h } = isletSize(spec);
+      const hw = bw / 2;
+      const near = spec.tier === 'near';
+      const distant = spec.tier === 'far' || spec.tier === 'speck';
+      let best: Islet | null = null;
+      let top = -Infinity;
+      for (let k = 0; k < 140; k++) {
+        // near ones may run off the sides and the bottom; the rest stay in view
+        const x = near ? left - hw * 0.35 + hash2(k, n, 71) * (right - left + hw * 0.7) : left + hw * 0.8 + hash2(k, n, 71) * (right - left - hw * 1.6);
+        const y = oy + h + 4 + hash2(n, k, 72) * (bottom - oy - h * (near ? 0.72 : 1.05));
+        const cy = y - h / 2;
+        // trees stand above your island's rim and rock hangs below it; distant
+        // ones may be half hidden behind it
+        const ex = x / (rx + hw * (distant ? 0.2 : 1) + (distant ? 0 : 8));
+        const ey = (cy - 4) / (ry + (h / 2) * (distant ? 0.5 : 1) + 24);
+        if (ex * ex + ey * ey < 1) continue;
+        const hit = (b: { x0: number; y0: number; x1: number; y1: number }, pad: number) => x + hw + pad > b.x0 && x - hw - pad < b.x1 && y + pad > b.y0 && y - h - pad < b.y1;
+        if (boxes.some(b => hit(b, near ? -16 : 4))) continue;
+        // the same distance never touches; a nearer one may cover part of a further one
+        if (placed.some(p => hit({ x0: p.x - p.w / 2, y0: p.y - p.h, x1: p.x + p.w / 2, y1: p.y }, p.spec.tier === spec.tier ? 12 : -hw * 0.6))) continue;
+        // keep to your own kind's gaps; near ones low and at the edges, far ones high
+        const gap = Math.min(...placed.map(p => Math.hypot(p.x - x, (p.y - p.h / 2 - cy) * 1.6) * (p.spec.tier === spec.tier ? 1 : 1.5)), 320);
+        const up = (bottom - y) / Math.max(1, bottom - oy);
+        const side = Math.abs((2 * (x - left)) / Math.max(1, right - left) - 1);
+        const score = gap + (near ? (1 - up) * 160 + side * 120 : distant ? up * 150 : 0);
+        if (score > top) {
+          top = score;
+          best = { spec, life, x: Math.round(x), y: Math.round(y), w: bw, h };
+        }
+      }
+      if (best) placed.push(best);
+    });
+    this.islets = placed.sort((a, b) => TIERS[b.spec.tier].haze - TIERS[a.spec.tier].haze);
+  }
+
+  private isletCache = new Map<string, IsletArt & { cv: HTMLCanvasElement; born: number }>();
+  private isletQueue: [IsletSpec, number][] = [];
+  private isletIdle = 0;
+  /**
+   * An islet's canvas, or null while it is still being painted: the first time,
+   * each one is drawn in a quiet moment, one at a time, and fades in.
+   */
+  private isletArt(spec: IsletSpec, life: number) {
+    const key = `${this.night ? 'n' : 'd'}:${spec.id}:${life}`;
+    let a = this.isletCache.get(key);
+    if (a) return a;
+    const art = isletReady(spec, life);
+    if (art) {
+      a = { ...art, cv: bufToCanvas(art.buf, this.night, TIERS[spec.tier].haze), born: this.now };
+      this.isletCache.set(key, a);
+      return a;
+    }
+    if (!this.isletQueue.some(q => q[0] === spec && q[1] === life)) this.isletQueue.push([spec, life]);
+    this.paintSoon();
+    return null;
+  }
+
+  private paintSoon() {
+    if (this.isletIdle || !this.isletQueue.length) return;
+    const idle = (window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    const next = () => {
+      this.isletIdle = 0;
+      const job = this.isletQueue.shift();
+      if (!job || !this.running) return;
+      paintIslet(...job);
+      this.dirty = true;
+      this.paintSoon();
+    };
+    this.isletIdle = idle ? idle(next, { timeout: 300 }) : window.setTimeout(next, 16);
+  }
+
+  /** Parallax: slide a background layer a little against the pointer. */
+  private shift(sway: number, tx: number, ty: number): [number, number] {
+    return [tx - Math.round(this.look.x * sway * this.dpr), ty - Math.round(this.look.y * sway * 0.6 * this.dpr)];
+  }
+
+  private drawIslets(t: number, tx0: number, ty0: number) {
+    const home = this.home;
+    if (!home) return;
+    const z = this.cam.z;
+    const pal = this.night ? PAL_NIGHT : PAL_DAY;
+    for (const s of this.islets) {
+      const a = this.isletArt(s.spec, s.life);
+      if (!a) continue;
+      // new ones rise into view rather than pop
+      const fade = this.still ? 1 : Math.min(1, (t - a.born) / 0.8);
+      if (fade < 1) this.dirty = true;
+      this.ctx.globalAlpha = fade;
+      const { lag, sway, haze, shrink } = TIERS[s.spec.tier];
+      const [tx, ty] = this.shift(sway, tx0, ty0);
+      const ph = s.spec.seed;
+      const bob = this.still ? 0 : Math.round((Math.sin(t * 0.45 + ph) * (1 + s.life)) / shrink);
+      // asleep, it sits low in its cloud; awake, it has lifted clear
+      const sink = Math.round(((1 - s.life) * 8) / shrink);
+      const cx = s.x + (this.cam.x - home.x) * lag;
+      const by = s.y + (this.cam.y - home.y) * lag;
+      if ((cx + s.w) * z + tx < 0 || (cx - s.w) * z + tx > this.W) continue;
+      const x = Math.round(cx - a.ax);
+      const y = Math.round(by - a.buf.h + sink + bob);
+      this.blit(a, x, y, tx, ty);
+      if (s.spec.signal && a.lamp && s.life > 0) {
+        // two blinks, then a wait: an answer to your lanterns
+        const beat = this.still ? 0 : t % 5;
+        if (beat < 0.3 || (beat > 0.6 && beat < 0.9)) {
+          const lx = (x + a.lamp.x) * z + tx;
+          const ly = (y + a.lamp.y) * z + ty;
+          this.ctx.fillStyle = pal[C.LIMEL];
+          this.ctx.fillRect(lx - 3 * z, ly, 7 * z, z);
+          this.ctx.fillRect(lx, ly - 3 * z, z, 7 * z);
+          this.ctx.fillRect(lx - z, ly - z, 3 * z, 3 * z);
+          this.ctx.fillStyle = pal[C.WHITE];
+          this.ctx.fillRect(lx, ly, z, z);
+        }
+      }
+      if (s.life < 1) {
+        const w = Math.round(s.w * (1.2 - s.life * 0.45));
+        const key = `${this.night ? 'n' : 'd'}:bank:${s.spec.id}:${w}`;
+        let bank = this.isletCache.get(key);
+        if (!bank) {
+          const buf = drawBank(w, ph, shrink);
+          bank = { buf, cv: bufToCanvas(buf, this.night, haze * 0.85), ax: 0, lamp: null, born: 0 };
+          this.isletCache.set(key, bank);
+        }
+        const drift = this.still ? 0 : Math.round((Math.sin(t * 0.2 + ph) * 2) / shrink);
+        this.ctx.globalAlpha = fade;
+        this.blit(bank, Math.round(cx - w / 2 + drift), Math.round(by - bank.buf.h + 2 + (s.life * 14 - (s.spec.tier === 'near' ? 10 : 0)) / shrink), tx, ty);
+      }
+    }
+    this.ctx.globalAlpha = 1;
   }
 
   private seedClouds() {
@@ -608,6 +823,9 @@ export class WorldRenderer {
     this.now = t;
     const animated = !this.still;
     if (animated) this.updateMio(dt, t);
+    const ease = 1 - Math.pow(0.02, dt);
+    this.look.x += (this.look.tx - this.look.x) * ease;
+    this.look.y += (this.look.ty - this.look.y) * ease;
     if (this.vfx?.busy) this.vfx.update(dt);
     if (this.goal) {
       const k = 1 - Math.pow(0.0015, dt);
@@ -711,11 +929,17 @@ export class WorldRenderer {
 
     const { tx, ty, bob } = this.origin(t);
     // clouds behind the island (slight parallax)
+    let sky = false;
     for (const c of this.clouds) {
+      if (!c.far && !sky) {
+        this.drawIslets(t, tx, ty); // between the far clouds and the near ones
+        sky = true;
+      }
       const s = this.sprite(`cloud:${c.seed}:${c.big}:${c.far}`, () => drawCloud(c.seed, c.big, c.far));
       const px = c.x + (this.cam.x - c.x) * (c.far ? 0.3 : 0.15);
+      const [sx, sy] = this.shift(c.far ? 2.5 : 11, tx, ty);
       if (c.far) ctx.globalAlpha = 0.8;
-      this.blit(s, px, c.y, tx, ty);
+      this.blit(s, px, c.y, sx, sy);
       ctx.globalAlpha = 1;
     }
     if (!this.world || !this.ground) return;
@@ -1108,7 +1332,8 @@ export class WorldRenderer {
       if (!this.interactive) return;
       e.preventDefault();
       this.wheelAcc += e.deltaY;
-      if (Math.abs(this.wheelAcc) < 60) return;
+      // one notch of a wheel (Windows reports 100 / display scale, so 66 at 150%); a pad adds up small deltas
+      if (Math.abs(this.wheelAcc) < 50) return;
       const r = c.getBoundingClientRect();
       this.zoomBy(this.wheelAcc < 0 ? 1 : -1, { x: (e.clientX - r.left) * this.dpr, y: (e.clientY - r.top) * this.dpr });
       this.wheelAcc = 0;
