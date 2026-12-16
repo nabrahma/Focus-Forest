@@ -27,7 +27,7 @@ interface DB {
   today: Json;
   trees: Record<string, Json>;
   sessions: Json[];
-  streak: { currentStreak: number; longestStreak: number; lastActiveDate: string | null };
+  streak: { currentStreak: number; longestStreak: number; lastActiveDate: string | null; restDays?: number };
   prefs: Json;
   groups: Json[];
   active: Json | null;
@@ -89,7 +89,7 @@ function seed(): DB {
         focusMinutes,
         taskText,
         taskStatus: abandoned ? 'none' : taskStatus,
-        stageProgress: abandoned ? 0 : round2((focusMinutes / 25) * (taskStatus === 'completed' ? 1.5 : 1)),
+        stageProgress: abandoned ? 0 : round2(focusMinutes / 25),
         state: abandoned ? 'abandoned' : 'completed',
         createdAt: created.toISOString(),
       });
@@ -146,7 +146,7 @@ function seed(): DB {
     today: todayTree,
     trees,
     sessions,
-    streak: { currentStreak: current, longestStreak: longest, lastActiveDate: todayTree.totalSessions ? today : addDays(today, -1) },
+    streak: { currentStreak: current, longestStreak: longest, lastActiveDate: todayTree.totalSessions ? today : addDays(today, -1), restDays: 1 },
     prefs: { selectedVariant: 'classic', alwaysUseVariant: false, leafCount: 0, lastTaskText: '' },
     groups: [
       { id: 'g1', name: 'The Pine Nuts', inviteCode: 'PINE42', activeMemberCount: 3, adminUserId: 'dev-me', createdAt: '2026-05-01T00:00:00Z', members: people },
@@ -221,7 +221,7 @@ export function startDevAsNewPlayer() {
   d.trees = {};
   d.sessions = [];
   d.today = freshToday();
-  d.streak = { currentStreak: 0, longestStreak: 0, lastActiveDate: null };
+  d.streak = { currentStreak: 0, longestStreak: 0, lastActiveDate: null, restDays: 1 };
   d.groups = [];
   delete d.island;
   d.prefs = { ...d.prefs, leafCount: 0, lastTaskText: '' };
@@ -344,7 +344,7 @@ function route(method: string, path: string, q: Record<string, string>, body: Js
     if (d.active && d.active.id !== id) return fail(409, 'SESSION_NOT_ACTIVE', 'That session is not active.');
     const mins = d.active?.focusMinutes ?? 25;
     const status = body?.taskStatus ?? 'none';
-    const delta = round2((mins / 25) * (status === 'completed' ? 1.5 : 1));
+    const delta = round2(mins / 25);
     const t = d.today;
     t.stageProgress = round2(t.stageProgress + delta);
     t.stage = Math.min(4, Math.floor(t.stageProgress));

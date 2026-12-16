@@ -37,8 +37,10 @@ interface SessionState {
   customFocus: number;
   customBreak: number;
   alwaysUseVariant: boolean;
-  /** Leaving the tab for more than a few seconds withers the session. */
+  /** Deep Focus (opt-in): too much time away from the app wilts the session. */
   strictMode: boolean;
+  /** Start the next focus block by itself when a break ends (opt-in). */
+  autoNext: boolean;
   /** Tree species to plant (fixed on today's tree by its first session). */
   species: Species;
   /** Soft chiptune sounds for growth and dialogue. */
@@ -55,6 +57,9 @@ interface SessionState {
   focusMinutes: number;
   taskText: string | null;
   completedInSet: number; // 0–3; a long break follows the 4th
+  /** Time spent away from the app during this focus block, and since when (if away now). */
+  hiddenMs: number;
+  hiddenSince: number | null;
   lastResult: SessionResult | null;
   witheredAt: number | null;
 
@@ -70,6 +75,8 @@ const LOOP_DEFAULTS = {
   focusMinutes: 25,
   taskText: null,
   completedInSet: 0,
+  hiddenMs: 0,
+  hiddenSince: null,
 };
 
 export const useSessionStore = create<SessionState>()(
@@ -79,7 +86,8 @@ export const useSessionStore = create<SessionState>()(
       customFocus: 30,
       customBreak: 5,
       alwaysUseVariant: false,
-      strictMode: true,
+      strictMode: false,
+      autoNext: false,
       species: 'oak',
       sound: true,
       carryForwardTask: null,
@@ -92,6 +100,13 @@ export const useSessionStore = create<SessionState>()(
     }),
     {
       name: 'ff-session',
+      // v1: Deep Focus became opt-in. It was only ever on because it was the
+      // default, and it failed honest phone sessions, so everyone starts off.
+      version: 1,
+      migrate: (old, version) => {
+        const s = (old ?? {}) as Partial<SessionState>;
+        return (version < 1 ? { ...s, strictMode: false, autoNext: false } : s) as SessionState;
+      },
       storage: createJSONStorage(() => {
         // Private windows can throw on access — fall back to memory only.
         try {

@@ -41,10 +41,11 @@ export function variantLabel(v: SessionVariant | string) {
 
 /**
  * Preview of the growth a session is worth, for display only — mirrors the
- * server's score engine so the UI can say "+1.5 growth". Never sent anywhere.
+ * server's score engine (focused minutes / 25; a finished task blooms, it
+ * doesn't grow). Never sent anywhere.
  */
-export function growthPreview(focusMinutes: number, status: TaskStatus = 'none') {
-  return Math.round((focusMinutes / 25) * (status === 'completed' ? 1.5 : 1) * 100) / 100;
+export function growthPreview(focusMinutes: number, _status: TaskStatus = 'none') {
+  return Math.round((focusMinutes / 25) * 100) / 100;
 }
 
 /** Growth points for display: at most 2 decimals, no float noise (0.8999… → 0.9). */

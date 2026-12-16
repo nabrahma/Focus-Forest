@@ -65,7 +65,7 @@ export default function VariantPickerModal({ open, onClose }: Props) {
       <div className="flex items-start justify-between gap-4 border-[3px] border-ink bg-paper p-4 mt-3">
         <div>
           <div className="text-[20px] leading-none">Deep Focus</div>
-          <p className="text-[14px] text-ink-muted mt-1.5">Leave this tab for more than 10 seconds and the session wilts — like putting your phone down.</p>
+          <p className="text-[14px] text-ink-muted mt-1.5">Optional. Spend more than a fifth of a session in other apps or tabs and it wilts. Phone down is fine: the screen stays awake.</p>
         </div>
         <Toggle checked={strict} onChange={setStrict} label="Deep Focus" />
       </div>

@@ -215,7 +215,7 @@ export class WorldRenderer {
       for (const p of world.plots) {
         const b = before.get(p.date);
         const g = quantizeGrowth(p.growth ?? p.stage);
-        if (b === undefined || g <= b || p.withered) continue;
+        if (b === undefined || g <= b || p.withered || p.fallow) continue;
         this.pops.set(p.date, this.now);
         this.leaves(p);
         const d0 = drawables(world).find(i => i.plot?.date === p.date);
@@ -886,8 +886,8 @@ export class WorldRenderer {
 
   private treeSprite(p: Plot, sway: -1 | 0 | 1) {
     const g = quantizeGrowth(p.growth ?? p.stage);
-    const base = `t:${p.species}:${g}:${p.glow}:${p.withered ? 1 : 0}:${p.seed}`;
-    const make = () => drawTree({ species: p.species, stage: p.stage, glow: p.glow, withered: p.withered, seed: p.seed, growth: g });
+    const base = `t:${p.species}:${g}:${p.glow}:${p.withered ? 1 : 0}:${p.fallow ? 1 : 0}:${p.seed}`;
+    const make = () => drawTree({ species: p.species, stage: p.stage, glow: p.glow, withered: p.withered, fallow: p.fallow, seed: p.seed, growth: g });
     if (!sway) return this.sprite(base, make);
     return this.sprite(`${base}:${sway}`, () => swayFrame(this.sprite(base, make).buf, sway));
   }
@@ -1026,7 +1026,7 @@ export class WorldRenderer {
       if (d.kind === 'tree' && d.plot) {
         const p = d.plot;
         let sway: -1 | 0 | 1 = 0;
-        if (!this.still && !p.withered && p.stage >= 2) {
+        if (!this.still && !p.withered && !p.fallow && p.stage >= 2) {
           const ph = (hash2(p.i, p.j, 5) * 4) | 0;
           const f = (Math.floor(t / 0.9) + ph) % 4;
           sway = f === 1 ? 1 : f === 3 ? -1 : 0;

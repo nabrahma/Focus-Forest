@@ -71,6 +71,11 @@ export default function FocusPage() {
   const base = today?.stageProgress ?? today?.stage ?? 0;
   const projected = focusing ? base + growthPreview(focusMinutes) * elapsed : base;
   const teaching = lesson !== null;
+  // a cheer belongs to the moment it happened: never carry one from the
+  // lesson (or an earlier session) into the next grove
+  useEffect(() => {
+    if (!teaching && phase !== 'focus') setCheer(null);
+  }, [teaching, phase]);
   const growth = quantizeGrowth(teaching ? lesson : Math.min(4, Math.max(0.35, projected)));
   const inGrove = focusing || teaching;
   const { world: island, today: todayDate, sky } = useIsland(null);
@@ -107,10 +112,12 @@ export default function FocusPage() {
     lastG.current = growth;
   }, [growth, focusing, phase, teaching]);
 
-  // A new chapter plays by itself once things are calm (no popups, no session).
-  const calm = !focusing && !teaching && !lastResult && phase !== 'reflect' && phase !== 'submitting' && !openDay && !dialog;
+  // Only the prologue plays by itself (a first visit needs it). Every later
+  // chapter waits behind Mio's "!" until you ask: the story is a reward you
+  // pull, never a popup over the timer or the break.
+  const calm = !focusing && !teaching && !lastResult && phase === 'idle' && !openDay && !dialog;
   useEffect(() => {
-    if (!calm || !story.nextUnseen) return;
+    if (!calm || !story.nextUnseen || story.nextUnseen.id !== 'prologue') return;
     const c = story.nextUnseen;
     const id = window.setTimeout(() => setDialog({ title: `Chapter ${c.n} · ${c.title}`, lines: c.lines, chapter: c.id }), 900);
     return () => window.clearTimeout(id);
@@ -459,7 +466,7 @@ function TimerPanel() {
               className={cx('border-[3px] border-ink py-1 md:py-2 text-center transition-[transform,box-shadow]', active ? 'bg-cobalt text-paper shadow-hard-sm -translate-x-px -translate-y-px' : 'bg-paper hover:bg-lime-light')}
             >
               <div className="ff-num text-[24px]">{v.focus}</div>
-              <div className="font-mono text-[9px] font-bold uppercase tracking-[0.06em] mt-1 opacity-80">{mobile && id === 'deep_work' ? 'Deep' : v.label}</div>
+              <div className="font-mono text-[11px] font-bold uppercase tracking-[0.06em] mt-1 opacity-80">{mobile && id === 'deep_work' ? 'Deep' : v.label}</div>
             </button>
           );
         })}
@@ -469,7 +476,7 @@ function TimerPanel() {
           className={cx('border-[3px] border-ink inline-flex flex-col items-center justify-center gap-1', s.variant === 'custom' ? 'bg-cobalt text-paper' : 'bg-paper hover:bg-lime-light')}
         >
           {s.variant === 'custom' ? <span className="ff-num text-[24px]">{s.customFocus}</span> : <Settings2 size={20} />}
-          <span className="font-mono text-[9px] font-bold uppercase">Custom</span>
+          <span className="font-mono text-[11px] font-bold uppercase">Custom</span>
         </button>
       </div>
 
@@ -501,7 +508,7 @@ function TimerPanel() {
           <PixelIcon name="sparkle" scale={1} className="text-cobalt shrink-0 mt-1" />
           <span>
             {s.carryForwardTask && task === s.carryForwardTask ? 'Carried over from last time. ' : ''}
-            Finish it for <b className="font-normal text-cobalt">1.5× growth</b> (+{growthPreview(focus, 'completed')}) and blossoms.{' '}
+            Finish it and your tree <b className="font-normal text-cobalt">blooms</b>.{' '}
             <button type="button" onClick={openGrowthGuide} className="ff-link !text-[13px] whitespace-nowrap">
               How growing works ?
             </button>
@@ -655,17 +662,22 @@ function SessionHud({ remaining, elapsed, projected }: { remaining: number; elap
     if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
     else document.documentElement.requestFullscreen?.().catch(() => undefined);
   };
+  // iPhone Safari has no full screen for pages: don't offer a button that does nothing
+  const canFullscreen = typeof document.documentElement.requestFullscreen === 'function';
   const total = s.phaseSeconds || s.focusMinutes * 60;
   const pct = Math.round(elapsed * 100);
+  const doneMin = Math.floor((elapsed * total) / 60);
   const stage = Math.min(4, Math.floor(projected));
 
   return (
     <>
       <div className="fixed top-3 right-3 sm:top-5 sm:right-5 z-30 flex gap-2">
         <LofiKey compact />
-        <button onClick={toggleFullscreen} className="ff-btn ff-btn-secondary ff-btn-sm w-10 !px-0" aria-label={fullscreen ? 'Exit full screen' : 'Full screen'}>
-          {fullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-        </button>
+        {canFullscreen && (
+          <button onClick={toggleFullscreen} className="ff-btn ff-btn-secondary ff-btn-sm w-10 !px-0" aria-label={fullscreen ? 'Exit full screen' : 'Full screen'}>
+            {fullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          </button>
+        )}
         <Button size="sm" variant="secondary" onClick={() => setConfirmGiveUp(true)} disabled={s.phase !== 'focus'}>
           Give up
         </Button>
@@ -689,7 +701,7 @@ function SessionHud({ remaining, elapsed, projected }: { remaining: number; elap
           </div>
         </div>
         <div className="ff-band border-t-[3px] flex items-center gap-3 px-4 py-2.5 text-[16px]">
-          <span className="whitespace-nowrap text-ink">Tree loading…</span>
+          <span className="whitespace-nowrap text-ink tabular-nums">{doneMin} of {Math.round(total / 60)} min</span>
           <Meter value={elapsed} segments={16} className="flex-1 !p-[2px] !border-2 [&>span]:!w-auto [&>span]:flex-1 [&>span]:!h-3" label="Session progress" />
           <span className="ff-num text-cobalt w-12 text-right">{pct}%</span>
         </div>
@@ -697,15 +709,15 @@ function SessionHud({ remaining, elapsed, projected }: { remaining: number; elap
 
       <Modal open={confirmGiveUp} onClose={() => setConfirmGiveUp(false)} width={440} icon="wilt" eyebrow="Give up" title="Stop this session?">
         <div className="flex gap-4 items-center">
-          <PixelTree stage={3} withered scale={1} animated={false} />
-          <p className="text-[16px] text-ink-soft">This session won’t count and its sapling wilts. Today’s tree keeps everything it already earned.</p>
+          <PixelTree stage={stage} growth={Math.max(0.35, projected)} scale={1} animated={false} />
+          <p className="text-[16px] text-ink-soft">This session won’t count. Today’s tree keeps everything it already earned.</p>
         </div>
-        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 mt-6">
-          <Button variant="secondary" onClick={() => setConfirmGiveUp(false)}>
+        <div className="flex flex-col sm:flex-row-reverse sm:justify-start gap-3 mt-6">
+          <Button onClick={() => setConfirmGiveUp(false)} data-autofocus>
             Keep focusing
           </Button>
           <Button
-            variant="danger"
+            variant="secondary"
             onClick={() => {
               setConfirmGiveUp(false);
               void abandonSession('user');

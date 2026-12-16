@@ -171,7 +171,7 @@ export function Stat({ label, value, suffix, decimals, hint, tone = 'ink', class
   tone?: 'ink' | 'cobalt' | 'lime';
   className?: string;
 }) {
-  const color = { ink: 'text-ink', cobalt: 'text-cobalt', lime: 'text-lime-deep' }[tone];
+  const color = { ink: 'text-ink', cobalt: 'text-cobalt', lime: 'text-lime-ink' }[tone];
   return (
     <div className={cx('min-w-0', className)}>
       <div className="ff-label text-ink-muted">{label}</div>

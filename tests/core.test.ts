@@ -10,9 +10,9 @@ import * as Island from "../src/shared/island";
 const progress = (focusMinutes: number, taskStatus: "completed" | "carried" | "none") =>
   computeStageProgress({ focusMinutes, taskStatus }).stageProgress;
 
-test("score engine follows PRD 3.4", () => {
+test("growth pays for focused time only, never for a self-reported tick", () => {
   assert.equal(progress(25, "none"), 1);
-  assert.equal(progress(25, "completed"), 1.5);
+  assert.equal(progress(25, "completed"), 1);
   assert.equal(progress(25, "carried"), 1);
   assert.equal(progress(15, "none"), 0.6);
   assert.equal(progress(50, "none"), 2);
@@ -20,13 +20,12 @@ test("score engine follows PRD 3.4", () => {
 });
 
 test("sessions needed to complete a tree", () => {
-  // NOTE: the PRD 3.4 table claims 1 session for Flow/no-task, but its own
-  // formula gives 90/25 = 3.6 points against a 4.0 threshold. The formula wins.
+  // A full tree is 100 focused minutes, whatever you report about the task.
   const table: [number, "none" | "completed", number][] = [
-    [15, "none", 7], [15, "completed", 5],
-    [25, "none", 4], [25, "completed", 3],
+    [15, "none", 7], [15, "completed", 7],
+    [25, "none", 4], [25, "completed", 4],
     [50, "none", 2], [50, "completed", 2],
-    [90, "none", 2], [90, "completed", 1],
+    [90, "none", 2], [90, "completed", 2],
   ];
   for (const [mins, status, sessions] of table) {
     assert.equal(Math.ceil(4 / progress(mins, status)), sessions, `${mins}m ${status}`);

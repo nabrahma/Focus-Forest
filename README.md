@@ -33,7 +33,7 @@ You sit down, start the timer and work. Each session grows today's tree. Each da
 
 - **Pick a length:** Sprint 15 min, Classic 25, Deep Work 50, Flow 90, or a custom length. Breaks follow on their own, with a long one after every 4 sessions.
 - **Grow a tree:** a full tree needs 4 growth, and 25 focused minutes make 1. A tree goes through 5 stages, from seed to full tree.
-- **Name your task:** write what you're working on before you start. If you mark it done at the end, that session grows 1.5× as much. The more sessions you finish, the more your tree blossoms.
+- **Name your task:** write what you're working on before you start. If you mark it done at the end, your tree blooms. Growth itself only ever pays for focused time, so there's nothing to gain from fibbing.
 - **Stay honest:** a session you give up doesn't count. With **Deep Focus** on, leaving the tab for 10 seconds or more wilts the session. Growth you already have is never taken away.
 - **Days and streaks:** a new seed starts at your local midnight. Any finished session counts the day, and days in a row make your streak.
 

@@ -7,7 +7,16 @@ import { prisma } from "../lib/prisma";
 export interface StreakState {
   currentStreak: number;
   longestStreak: number;
+  restDays: number;
 }
+
+/** Rest days a keeper can bank, and how many streak days earn one. */
+export const MAX_REST_DAYS = 2;
+export const DAYS_PER_REST = 7;
+
+/** A streak that reaches each multiple of 7 banks a rest day (up to the max). */
+const earned = (before: number, after: number, rest: number) =>
+  Math.min(MAX_REST_DAYS, rest + (Math.floor(after / DAYS_PER_REST) - Math.floor(before / DAYS_PER_REST)));
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -47,7 +56,8 @@ export function toUtcMidnight(dateStr: string): Date {
  *   - No existing row → create with currentStreak = 1
  *   - lastActiveDate == activeDate → same day, no change (idempotent)
  *   - lastActiveDate == activeDate - 1 day → consecutive, increment
- *   - lastActiveDate < activeDate - 1 day → gap, reset to 1
+ *   - one missed day and a rest day banked → the rest day bridges it, increment
+ *   - otherwise a gap → reset to 1
  */
 export async function upsertStreak(
   userId: string,
@@ -68,6 +78,7 @@ export async function upsertStreak(
     return {
       currentStreak: created.currentStreak,
       longestStreak: created.longestStreak,
+      restDays: created.restDays,
     };
   }
 
@@ -75,12 +86,14 @@ export async function upsertStreak(
   const diff = daysBetween(lastDate, activeDate);
 
   let newCurrentStreak: number;
+  let restDays = existing.restDays;
 
   if (diff === 0 && existing.currentStreak > 0) {
     // Same calendar day — already counted, no change needed
     return {
       currentStreak: existing.currentStreak,
       longestStreak: existing.longestStreak,
+      restDays,
     };
   } else if (diff === 0) {
     // Same day, but the streak sits at 0. This happens when a row was seeded at
@@ -90,12 +103,18 @@ export async function upsertStreak(
   } else if (diff === 1) {
     // Consecutive day — increment
     newCurrentStreak = existing.currentStreak + 1;
+  } else if (diff === 2 && restDays > 0 && existing.currentStreak > 0) {
+    // One missed day that the midnight job hasn't bridged yet: a banked rest
+    // day covers it, so the streak carries on.
+    restDays -= 1;
+    newCurrentStreak = existing.currentStreak + 1;
   } else if (diff < 0) {
     // activeDate is older than lastActiveDate (out-of-order catch-up) — the
     // streak already accounts for a later day, so leave it untouched.
     return {
       currentStreak: existing.currentStreak,
       longestStreak: existing.longestStreak,
+      restDays,
     };
   } else {
     // Gap — streak broken, reset to 1
@@ -103,6 +122,7 @@ export async function upsertStreak(
   }
 
   const newLongest = Math.max(existing.longestStreak, newCurrentStreak);
+  restDays = earned(newCurrentStreak > existing.currentStreak ? existing.currentStreak : 0, newCurrentStreak, restDays);
 
   const updated = await prisma.streak.update({
     where: { userId },
@@ -110,12 +130,14 @@ export async function upsertStreak(
       currentStreak: newCurrentStreak,
       longestStreak: newLongest,
       lastActiveDate: activeDate,
+      restDays,
     },
   });
 
   return {
     currentStreak: updated.currentStreak,
     longestStreak: updated.longestStreak,
+    restDays: updated.restDays,
   };
 }
 
@@ -123,21 +145,25 @@ export async function upsertStreak(
 // resetStreak
 // ---------------------------------------------------------------------------
 /**
- * Resets currentStreak to 0 for a user who missed a day (is_bare = true).
- * longestStreak is preserved — it stays as a historical high score.
- * lastActiveDate is NOT updated (the day was bare — no sessions occurred).
+ * A day ended with no sessions. If a rest day is banked, it covers the day:
+ * the streak stands (it doesn't grow) and lastActiveDate moves onto the rest
+ * day, so tomorrow continues it. With none banked, currentStreak goes to 0.
+ * longestStreak is a historical high and is never touched.
  *
  * If no streak row exists yet, this is a no-op (user hasn't started yet).
  */
-export async function resetStreak(userId: string): Promise<void> {
+export async function resetStreak(userId: string, missedDate?: Date): Promise<"rested" | "reset" | "none"> {
   const existing = await prisma.streak.findUnique({ where: { userId } });
-  if (!existing) return; // No streak row yet — nothing to reset
+  if (!existing || existing.currentStreak === 0) return "none";
 
-  // Only reset if streak is currently > 0 to avoid unnecessary writes
-  if (existing.currentStreak > 0) {
+  const bridgeable = missedDate ? daysBetween(new Date(existing.lastActiveDate), missedDate) === 1 : false;
+  if (bridgeable && existing.restDays > 0) {
     await prisma.streak.update({
       where: { userId },
-      data: { currentStreak: 0 },
+      data: { restDays: existing.restDays - 1, lastActiveDate: missedDate },
     });
+    return "rested";
   }
+  await prisma.streak.update({ where: { userId }, data: { currentStreak: 0 } });
+  return "reset";
 }

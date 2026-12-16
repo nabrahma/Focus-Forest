@@ -8,8 +8,9 @@ import { growthPreview, variantLabel } from '../../lib/forest';
 
 /**
  * The honest-reflection popup (PRD 2 / 3.3): did you actually finish what you
- * planned? "Done" is worth 1.5× and gives the tree its golden glow; "Carry
- * forward" is worth 1.0× and moves the task into the next session.
+ * planned? Both answers grow the tree exactly the same (growth pays for time,
+ * not for a tick), so there's nothing to gain from fibbing. "Done" makes the
+ * tree bloom; "Carry forward" moves the task into the next session.
  */
 export default function ReflectionModal() {
   const phase = useSessionStore(s => s.phase);
@@ -45,9 +46,9 @@ export default function ReflectionModal() {
               golden
               icon={<Check size={22} strokeWidth={3} />}
               title="Done"
-              body="Task complete. Your tree blossoms."
+              body="Task complete. Your tree blooms."
               growth={growthPreview(focusMinutes, 'completed')}
-              multiplier="1.5×"
+              multiplier="+ bloom"
             />
             <ChoiceCard
               onClick={() => pick('carried')}
@@ -57,10 +58,10 @@ export default function ReflectionModal() {
               title="Carry forward"
               body="Not yet. It moves into your next session."
               growth={growthPreview(focusMinutes, 'carried')}
-              multiplier="1.0×"
+              multiplier="same growth"
             />
           </div>
-          <p className="text-[14px] text-ink-muted mt-4 text-center">Carrying forward still grows your tree — no punishment for imperfection.</p>
+          <p className="text-[14px] text-ink-muted mt-4 text-center">Both grow your tree the same. Honest answers only make it truer.</p>
         </>
       ) : (
         <>

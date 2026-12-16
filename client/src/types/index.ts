@@ -80,6 +80,8 @@ export interface StreakData {
   currentStreak: number;
   longestStreak: number;
   lastActiveDate: string | null;
+  /** Rest days banked (0–2); a missed day spends one instead of breaking the streak. */
+  restDays?: number;
 }
 
 export interface WeekStats {

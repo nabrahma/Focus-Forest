@@ -11,6 +11,8 @@ export interface StreakStats {
   currentStreak: number;
   longestStreak: number;
   lastActiveDate: string | null;
+  /** Rest days banked: a missed day spends one instead of breaking the streak. */
+  restDays: number;
 }
 
 export async function getSummaryStats(userId: string): Promise<SummaryStats> {
@@ -55,7 +57,8 @@ export async function getStreakStats(userId: string): Promise<StreakStats> {
     select: {
       currentStreak: true,
       longestStreak: true,
-      lastActiveDate: true
+      lastActiveDate: true,
+      restDays: true
     }
   });
 
@@ -64,7 +67,8 @@ export async function getStreakStats(userId: string): Promise<StreakStats> {
     return {
       currentStreak: 0,
       longestStreak: 0,
-      lastActiveDate: null
+      lastActiveDate: null,
+      restDays: 1
     };
   }
 
@@ -74,7 +78,8 @@ export async function getStreakStats(userId: string): Promise<StreakStats> {
   return {
     currentStreak: streak.currentStreak,
     longestStreak: streak.longestStreak,
-    lastActiveDate: formattedDate
+    lastActiveDate: formattedDate,
+    restDays: streak.restDays
   };
 }
 

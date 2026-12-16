@@ -42,7 +42,7 @@ export function rarityOf(d: { stage: number; glowLevel: number }): Rarity {
 /** Big word and small word — e.g. "Full" / "tree". */
 export function cardTitle(p: { stage: number; glow: number; withered?: boolean }) {
   let t: { big: string; small: string };
-  if (p.withered) t = { big: 'Wilted', small: 'tree' };
+  if (p.withered) t = { big: 'Rest', small: 'day' };
   else if (p.stage <= 0) t = { big: 'Seed', small: 'planted' };
   else if (p.stage === 1) t = { big: 'Sprout', small: '' };
   else if (p.glow >= 4 && p.stage >= 3) t = { big: 'Moon', small: 'blossom' };
@@ -53,7 +53,7 @@ export function cardTitle(p: { stage: number; glow: number; withered?: boolean }
   return { ...t, full: t.small ? `${t.big} ${t.small}` : t.big };
 }
 
-/** A past day with no focus is a wilted tree; today with none is still a seed. */
+/** A past day with no focus is a rest day; today with none is still a seed. */
 export function cardTitleForDay(d: CardDay, today = false) {
   return cardTitle({ stage: d.stage, glow: d.glowLevel, withered: !today && (!!d.isBare || d.totalSessions === 0) });
 }

@@ -52,6 +52,19 @@
     background: var(--lime);
     color: var(--ink);
   }
+  /* Readable text (Me → Settings): running text in a face built for
+     legibility; numbers and the pixel art keep their look. */
+  html.ff-readable body,
+  html.ff-readable .font-dot:not(.ff-num),
+  html.ff-readable .font-sans {
+    font-family: 'Atkinson Hyperlegible', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  html.ff-readable .ff-label,
+  html.ff-readable .ff-chip {
+    font-family: 'Atkinson Hyperlegible', system-ui, sans-serif;
+    letter-spacing: 0.04em;
+  }
   :focus-visible {
     outline: 3px solid var(--cobalt);
     outline-offset: 2px;
@@ -72,7 +85,7 @@
     @apply font-dot text-[22px] leading-tight;
   }
   .ff-label {
-    @apply font-mono uppercase text-[11px] leading-none tracking-[0.12em] font-bold;
+    @apply font-mono uppercase text-[12px] leading-none tracking-[0.1em] font-bold;
   }
   .ff-num {
     @apply font-dot tabular-nums leading-none;
@@ -119,7 +132,7 @@
   }
   /* Lime band: the poster's subtitle strip. */
   .ff-band {
-    @apply bg-lime text-cobalt border-ink;
+    @apply bg-lime text-cobalt-deep border-ink;
   }
   /* Cobalt HUD widget ("vibes 100%"). */
   .ff-widget {
@@ -182,7 +195,7 @@
     @apply bg-transparent text-ink border-transparent shadow-none hover:bg-paper-2 hover:border-ink;
   }
   .ff-btn-sm {
-    @apply h-9 px-3 text-[15px];
+    @apply h-10 max-md:h-11 px-3 text-[15px];
   }
   .ff-btn-md {
     @apply h-11 px-5 text-[17px];
@@ -193,11 +206,11 @@
 
   /* ── Chips, inputs, tabs, meters ──────────────────────────────────────── */
   .ff-chip {
-    @apply inline-flex items-center gap-1.5 h-7 px-2 border-2 border-ink font-mono text-[11px] font-bold uppercase tracking-[0.06em] whitespace-nowrap bg-paper;
+    @apply inline-flex items-center gap-1.5 h-7 px-2 border-2 border-ink font-mono text-[12px] font-bold uppercase tracking-[0.05em] whitespace-nowrap bg-paper;
   }
   .ff-input {
     @apply w-full h-12 px-3.5 bg-white/70 border-[3px] border-ink text-ink text-[17px] font-dot
-      placeholder:text-ink-muted/70 transition-shadow focus:outline-none focus:shadow-hard-cobalt;
+      placeholder:text-[#6B6B76] transition-shadow focus:outline-none focus:shadow-hard-cobalt;
   }
   .ff-input[aria-invalid='true'] {
     @apply border-cobalt;

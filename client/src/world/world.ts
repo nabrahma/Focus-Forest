@@ -50,6 +50,8 @@ export interface Plot {
   dy: number;
   /** Continuous growth 0–4 for drawing (defaults to stage). */
   growth?: number;
+  /** A day off: moss and wildflowers instead of a tree (never a dead one). */
+  fallow?: boolean;
 }
 
 export type PropKind = 'cabin' | 'lantern' | 'gate' | 'bench' | 'sign' | 'well' | 'fence' | 'rock' | 'flowers' | 'tuft' | 'mushroom' | 'bush';
@@ -187,15 +189,17 @@ export function buildWorld(days: DayInput[], today: string, progress: Progress, 
   const plots: Plot[] = sorted.map((d, n) => {
     const fixed = layout.trees[d.date];
     const c = fixed ? { i: fixed[0], j: fixed[1] } : cands[next++];
-    const withered = d.bare || (d.sessions === 0 && d.date !== today);
+    // a day without focus rests: moss and wildflowers, not a dead tree
+    const fallow = d.bare || (d.sessions === 0 && d.date !== today);
     return {
       i: c.i,
       j: c.j,
       date: d.date,
-      stage: withered ? Math.max(2, Math.min(3, d.stage)) : d.stage,
-      glow: d.glow,
+      stage: fallow ? 0 : d.stage,
+      glow: fallow ? 0 : d.glow,
       species: speciesOf(d, seed),
-      withered,
+      withered: false,
+      fallow,
       today: d.date === today,
       growth: d.growth,
       seed: hashStr(d.date) % 997,
@@ -442,7 +446,7 @@ export function paintGround(world: World): Ground {
   };
   for (const p of world.plots) {
     const { x: cx, y: cy } = tileCenter(p.i, p.j);
-    if (p.today || p.withered || p.stage === 0) {
+    if (!p.fallow && (p.today || p.withered || p.stage === 0)) {
       const rx = 7;
       const ry = 3.5;
       for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++)
@@ -457,7 +461,7 @@ export function paintGround(world: World): Ground {
           put(x, y, c);
         }
     }
-    if (p.stage >= 2 && !p.withered) {
+    if (p.stage >= 2 && !p.withered && !p.fallow) {
       const rx = [0, 0, 6, 9, 12][p.stage];
       const ry = rx * 0.45;
       const scx = cx + Math.round(rx * 0.3);
@@ -585,7 +589,7 @@ export function propSprite(p: Prop): Buf {
 }
 
 export function plotSprite(p: Plot): Buf {
-  return drawTree({ species: p.species, stage: p.stage, glow: p.glow, withered: p.withered, seed: p.seed, growth: p.growth });
+  return drawTree({ species: p.species, stage: p.stage, glow: p.glow, withered: p.withered, fallow: p.fallow, seed: p.seed, growth: p.growth });
 }
 
 /**
@@ -607,18 +611,19 @@ export function buildGrove(day: DayInput, seedStr: string, growth: number): Worl
 /** A 3×3 floating chunk of island with one day's tree on it — the card art. */
 export function buildDiorama(day: DayInput, seedStr: string, today = false, size: 1 | 3 = 3): World {
   const seed = hashStr(seedStr || 'focusforest');
-  const withered = day.bare || (day.sessions === 0 && !today);
+  const fallow = day.bare || (day.sessions === 0 && !today);
   const plot: Plot = {
     i: 0,
     j: 0,
     date: day.date,
-    stage: withered ? Math.max(2, Math.min(3, day.stage)) : day.stage,
-    glow: day.glow,
+    stage: fallow ? 0 : day.stage,
+    glow: fallow ? 0 : day.glow,
     species: speciesOf(day, seed),
-    withered,
+    withered: false,
+    fallow,
     today,
     // today's card shows the tree exactly as far as it has grown
-    growth: !withered && day.growth !== undefined ? Math.min(4, Math.max(0.35, day.growth)) : undefined,
+    growth: !fallow && day.growth !== undefined ? Math.min(4, Math.max(0.35, day.growth)) : undefined,
     seed: hashStr(day.date) % 997,
     n: 1,
     dx: 0,

@@ -60,7 +60,7 @@ export default function GrowthGuide({ open, onClose }: { open: boolean; onClose:
             {STAGE_NAMES.map((name, k) => (
               <div key={name} className="text-center py-1 sm:py-1.5 border-r-2 last:border-r-0 border-ink/20">
                 <span className="ff-num text-[15px] sm:text-[18px] text-cobalt leading-none max-sm:[@media(max-height:760px)]:hidden">{k}</span>
-                <span className="block font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-wide text-ink-muted mt-0.5 truncate px-0.5">{name}</span>
+                <span className="block font-mono text-[11px] sm:text-[11px] font-bold uppercase tracking-wide text-ink-muted mt-0.5 truncate px-0.5">{name}</span>
               </div>
             ))}
           </div>
@@ -70,7 +70,7 @@ export default function GrowthGuide({ open, onClose }: { open: boolean; onClose:
             <span className="grid grid-cols-4 gap-1 sm:gap-2 flex-1">
               {SESSIONS.map(([label, min]) => (
                 <span key={min} className="border-2 border-ink bg-paper flex items-baseline justify-center gap-1 sm:gap-1.5 py-0.5">
-                  <span className="font-mono text-[10px] text-ink-muted">{min}m</span>
+                  <span className="font-mono text-[11px] text-ink-muted">{min}m</span>
                   <span className="ff-num text-[14px] sm:text-[16px] text-cobalt leading-none">+{growthPreview(min)}</span>
                   <span className="sr-only">{label}</span>
                 </span>
@@ -83,8 +83,8 @@ export default function GrowthGuide({ open, onClose }: { open: boolean; onClose:
           <Ticket icon="timer" value="+1" unit="per 25 min" title="Focus grows it" tone="cobalt">
             {POINTS_PER_TREE} growth makes today's tree a full tree.
           </Ticket>
-          <Ticket icon="star" value="×1.5" unit="task done" title="Finish your task" tone="lime">
-            Name it first, tick it when done. Finished tasks blossom too.
+          <Ticket icon="star" value="Bloom" unit="task done" title="Finish your task" tone="lime">
+            Name it first, tick it when done. Your tree blooms; growth stays honest.
           </Ticket>
           <Ticket icon="wilt" value="10s" unit="away = wilt" title="Stay to grow" tone="rose">
             Give up and it won't count. In Deep Focus, leaving 10s wilts it.
@@ -96,7 +96,7 @@ export default function GrowthGuide({ open, onClose }: { open: boolean; onClose:
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-[2px] border-[3px] border-ink bg-ink/20">
           <Fact icon="leaf" title="Leaves" short="Trees pay them; build with them.">
-            1 a stage, {LEAVES_FULL_TREE} a full tree, +1 a blossom. Build with them in Forest.
+            1 a stage, {LEAVES_FULL_TREE} a full tree, +1 a bloom. Build with them in Forest.
           </Fact>
           <Fact icon="flame" title="Streak" short="Any session counts the day.">
             Any finished session counts the day. Keep the days in a row.
@@ -132,7 +132,7 @@ function Ticket({ icon, value, unit, title, tone, children }: { icon: NavIconNam
         <Sprite buf={drawNavIcon(icon)} scale={2} className="max-sm:hidden" />
         <span className="flex flex-col leading-none">
           <span className="ff-num text-[21px] sm:text-[28px]">{value}</span>
-          <span className="font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-wide opacity-80 mt-1">{unit}</span>
+          <span className="font-mono text-[11px] sm:text-[11px] font-bold uppercase tracking-wide opacity-80 mt-1">{unit}</span>
         </span>
         {/* the perforation */}
         <span aria-hidden className="absolute max-sm:right-[-3px] max-sm:top-1 max-sm:bottom-1 max-sm:border-r-[3px] sm:left-1 sm:right-1 sm:bottom-[-3px] sm:border-b-[3px] border-dotted border-ink" />

@@ -175,7 +175,7 @@ test("completion enforces 80% and only counts once under a race", { skip }, asyn
   assert.deepEqual(results.map((r) => r.status).sort(), [200, 400, 400]);
 
   const ok = results.find((r) => r.status === 200)!;
-  assert.equal(ok.body.tree.stageProgress, 1.5);
+  assert.equal(ok.body.tree.stageProgress, 1);
   assert.equal(ok.body.tree.totalSessions, 1);
   assert.equal(ok.body.streak.currentStreak, 1);
 });
@@ -224,8 +224,10 @@ test("summary stats match the sessions table", { skip }, async () => {
   assert.equal(Math.round(body.taskCompletionRate * 1000), 333);
 
   const today = await api("GET", "/trees/today", u);
-  assert.equal(today.body.stageProgress, 1.5 + 2 + 0.6);
-  assert.equal(today.body.stage, 4);
+  // 90 focused minutes is 3.6 growth: a young tree. Ticking "done" adds a
+  // bloom, never growth, so it can't buy the last stage.
+  assert.equal(today.body.stageProgress, 1 + 2 + 0.6);
+  assert.equal(today.body.stage, 3);
 });
 
 // ---------------------------------------------------------------------------
@@ -500,6 +502,31 @@ test("midnight waits for a session that straddles midnight", { skip }, async () 
   assert.notEqual(finalised.finalisedAt, null);
   assert.equal(finalised.isBare, false);
   assert.equal((await prisma.streak.findUniqueOrThrow({ where: { userId: u } })).currentStreak, 5);
+});
+
+test("a missed day spends a banked rest day instead of breaking the streak", { skip }, async () => {
+  const { resetStreak, upsertStreak } = await import("../src/services/streakService");
+  const u = await makeUser();
+  const day = (n: number) => new Date(Date.UTC(2026, 5, 10 + n));
+  await prisma.streak.create({ data: { userId: u, currentStreak: 6, longestStreak: 6, lastActiveDate: day(0), restDays: 1 } });
+
+  // day 1 is missed: the rest day covers it
+  assert.equal(await resetStreak(u, day(1)), "rested");
+  let row = await prisma.streak.findUniqueOrThrow({ where: { userId: u } });
+  assert.equal(row.currentStreak, 6);
+  assert.equal(row.restDays, 0);
+
+  // day 2 continues it, and reaching 7 banks a new rest day
+  const after = await upsertStreak(u, day(2));
+  assert.equal(after.currentStreak, 7);
+  assert.equal(after.restDays, 1);
+
+  // two missed days in a row with one rest day: the second one breaks it
+  assert.equal(await resetStreak(u, day(3)), "rested");
+  assert.equal(await resetStreak(u, day(4)), "reset");
+  row = await prisma.streak.findUniqueOrThrow({ where: { userId: u } });
+  assert.equal(row.currentStreak, 0);
+  assert.equal(row.longestStreak, 7);
 });
 
 // ---------------------------------------------------------------------------

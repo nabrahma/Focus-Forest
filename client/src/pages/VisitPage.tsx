@@ -77,13 +77,13 @@ export default function VisitPage() {
             <div className="flex items-center gap-3 px-4 pt-4 pb-2.5 md:pt-5 md:pb-3">
               <Avatar name={data.owner.name} url={data.owner.avatarUrl} size={mobile ? 40 : 52} />
               <div className="min-w-0 flex-1">
-                <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-cobalt">Visiting</div>
+                <div className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-cobalt">Visiting</div>
                 <div className="text-[20px] md:text-[24px] leading-tight truncate">{data.isMe ? 'Your island' : `${data.owner.name}’s island`}</div>
               </div>
               <Stamp icon="forest" tone="cobalt" tilt={4} />
             </div>
             <Band>
-              {data.trees.length} trees + {data.layout.items.filter(i => i.at).length} decorations = {data.score.total} points
+              {data.trees.length} days grown + {data.layout.items.filter(i => i.at).length} decorations = {data.score.total} island score
             </Band>
             <div className="grid grid-cols-2 gap-x-4 gap-y-1 px-4 py-3 font-mono text-[11px]">
               {(
@@ -118,7 +118,7 @@ export default function VisitPage() {
               )}
               <div className="text-center">
                 <div className="ff-num text-[22px] text-cobalt leading-none">{data.likesThisWeek}</div>
-                <div className="font-mono text-[10px] text-ink-muted">this week</div>
+                <div className="font-mono text-[11px] text-ink-muted">this week</div>
               </div>
             </div>
           </div>

@@ -379,8 +379,8 @@ async function processUserMidnight(
       await upsertStreak(userId, dayDate);
       console.log(`[midnightReset] User ${userId}: streak advanced for ${dayStr}.`);
     } else {
-      await resetStreak(userId);
-      console.log(`[midnightReset] User ${userId}: streak reset (missed day ${dayStr}).`);
+      const how = await resetStreak(userId, dayDate);
+      console.log(`[midnightReset] User ${userId}: ${how === "rested" ? "rest day used" : "streak reset"} (missed day ${dayStr}).`);
     }
   }
 

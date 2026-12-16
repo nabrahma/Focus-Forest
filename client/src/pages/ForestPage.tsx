@@ -64,7 +64,7 @@ export default function ForestPage() {
   const grown = (trees ?? []).filter(t => t.totalSessions > 0);
   // land comes from trees and the rings bought with leaves, nothing else
   const rings = expansionsOf(mine?.layout ?? emptyLayout());
-  const wilted = (trees ?? []).filter(t => t.isBare && t.date !== today).length;
+  const rested = (trees ?? []).filter(t => t.isBare && t.date !== today).length;
   const blooms = grown.filter(t => t.glowLevel >= 3).length;
 
   const open = (date: string) => {
@@ -77,7 +77,7 @@ export default function ForestPage() {
     <div className={cx('relative', mobile ? 'flex flex-col' : '')} style={{ minHeight: 'calc(100dvh - var(--ff-top) - var(--ff-bottom))' }}>
       <WorldView
         world={world}
-        label={`Your island: ${grown.length} trees grown.`}
+        label={`Your island: ${grown.length} days grown.`}
         className={mobile ? 'h-[62dvh] shrink-0 border-b-[3px] border-ink' : 'absolute inset-0'}
         selected={building ? null : openDay?.date ?? null}
         onSelect={p => !building && p && open(p.date)}
@@ -93,8 +93,8 @@ export default function ForestPage() {
           {building
             ? 'drag to move · tap a tile to set down'
             : rings
-              ? `${world?.plots.length ?? 0} trees + ${rings} ring${rings === 1 ? '' : 's'} = ${world ? world.tiles.size : 0} tiles`
-              : `${world?.plots.length ?? 0} trees = ${world ? world.tiles.size : 0} tiles`}
+              ? `${grown.length} days grown + ${rings} ring${rings === 1 ? '' : 's'} of land`
+              : `${grown.length} days grown`}
         </Sign>
 
         <div className={cx('absolute z-10 flex flex-col gap-2', mobile ? 'right-3 bottom-3' : 'bottom-14 right-[460px]')}>
@@ -157,7 +157,7 @@ export default function ForestPage() {
             ) : isLoading ? (
               <Skeleton className="h-64" />
             ) : tab === 'island' ? (
-              <IslandTab mine={mine} grown={grown.length} blooms={blooms} wilted={wilted} onBuild={() => {
+              <IslandTab mine={mine} grown={grown.length} blooms={blooms} rested={rested} onBuild={() => {
                   setBuilding(true);
                   if (mobile) window.scrollTo({ top: 0, behavior: 'smooth' }); // the island, not the shop
                   renderer.current?.lookAt(0, 1, mobile ? 3 : 4);
@@ -220,7 +220,7 @@ function StoryTab({ story, onPlay }: { story: ReturnType<typeof useStory>; onPla
               >
                 <span className={cx('w-10 h-10 shrink-0 border-2 border-ink flex items-center justify-center text-[22px]', open ? 'bg-lime' : 'bg-paper-3 text-ink-muted')}>{open ? c.n : '?'}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-ink-muted">Chapter {c.n}</span>
+                  <span className="block font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-ink-muted">Chapter {c.n}</span>
                   <span className="block text-[17px] leading-tight truncate">{open ? c.title : '???'}</span>
                   {state === 'after-session' && <span className="block text-[12px] text-cobalt">Goal reached · finish a focus session to hear it</span>}
                   {state === 'locked' && <span className="block text-[12px] text-ink-muted">{c.unlock}</span>}
@@ -244,15 +244,15 @@ function MapButton({ label, onClick, children }: { label: string; onClick: () =>
 }
 
 // ── Island: score, leaves, the way into build mode, and the numbers ─────────
-function IslandTab({ mine, grown, blooms, wilted, onBuild }: { mine: ReturnType<typeof useMyIsland>['data']; grown: number; blooms: number; wilted: number; onBuild: () => void }) {
+function IslandTab({ mine, grown, blooms, rested, onBuild }: { mine: ReturnType<typeof useMyIsland>['data']; grown: number; blooms: number; rested: number; onBuild: () => void }) {
   const { data } = useStatsSummary();
   return (
     <div>
       <IslandCard mine={mine} onBuild={onBuild} />
       <div className="grid grid-cols-3 gap-3 mt-5">
-        <Stat label="Trees" value={grown} tone="cobalt" />
+        <Stat label="Days grown" value={grown} tone="cobalt" />
         <Stat label="Blooms" value={blooms} />
-        <Stat label="Wilted" value={wilted} />
+        <Stat label="Rest days" value={rested} />
       </div>
       {data && (
         <p className="font-mono text-[11px] text-ink-muted mt-3 leading-relaxed">
@@ -289,7 +289,7 @@ function MonthTab({ byDate, today, onOpen }: { byDate: Map<string, DailyTree>; t
       </div>
       <div className="grid grid-cols-7 gap-1 mb-1.5">
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((w, i) => (
-          <span key={i} className="text-center font-mono text-[10px] font-bold text-ink-muted">
+          <span key={i} className="text-center font-mono text-[11px] font-bold text-ink-muted">
             {w}
           </span>
         ))}
@@ -311,7 +311,7 @@ function MonthTab({ byDate, today, onOpen }: { byDate: Map<string, DailyTree>; t
               key={date}
               onClick={() => onOpen(date)}
               disabled={future}
-              aria-label={`${shortDate(date)}${grownDay ? `, stage ${t!.stage}` : wilt ? ', wilted' : ''}`}
+              aria-label={`${shortDate(date)}${grownDay ? `, stage ${t!.stage}` : wilt ? ', rest day' : ''}`}
               className={cx('relative aspect-square border-2 border-ink text-[13px] flex items-center justify-center hover:-translate-y-px transition-transform', bg, date === today && 'shadow-[3px_3px_0_0_#2244F2]')}
             >
               {i + 1}
@@ -320,12 +320,12 @@ function MonthTab({ byDate, today, onOpen }: { byDate: Map<string, DailyTree>; t
           );
         })}
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-3 font-mono text-[10px] text-ink-muted">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-3 font-mono text-[11px] text-ink-muted">
         <Legend cls="bg-lime-light" label="Sprout" />
         <Legend cls="bg-lime" label="Tree" />
         <Legend cls="bg-lime-deep" label="Full" />
         <Legend cls="bg-cobalt" label="Bloom" />
-        <Legend cls="bg-paper-3" label="Wilted" />
+        <Legend cls="bg-paper-3" label="Rest day" />
       </div>
       <div className="grid grid-cols-3 gap-3 mt-5 pt-4 border-t-[3px] border-ink">
         <Stat label="Days" value={inMonth.filter(t => t.totalSessions > 0).length} tone="cobalt" />
@@ -356,7 +356,7 @@ function SessionLog() {
       <ul className="border-[3px] border-ink divide-y-2 divide-ink bg-white/60">
         {sessions.map(s => (
           <li key={s.id} className="flex items-center gap-2.5 px-2.5 py-2">
-            <span className="font-mono text-[10px] text-ink-muted w-[72px] shrink-0 leading-tight">
+            <span className="font-mono text-[11px] text-ink-muted w-[72px] shrink-0 leading-tight">
               {shortDate(todayStr() === toDateStr(new Date(s.createdAt)) ? todayStr() : toDateStr(new Date(s.createdAt)))}
               <br />
               {timeOf(s.createdAt)}

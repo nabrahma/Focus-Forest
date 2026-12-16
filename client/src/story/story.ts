@@ -64,7 +64,7 @@ export const CHAPTERS: Chapter[] = [
       { who: 'narrator', text: 'Above the clouds there were once a hundred floating islands. Their forests held them up.' },
       { who: 'narrator', text: 'Then people stopped paying attention to them. The forests thinned, and one by one the islands went grey and sank into the white.' },
       { who: 'mio', face: 'surprised', text: '…Hello? Someone’s there. I can feel you, like warmth coming up through the ground.' },
-      { who: 'mio', face: 'calm', text: 'I’m Mio. This is the last island still alive. All those grey ones out there… they died a long time ago. And trees here don’t drink water.' },
+      { who: 'mio', face: 'calm', text: 'I’m Mio. This is the last island still alive. All those grey ones out there died a long time ago. At least, that’s what everyone says. Trees here don’t drink water.' },
       { who: 'journal', text: '“Trees on Amagi drink attention. Time given fully, without looking away.”' },
       { who: 'mio', face: 'determined', text: 'I can never sit still long enough for them. But you can. Focus with me for five seconds, and watch.' },
     ],
@@ -82,7 +82,7 @@ export const CHAPTERS: Chapter[] = [
       { who: 'mio', face: 'surprised', text: 'Oh — it dropped something. A leaf, but it’s warm, and it hums a little when I hold it.' },
       { who: 'journal', text: '“Keeper’s leaves. Every tree gives them back for the time it was given. The island will trade them for anything a home needs.”' },
       { who: 'mio', face: 'determined', text: 'Anything a home needs… Paths. Lanterns. A bench to sit on. We could rebuild this place, you and me.' },
-      { who: 'mio', face: 'smile', text: 'Your focus is the rain, and the leaves are how we build. …Thank you. Come back tomorrow? I’ll keep it company.' },
+      { who: 'mio', face: 'smile', text: 'The soil is wet, and nobody watered it. That was you.' },
     ],
   },
   {
@@ -104,10 +104,10 @@ export const CHAPTERS: Chapter[] = [
     id: 'lantern',
     n: 3,
     title: 'A light that stays',
-    need: { bestStreak: 3 },
-    unlock: 'Reach a 3-day streak',
+    need: { grownDays: 4 },
+    unlock: 'Grow 4 days',
     lines: [
-      { who: 'narrator', text: 'Three days in a row. Mio has Grandma’s journal open at a page of stone lanterns, drawn with great care.' },
+      { who: 'narrator', text: 'Mio has Grandma’s journal open at a page of stone lanterns, drawn with great care.' },
       { who: 'mio', face: 'surprised', text: 'She built these! They only stay lit while someone keeps coming back. Not once — again and again.' },
       { who: 'mio', face: 'sad', text: 'She said the lanterns went out across Amagi long before the islands fell. That’s how people knew.' },
       { who: 'mio', face: 'smile', text: 'Let’s build one by the path, with the leaves. Then anyone out there in the clouds can see… someone is home.' },
@@ -131,10 +131,10 @@ export const CHAPTERS: Chapter[] = [
     id: 'gate',
     n: 5,
     title: 'The gate in the clouds',
-    need: { bestStreak: 7 },
-    unlock: 'Reach a 7-day streak',
+    need: { grownDays: 7 },
+    unlock: 'Grow 7 days',
     lines: [
-      { who: 'narrator', text: 'Seven days without a break. The last pages of the journal show a gate at the end of a path, facing the open sky.' },
+      { who: 'narrator', text: 'The last pages of the journal show a gate at the end of a path, facing the open sky.' },
       { who: 'mio', face: 'surprised', text: 'She wrote “sky gate” under it. Nothing behind it but clouds… yet when the wind blows through the drawing, I swear I hear voices.' },
       { who: 'journal', text: '“The gates join islands whose keepers do not give up. Steady hearts find each other.”' },
       { who: 'mio', face: 'determined', text: 'Other islands. Other keepers. If they’re out there, they’re growing forests too. We’re not the only ones!' },
@@ -152,7 +152,7 @@ export const CHAPTERS: Chapter[] = [
       { who: 'mio', face: 'sad', text: 'Nobody decided to stop caring for the forests. Everyone was just… busy. Busy with a hundred small things that felt urgent.' },
       { who: 'mio', face: 'sad', text: 'An hour here. A distraction there. The trees didn’t die all at once. They just stopped being given anyone’s whole attention.' },
       { who: 'mio', face: 'calm', text: 'Grandma called it the Long Quiet. Not loud, not dramatic. That’s why nobody noticed until the ground tilted.' },
-      { who: 'mio', face: 'determined', text: 'So when you sit down and focus — even for fifteen minutes — you’re doing the one thing the whole world forgot how to do.' },
+      { who: 'mio', face: 'determined', text: 'Fifteen minutes of one thing. It sounds small. It’s the thing we all stopped doing.' },
     ],
   },
   {
@@ -215,16 +215,17 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'murmur',
     n: 11,
-    title: 'The voice that says later',
-    need: { bestStreak: 14 },
-    unlock: 'Reach a 14-day streak',
+    title: 'The voice that says wait',
+    need: { grownDays: 65 },
+    unlock: 'Grow 65 days',
     lines: [
-      { who: 'narrator', text: 'Fourteen days in a row. That night the fog rolls in thicker than Mio has ever seen it, and it is not silent.' },
-      { who: 'murmur', text: '…you’ve done so well. You could rest tomorrow. Just tomorrow. Later is fine. Later is always fine…' },
-      { who: 'mio', face: 'sad', text: 'Did you hear that? It sounds like my own voice when I’m tired. It sounds so kind.' },
-      { who: 'journal', text: '“The Quiet was no accident. It had a voice. The voice said later, and everyone listened.”' },
-      { who: 'mio', face: 'determined', text: 'It wants you to skip one day. That’s all it ever wants. That’s how it took the islands, one skipped day at a time.' },
-      { who: 'mio', face: 'determined', text: 'Fourteen days, and it finally showed itself. I think it’s scared of you.' },
+      { who: 'narrator', text: 'That night the fog rolls in thicker than Mio has ever seen it, and it is not silent.' },
+      { who: 'murmur', text: '…you missed a day last month, didn’t you? Then it’s spoiled already. Why start again now? Wait until you can do it properly. Wait for a perfect day…' },
+      { who: 'mio', face: 'sad', text: 'Did you hear that? It sounds like my own voice when I’m tired. It sounds so reasonable.' },
+      { who: 'journal', text: '“The Quiet was no accident. It had a voice. It never told anyone to stop. It told them to wait for a better day, and the better day never came.”' },
+      { who: 'mio', face: 'calm', text: 'It isn’t rest it wants. Grandma rested every seventh day, and her trees grew anyway. Rest is roots.' },
+      { who: 'mio', face: 'determined', text: 'It wants you to believe one missed day spoils everything. That’s how it took the islands. Not with tiredness. With “what’s the point now”.' },
+      { who: 'mio', face: 'calm', text: 'It waited a long time to speak. I don’t think it was scared. I think it was patient.' },
     ],
   },
   {
@@ -238,7 +239,7 @@ export const CHAPTERS: Chapter[] = [
       { who: 'mio', face: 'surprised', text: '“STILL. HERE. KEEPER. TERU.” Teru! Grandma wrote about him. Old Teru of the Lamplighters!' },
       { who: 'mio', face: 'calm', text: 'When the Quiet came, the Lamplighters swore to keep one lantern burning on every island they could reach, for as long as it took. Most of them… didn’t make it.' },
       { who: 'narrator', text: 'Then, one by one, far across the White, three more lights blink on.' },
-      { who: 'mio', face: 'joy', text: 'They were waiting. For years, they were waiting for somebody to answer. You did that.' },
+      { who: 'mio', face: 'joy', text: 'Four lights. They’ve been lit for years, with no one looking.' },
     ],
   },
   {
@@ -259,10 +260,10 @@ export const CHAPTERS: Chapter[] = [
     id: 'driftfolk',
     n: 14,
     title: 'The Driftfolk',
-    need: { bestStreak: 21 },
-    unlock: 'Reach a 21-day streak',
+    need: { grownDays: 105 },
+    unlock: 'Grow 105 days',
     lines: [
-      { who: 'narrator', text: 'Twenty-one days in a row. At dawn a fleet of gliders circles the island, sails patched from the flags of a hundred islands.' },
+      { who: 'narrator', text: 'At dawn a fleet of gliders circles the island, sails patched from the flags of a hundred islands.' },
       { who: 'wren', text: 'Captain Wren, of the Driftfolk. We never land, keeper. Land sinks. But word is there’s an island out here that refused to.' },
       { who: 'wren', text: 'We dive the White for what the sunken islands left behind. Last month we brought up something that belongs to you.' },
       { who: 'narrator', text: 'She drops a tin box on the grass. Inside, wrapped in oilcloth, is one of the twelve torn pages.' },
@@ -293,8 +294,8 @@ export const CHAPTERS: Chapter[] = [
       { who: 'narrator', text: 'A hundred and fifty days. With Teru’s lights and Wren’s divers, three more torn pages come home. Read together, they tell the oldest story on Amagi.' },
       { who: 'journal', text: '“A thousand years ago the sky was empty. Nine people climbed above the clouds with a single seed and planted it in the still eye of the White. They were the Rootwardens. The tree was the Heartwood. Its roots became the islands.”' },
       { who: 'journal', text: '“Their oath was short. One thing, wholly. Then the next.”' },
-      { who: 'mio', face: 'surprised', text: 'That’s what we do! Every single session! Grandma never told me it was an OATH.' },
-      { who: 'journal', text: '“There was a tenth Warden. Ves. He loved people too much to watch them struggle, so he made them a gift: a voice that would always say rest, later, not now.”' },
+      { who: 'mio', face: 'calm', text: '…One thing, wholly. Then the next. Grandma used to say it when she thought I was asleep.' },
+      { who: 'journal', text: '“There was a tenth Warden. Ves. He loved people too much to watch them fail, so he made them a gift: a voice that said wait. Wait until you’re ready. Wait until it can be perfect.”' },
       { who: 'mio', face: 'sad', text: 'The Murmur was a person. A Warden. And Grandma knew all along.' },
     ],
   },
@@ -304,14 +305,14 @@ export const CHAPTERS: Chapter[] = [
     id: 'oath',
     n: 17,
     title: 'One thing, wholly',
-    need: { bestStreak: 30 },
-    unlock: 'Reach a 30-day streak',
+    need: { grownDays: 165 },
+    unlock: 'Grow 165 days',
     lines: [
-      { who: 'narrator', text: 'Thirty days without a break. Mio wakes you before dawn and leads you down to the root. Teru’s light is blinking. So are eleven others.' },
-      { who: 'mio', face: 'calm', text: 'The Lamplighters want to know if you’ll take the oath. Not because you have to. Because you already live it.' },
+      { who: 'narrator', text: 'Mio wakes you before dawn and leads you down to the root. Teru’s light is blinking. So are eleven others.' },
+      { who: 'mio', face: 'calm', text: 'The Lamplighters want to know if you’ll take the oath. Not because you have to. Because you’ve been doing it all along without a name for it.' },
       { who: 'mio', face: 'determined', text: 'Say it with me? One thing, wholly. Then the next.' },
       { who: 'narrator', text: 'The root flares white. Far below the White, something enormous turns over in its sleep.' },
-      { who: 'mio', face: 'joy', text: 'That’s it. You’re a Rootwarden. The first new one in a thousand years. …No pressure.' },
+      { who: 'mio', face: 'joy', text: 'That’s it. You’re a Rootwarden. The first new one in a thousand years.' },
     ],
   },
   {
@@ -322,7 +323,7 @@ export const CHAPTERS: Chapter[] = [
     unlock: 'Grow 180 days',
     lines: [
       { who: 'narrator', text: 'Half a year. The Murmur stops whispering. It comes as a wall of fog, rolling over the woken islands one by one, and where it passes the lanterns gutter out.' },
-      { who: 'murmur', text: 'Why fight? Look how much you’ve grown. Take a week off. Take a month. The trees will wait. They always wait…' },
+      { who: 'murmur', text: 'You can’t keep this up forever. One day you’ll slip, and then it was all for nothing. Why not stop now, while it still looks good?' },
       { who: 'wren', text: 'Fog to port! It’s swallowing Teru’s light! Hold your lanterns, everyone, HOLD!' },
       { who: 'mio', face: 'determined', text: 'It can’t take an island while someone is focusing on it. So we focus. All of us. Right now.' },
       { who: 'narrator', text: 'Across the White, every keeper sits down in the same moment. The fog breaks on the lanterns like surf on rock, and rolls back.' },
@@ -338,9 +339,9 @@ export const CHAPTERS: Chapter[] = [
     lines: [
       { who: 'narrator', text: 'Two hundred and ten days. The last of Grandma’s own pages surfaces from a drowned library. Mio reads it alone first. Then she brings it to you.' },
       { who: 'journal', text: '“The Heartwood was dying, so I took its last seed and planted it under my floorboards. It did not grow into a tree. It grew into a little girl with leaves in her hair, who laughed whenever anyone near her gave something their whole attention.”' },
-      { who: 'mio', face: 'sad', text: 'That’s why I can never sit still long enough for the trees. I’m not meant to give attention. I’m made of it. I’m what it grows into.' },
+      { who: 'mio', face: 'sad', text: 'That’s why I can never sit still long enough for the trees. I can’t give attention. I am attention. Every hour anyone ever gave went somewhere, and some of it became me.' },
       { who: 'mio', face: 'calm', text: 'That’s why I felt you on the very first day, like warmth coming up through the ground. I’m the Heartwood’s seed.' },
-      { who: 'mio', face: 'smile', text: 'Weird, right? Don’t make it weird. …Okay. It’s a little weird.' },
+      { who: 'mio', face: 'sad', text: 'Say something. Please. Anything.' },
       { who: 'sora', text: 'You’re still my sister. Leaves in your hair and everything.' },
     ],
   },
@@ -362,15 +363,15 @@ export const CHAPTERS: Chapter[] = [
     id: 'long-night',
     n: 21,
     title: 'The longest night',
-    need: { bestStreak: 60 },
-    unlock: 'Reach a 60-day streak',
+    need: { grownDays: 270 },
+    unlock: 'Grow 270 days',
     lines: [
-      { who: 'narrator', text: 'Sixty days in a row. The Murmur has been silent for weeks. Then, on the longest night of the year, it speaks to you alone.' },
-      { who: 'murmur', text: 'Keeper. I don’t hate you. I was a Warden too. I watched them grind themselves to dust. I only wanted no one to be tired anymore.' },
-      { who: 'murmur', text: 'Stop tomorrow. One day. What is one day, against sixty?' },
-      { who: 'mio', face: 'determined', text: 'One day is how it starts. It’s how it started for everyone.' },
-      { who: 'narrator', text: 'You light the lantern anyway. Out in the dark, sixty lights answer. One for every day.' },
-      { who: 'mio', face: 'smile', text: 'Grandma’s best streak was fifty-eight. Don’t tell her I said you beat it.' },
+      { who: 'narrator', text: 'The Murmur has been silent for weeks. Then, on the longest night of the year, it speaks to you alone.' },
+      { who: 'murmur', text: 'Keeper. I don’t hate you. I was a Warden too. I watched them grind themselves to dust trying to be perfect. I only wanted no one to fail anymore.' },
+      { who: 'murmur', text: 'You will miss a day. Everyone does. And when you do, it all goes back to grey. Why not stop before it hurts?' },
+      { who: 'mio', face: 'determined', text: 'Then we’ll miss a day. And the day after, we sit back down. The oath is one thing, wholly, then the next. It never said never miss.' },
+      { who: 'narrator', text: 'You light the lantern anyway. Out in the dark, lights answer: every keeper who ever came back after a missed day.' },
+      { who: 'mio', face: 'smile', text: 'Grandma missed more days than anyone I know. She just never stopped coming back.' },
     ],
   },
   {
@@ -459,6 +460,8 @@ export interface MoodInput {
   todayStage: number;
   streak: number;
   wiltedYesterday: boolean;
+  /** Whole days since the last day with focus (0 = yesterday or today). */
+  daysAway: number;
   focusing: boolean;
   /** The next chapter will wake one of the grey islands a little. */
   stirring: boolean;
@@ -473,10 +476,16 @@ export function mioLine(m: MoodInput, salt = 0): Line {
       { who: 'mio', face: 'smile', text: 'I can feel the roots drinking. Keep going.' },
       { who: 'mio', face: 'determined', text: 'Shh. I’m being very quiet. Very, very quiet.' },
     ]);
+  // Coming back is the whole oath: never a word about what was missed.
+  if (m.daysAway >= 3 && m.todaySessions === 0)
+    return pick([
+      { who: 'mio', face: 'joy', text: 'You’re back! I kept the tea warm. No catching up needed: one small session plants today’s tree.' },
+      { who: 'mio', face: 'smile', text: 'There you are. The island waited, it didn’t go anywhere. Ten minutes is plenty today.' },
+    ]);
   if (m.wiltedYesterday && m.todaySessions === 0)
     return pick([
-      { who: 'mio', face: 'sad', text: 'The ground shook a little last night… It’s okay. Grandma said a forest isn’t a straight line.' },
-      { who: 'mio', face: 'calm', text: 'One tree wilted. I sat with it for a while. Shall we plant a new one?' },
+      { who: 'mio', face: 'calm', text: 'Yesterday was a rest day. Moss grew where a tree would be. Rest is roots, too.' },
+      { who: 'mio', face: 'smile', text: 'Grandma said a forest isn’t a straight line. Shall we plant today’s?' },
     ]);
   if (m.todayStage >= 4)
     return pick([
@@ -490,8 +499,8 @@ export function mioLine(m: MoodInput, salt = 0): Line {
     ]);
   if (m.hour >= 21 || m.hour < 5)
     return pick([
-      { who: 'mio', face: 'calm', text: 'The fireflies are out. One short session before bed? I’ll stay up with you.' },
-      { who: 'mio', face: 'calm', text: 'It’s late. Even a small session counts — the roots don’t mind the dark.' },
+      { who: 'mio', face: 'calm', text: 'The fireflies are out. If you’re tired, sleep. The trees keep till morning.' },
+      { who: 'mio', face: 'calm', text: 'It’s late. Sleep is good for roots, too. If you do want one more, I’ll keep you company.' },
     ]);
   if (m.stirring && salt % 2 === 0)
     return {
@@ -505,7 +514,7 @@ export function mioLine(m: MoodInput, salt = 0): Line {
       { who: 'mio', face: 'determined', text: 'I made tea and found the good watering can. Ready when you are.' },
     ]);
   if (m.streak >= 3)
-    return pick([{ who: 'mio', face: 'smile', text: `${m.streak} days in a row… the lantern’s glowing brighter than ever.` }]);
+    return pick([{ who: 'mio', face: 'smile', text: `${m.streak} days of coming back. The lantern likes that.` }]);
   return pick([
     { who: 'mio', face: 'smile', text: 'Today’s plot is ready. Pick a seed and I’ll dig the hole.' },
     { who: 'mio', face: 'calm', text: 'The wind’s calm today. Good weather for focusing.' },

@@ -20,7 +20,7 @@ export function Leaves({ n, size = 'md', className }: { n: number; size?: 'sm' |
   return (
     <span className={cx('inline-flex items-center gap-1 whitespace-nowrap', className)}>
       <Sprite buf={LEAF} scale={size === 'lg' ? 2 : 1} className={size === 'sm' ? '-my-1' : ''} />
-      <span className={cx('ff-num text-lime-deep', size === 'lg' ? 'text-[28px]' : size === 'sm' ? 'text-[15px]' : 'text-[18px]')}>{n}</span>
+      <span className={cx('ff-num text-lime-ink', size === 'lg' ? 'text-[28px]' : size === 'sm' ? 'text-[15px]' : 'text-[18px]')}>{n}</span>
     </span>
   );
 }
@@ -39,16 +39,16 @@ export function IslandCard({ mine, onBuild }: { mine: MyIsland | undefined; onBu
     <div className="space-y-3">
       <div className="grid grid-cols-[1fr_auto] gap-3">
         <div className="border-[3px] border-ink bg-cobalt text-paper px-3 py-2.5">
-          <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-cobalt-pale">Island score</div>
+          <div className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-cobalt-pale">Island score</div>
           <div className="ff-num text-[34px] leading-none mt-1 text-lime">{s.total}</div>
           <div className="font-mono text-[11px] mt-1 text-cobalt-pale">♥ {mine.likesThisWeek} like{mine.likesThisWeek === 1 ? '' : 's'} this week</div>
         </div>
         <div className="border-[3px] border-ink bg-paper-2 px-3 py-2.5 min-w-[118px]">
-          <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-ink-muted">Leaves</div>
+          <div className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-ink-muted">Leaves</div>
           <div className="mt-1">
             <Leaves n={mine.leaves.balance} size="lg" />
           </div>
-          <div className="font-mono text-[10px] mt-1 text-ink-muted">{mine.leaves.earned} earned</div>
+          <div className="font-mono text-[11px] mt-1 text-ink-muted">{mine.leaves.earned} earned</div>
         </div>
       </div>
       <ul className="grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-[11px]">
@@ -64,7 +64,7 @@ export function IslandCard({ mine, onBuild }: { mine: MyIsland | undefined; onBu
         Build your island
       </button>
       <p className="text-[12px] text-ink-muted leading-snug">
-        Every tree pays leaves: one per stage, and {LEAVES_FULL_TREE} for a full tree, plus one per blossom. Spend them on landmarks, paths, ponds and
+        Every tree pays leaves: one per stage, and {LEAVES_FULL_TREE} for a full tree, plus one per bloom. Spend them on landmarks, paths, ponds and
         fences, and move your trees where you like. Friends can visit and like your island.
       </p>
     </div>
@@ -123,7 +123,7 @@ export function BuildPanel({
                 <span className="h-[40px] flex items-end">
                   <Sprite buf={spriteOf(it.item)} scale={1} />
                 </span>
-                <span className="font-mono text-[10px]">Place</span>
+                <span className="font-mono text-[11px]">Place</span>
               </button>
             ))}
           </div>
@@ -154,7 +154,7 @@ export function BuildPanel({
                   <span className="text-[15px] leading-tight">{c.name}</span>
                   <span className="flex items-center justify-between">
                     <Leaves n={c.cost} size="sm" />
-                    <span className="font-mono text-[10px] text-ink-muted">
+                    <span className="font-mono text-[11px] text-ink-muted">
                       {have}/{c.max}
                       {c.landmark && ' · landmark'}
                     </span>
@@ -181,7 +181,7 @@ function ExpandCard({ level, balance, busy, onExpand }: { level: number; balance
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="text-[17px] leading-none">Expand island</div>
-          <div className="font-mono text-[10px] text-cobalt-pale mt-1.5">
+          <div className="font-mono text-[11px] text-cobalt-pale mt-1.5">
             {maxed ? 'As wide as the sky allows' : `+1 ring of land · ${level}/${MAX_EXPANSIONS} bought`}
           </div>
         </div>

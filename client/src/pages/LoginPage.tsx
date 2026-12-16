@@ -50,7 +50,7 @@ export default function LoginPage() {
           ? 'Too many attempts. Wait a few minutes and try again.'
           : !err?.response
           ? 'Can’t reach FocusForest. Check your connection.'
-          : 'Something went wrong. Please try again.'
+          : 'We couldn’t sign you in. Check your connection and try again.'
       );
     }
   };

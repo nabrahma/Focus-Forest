@@ -334,7 +334,7 @@ export class Walk {
    */
   trip(from: Pt, rnd: () => number = Math.random): Trip | null {
     if (rnd() < 0.5) {
-      const alive = this.world.plots.filter(p => !p.withered);
+      const alive = this.world.plots.filter(p => !p.withered && !p.fallow);
       const today = alive.find(p => p.today);
       const near = alive.filter(p => p.stage >= 1 && Math.hypot(p.i, p.j) < 7);
       for (let k = 0; k < 6; k++) {

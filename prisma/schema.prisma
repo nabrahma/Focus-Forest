@@ -110,6 +110,9 @@ model Streak {
   currentStreak  Int      @default(0) @map("current_streak")
   longestStreak  Int      @default(0) @map("longest_streak")
   lastActiveDate DateTime @map("last_active_date") @db.Date
+  /// Rest days banked (0–2): one is earned for every 7 days of streak, and a
+  /// missed day spends one instead of breaking the streak.
+  restDays       Int      @default(1) @map("rest_days")
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("streaks")

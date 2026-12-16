@@ -16,6 +16,8 @@ import DayCard, { RARITIES, rarityOf } from '../components/pixel/DayCard';
 import { useDayNumber } from '../components/garden/DayModal';
 import { localDateOf, monthName, parseDateStr } from '../lib/forest';
 import { openGrowthGuide } from '../components/garden/GrowthGuide';
+import { alertsSupported, askForAlerts } from '../lib/presence';
+import { setReadable, useReadable } from '../lib/readable';
 import { Clip, Screws, Tape } from '../components/pixel/Decor';
 
 /**
@@ -118,12 +120,12 @@ function Identity() {
         </div>
       </div>
       <Band>
-        {streak?.currentStreak ?? 0} day streak + {trees} trees = {trees >= 30 ? 'old growth' : trees >= 7 ? 'a real forest' : 'a forest in progress'}
+        {streak?.currentStreak ?? 0} day streak + {trees} full trees = {trees >= 30 ? 'old growth' : trees >= 7 ? 'a real forest' : 'a forest in progress'}
       </Band>
       <div className="grid grid-cols-3 gap-4 px-4 py-4 border-t-[3px] border-ink">
         <Stat label="Streak" value={streak?.currentStreak ?? 0} suffix="d" tone="cobalt" />
         <Stat label="Best" value={streak?.longestStreak ?? 0} suffix="d" />
-        <Stat label="Trees" value={trees} tone="cobalt" />
+        <Stat label="Full trees" value={trees} tone="cobalt" />
       </div>
       {summary && (
         <div className="grid grid-cols-2 gap-4 px-4 pb-4">
@@ -155,6 +157,9 @@ function Settings() {
   const updateProfile = useAuthStore(s => s.updateProfile);
   const qc = useQueryClient();
   const strict = useSessionStore(s => s.strictMode);
+  const autoNext = useSessionStore(s => s.autoNext);
+  const readable = useReadable();
+  const [alerts, setAlerts] = useState(() => (alertsSupported() ? Notification.permission : 'unsupported'));
   const sound = useSessionStore(s => s.sound);
   const setSession = useSessionStore(s => s.set);
   const [savingPrivacy, setSavingPrivacy] = useState(false);
@@ -191,12 +196,32 @@ function Settings() {
         <Row title="Private mode" body="Hide your name and trees from the global board. Your squads still see you.">
           <Toggle checked={user.isPrivate} onChange={togglePrivate} label="Private mode" disabled={savingPrivacy} />
         </Row>
+        <Row title="Readable text" body="Swap the pixel font for one designed to be easy to read. Numbers and art stay pixel.">
+          <Toggle checked={readable} onChange={setReadable} label="Readable text" />
+        </Row>
         <Row title="Sounds" body="Soft chiptune plucks as your tree grows, and Mio's voice blips.">
           <Toggle checked={sound} onChange={v => setSession({ sound: v })} label="Sounds" />
         </Row>
-        <Row title="Deep Focus" body="Leaving the tab for 10+ seconds during a session wilts it.">
+        <Row title="Deep Focus" body="Optional. More than a fifth of a session in other apps or tabs wilts it. Phone down is fine.">
           <Toggle checked={strict} onChange={v => setSession({ strictMode: v })} label="Deep Focus" />
         </Row>
+        <Row title="Keep going after breaks" body="Start the next session by itself when a break ends. Off: you start it.">
+          <Toggle checked={autoNext} onChange={v => setSession({ autoNext: v })} label="Keep going after breaks" />
+        </Row>
+        {alerts !== 'unsupported' && (
+          <Row
+            title="Session alerts"
+            body={alerts === 'denied' ? 'Blocked in your browser settings. Allow notifications for this site to turn them on.' : 'A chime and a notification when a session or break ends, even in another tab.'}
+          >
+            {alerts === 'granted' ? (
+              <span className="ff-chip bg-lime">On</span>
+            ) : (
+              <Button size="sm" variant="secondary" disabled={alerts === 'denied'} onClick={() => void askForAlerts().then(ok => setAlerts(ok ? 'granted' : 'denied'))}>
+                Turn on
+              </Button>
+            )}
+          </Row>
+        )}
         {pwa.kind === 'prompt' && (
           <Row title="Install the app" body="Open FocusForest from your home screen or dock, full screen, no browser bar.">
             <Button size="sm" icon={<Download size={14} />} onClick={() => void pwa.install()}>
@@ -209,7 +234,7 @@ function Settings() {
             <span className="ff-chip">iOS</span>
           </Row>
         )}
-        <Row title="How growing works" body="Growth points, stages, blossoms, streaks and ranks, on one card.">
+        <Row title="How growing works" body="Growth, stages, blooms, streaks and ranks, on one card.">
           <Button size="sm" variant="secondary" onClick={openGrowthGuide}>
             Open
           </Button>

@@ -267,6 +267,8 @@ export interface TreeOpts {
   /** 0–4: 3 = blossoms, 4 = full spirit bloom. */
   glow?: number;
   withered?: boolean;
+  /** A day off: no tree, a patch of moss and wildflowers resting in its place. */
+  fallow?: boolean;
   seed?: number;
   /** Continuous growth 0–4 (overrides stage for drawing). */
   growth?: number;
@@ -647,6 +649,47 @@ function blossoms(b: Buf, isLeaf: (x: number, y: number) => boolean, rand: () =>
   }
 }
 
+/**
+ * A rest day's plot: a low cushion of moss, lit from the upper left, with a
+ * few wildflowers and now and then a mushroom. Nothing died here; the ground
+ * is just resting.
+ */
+function fallowPatch(b: Buf, rnd: () => number) {
+  const cx = AX - 0.5;
+  const cy = AY - 2;
+  const rx = 7 + rnd() * 2;
+  const ry = 3 + rnd();
+  for (let y = Math.floor(cy - ry - 1); y <= Math.ceil(cy + ry); y++)
+    for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+      const dx = (x + 0.5 - cx) / rx;
+      const dy = (y + 0.5 - cy) / ry;
+      const d = dx * dx + dy * dy;
+      if (d > 1) continue;
+      const light = -0.6 * dx - 0.8 * dy;
+      let c: number = light > 0.45 ? C.LIME : light > -0.15 ? C.LIMED : C.TEAL;
+      if (d > 0.82 && dy > 0) c = C.TEAL;
+      if (c === C.LIMED && hash2(x, y, 41) < 0.18) c = C.LIME;
+      b.set(x, y, c);
+    }
+  const flowers = 3 + Math.floor(rnd() * 3);
+  for (let k = 0; k < flowers; k++) {
+    const fx = Math.round(cx - rx + 2 + rnd() * (rx * 2 - 4));
+    const fy = Math.round(cy - ry * 0.4 + rnd() * ry * 0.8);
+    b.set(fx, fy, C.LIMED);
+    b.set(fx, fy - 1, k % 3 === 0 ? C.COBL : C.WHITE);
+    if (k % 2 === 0) b.set(fx + 1, fy - 1, k % 3 === 0 ? C.COB : C.PAPER);
+  }
+  if (rnd() < 0.35) {
+    const mx = Math.round(cx + rx * 0.45);
+    const my = Math.round(cy - 1);
+    b.set(mx, my, C.PAPER2);
+    b.set(mx - 1, my - 1, C.COB);
+    b.set(mx, my - 1, C.COB);
+    b.set(mx + 1, my - 1, C.COBD);
+    b.set(mx, my - 2, C.COBL);
+  }
+}
+
 /** Growth values are drawn in 1/16 steps — fine enough to feel continuous, few enough to cache. */
 export const GROWTH_STEPS = 16;
 export const quantizeGrowth = (g: number) => Math.round(Math.max(0, Math.min(4, g)) * GROWTH_STEPS) / GROWTH_STEPS;
@@ -661,7 +704,9 @@ export function drawTree(o: TreeOpts): Buf {
   const glow = o.glow ?? 0;
   const seedN = (o.seed ?? 7) * 131 + SPECIES.indexOf(o.species) * 7;
 
-  if (o.withered) {
+  if (o.fallow) {
+    fallowPatch(b, mulberry32(seedN + 91));
+  } else if (o.withered) {
     dead(b, Math.max(1, stage), mulberry32(seedN + stage * 17));
   } else if (g < TREE_FROM) {
     seedling(b, g, glow);

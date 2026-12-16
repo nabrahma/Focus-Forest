@@ -68,7 +68,7 @@ export default function DayModal({ day, onClose }: { day: CardDay | null; onClos
               </div>
             ) : sessions.length === 0 ? (
               <p className="text-[15px] text-ink-muted">
-                {grown ? 'Session details are not available for this day.' : isToday ? 'Start a session on the Focus tab and a seed goes in the ground.' : 'The tree wilted. The forest never lies.'}
+                {grown ? 'Session details are not available for this day.' : isToday ? 'Start a session on the Focus tab and a seed goes in the ground.' : 'A rest day. The ground grew moss and wildflowers instead.'}
               </p>
             ) : (
               <ul className="border-[3px] border-ink divide-y-2 divide-ink bg-white/60">

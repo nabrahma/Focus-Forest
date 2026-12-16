@@ -41,6 +41,9 @@ export function useStory(focusing = false) {
   const finishTutorial = useCallback(() => markTutorialDone(userId), [userId]);
 
   const yesterday = trees?.find(t => t.date === addDays(todayStr(), -1));
+  // days since the last day with focus, before today
+  const lastGrown = (trees ?? []).filter(t => t.totalSessions > 0 && t.date < todayStr()).reduce((m, t) => (t.date > m ? t.date : m), '');
+  const daysAway = lastGrown ? Math.max(0, Math.round((Date.parse(todayStr()) - Date.parse(lastGrown)) / 86400000) - 1) : 0;
   const line = mioLine(
     {
       hour: new Date().getHours(),
@@ -48,6 +51,7 @@ export function useStory(focusing = false) {
       todayStage: today?.stage ?? 0,
       streak: streak?.currentStreak ?? 0,
       wiltedYesterday: !!yesterday?.isBare,
+      daysAway,
       focusing,
       stirring: !!pending && chapterWakes(pending.n),
     },

@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { sfxComplete } from '../../lib/sfx';
+import { Bell } from 'lucide-react';
+import { alertsSupported, askForAlerts } from '../../lib/presence';
 import { Button, Chip, Modal, StageBar } from '../ui';
 import PixelTree from '../pixel/PixelTree';
 import PixelIcon from '../pixel/PixelIcon';
@@ -25,9 +26,7 @@ export default function ResultModal() {
   const phase = useSessionStore(s => s.phase);
   const completedInSet = useSessionStore(s => s.completedInSet);
   const userId = useAuthStore(s => s.user?.id ?? 'guest');
-  useEffect(() => {
-    if (result) sfxComplete();
-  }, [result]);
+  const [alerts, setAlerts] = useState(() => (alertsSupported() ? Notification.permission : 'denied'));
 
   if (!result) return <Modal open={false}>{null}</Modal>;
 
@@ -50,7 +49,7 @@ export default function ResultModal() {
     ? 'Daily goal met. Everything else today makes it glow brighter.'
     : after.stage < 4
     ? `${(after.stage + 1 - after.stageProgress).toFixed(1)} more growth to reach ${stageName(after.stage + 1)}.`
-    : 'Keep going — golden sessions make it shine.';
+    : 'Keep going: every finished task makes it bloom.';
 
   return (
     <Modal open onClose={dismissResult} icon={treeDone ? 'forest' : 'sprout'} width={480} eyebrow={treeDone ? 'Tree complete' : `Session ${completedInSet || 4} of 4`} title={headline}>
@@ -76,7 +75,7 @@ export default function ResultModal() {
                 <Sprite buf={drawNavIcon('leaf')} scale={1} className="-my-1 mr-1" />+{leaves} leaves
               </Chip>
             )}
-            {golden && <Chip tone="cobalt">1.5× bloom</Chip>}
+            {golden && <Chip tone="cobalt">Task done · bloom</Chip>}
           </div>
           <p className="text-[16px] text-ink-soft">{sub}</p>
 
@@ -90,7 +89,7 @@ export default function ResultModal() {
             </div>
             <StageBar value={after.stageProgress} />
             <button type="button" onClick={openGrowthGuide} className="ff-link !text-[13px] mt-2">
-              How growth points work ?
+              How growing works ?
             </button>
           </div>
 
@@ -104,6 +103,16 @@ export default function ResultModal() {
               <PixelIcon name="flame" scale={2} className="text-lime" />
               <span className="text-[20px]">{streak}-day streak</span>
             </motion.div>
+          )}
+
+          {alerts === 'default' && (
+            <button
+              type="button"
+              onClick={() => void askForAlerts().then(ok => setAlerts(ok ? 'granted' : 'denied'))}
+              className="mt-5 w-full flex items-center justify-center gap-2 border-2 border-dashed border-ink px-3 py-2 text-[14px] hover:bg-lime-light"
+            >
+              <Bell size={15} /> Chime and notify me when a session or break ends
+            </button>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-6">

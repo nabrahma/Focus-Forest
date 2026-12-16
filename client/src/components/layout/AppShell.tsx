@@ -6,7 +6,7 @@ import { useAuthStore } from '../../stores/authStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useCountdown } from '../../hooks/useCountdown';
 import { useMyIsland, useTreeToday } from '../../hooks/useForestData';
-import { POINTS_PER_TREE, formatClock } from '../../lib/forest';
+import { POINTS_PER_TREE, formatClock, stageName } from '../../lib/forest';
 import { CATALOG } from '../../../../src/shared/island';
 import { Avatar, Meter, cx } from '../ui';
 import Sprite from '../pixel/Sprite';
@@ -129,7 +129,7 @@ function StatusBar() {
   return (
     <footer className="hidden md:block fixed bottom-0 inset-x-0 z-30 bg-lime border-t-[3px] border-ink">
       <div className="mx-auto max-w-[1400px] h-9 px-5 flex items-center gap-4 text-[15px]">
-        <span className="whitespace-nowrap">Today’s tree loading…</span>
+        <span className="whitespace-nowrap">Today’s tree · {stageName(Math.min(4, Math.floor(today?.stageProgress ?? today?.stage ?? 0)))}</span>
         <Meter value={progress} segments={10} className="!p-[2px] !border-2 [&>span]:!h-2.5 [&>span]:!w-3" label="Today's growth" />
         <span className="ff-num text-cobalt">{Math.round(progress * 100)}%</span>
         <NowPlaying className="text-ink-soft max-w-[320px]" />

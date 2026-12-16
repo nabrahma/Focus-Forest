@@ -56,7 +56,7 @@ export default function SquadPage() {
         navigate('/ranks?tab=squads', { replace: true });
       } else toast.success('Member removed.');
     },
-    onError: () => toast.error('That didn’t work. Try again.'),
+    onError: () => toast.error(confirm?.kind === 'leave' ? 'Couldn’t leave the squad. Try again.' : confirm?.kind === 'delete' ? 'Couldn’t delete the squad. Try again.' : 'Couldn’t remove that member. Try again.'),
   });
 
   if (isError) {

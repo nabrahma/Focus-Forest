@@ -129,7 +129,7 @@ function Podium({ top }: { top: LeaderboardEntry[] }) {
             <PixelTree stage={4} glow={place === 1 ? 4 : place === 2 ? 3 : 0} species={place === 2 ? 'pine' : 'oak'} scale={place === 1 ? 2 : 1} animated={place === 1} />
             <Avatar name={e.name} url={e.avatarUrl} size={place === 1 ? 44 : 36} ring={e.isCurrentUser} />
             <div className="text-[16px] sm:text-[19px] mt-2 truncate max-w-full">{e.isCurrentUser ? 'You' : e.name}</div>
-            <div className="font-mono text-[11px] text-ink-muted">{e.totalTrees} trees</div>
+            <div className="font-mono text-[11px] text-ink-muted">{e.totalTrees} full trees</div>
             <div className={cx('w-full mt-2 border-[3px] border-b-0 border-ink flex items-start justify-center pt-2', tone, h)}>
               <span className={cx('ff-num text-[30px]', label)}>{place}</span>
             </div>

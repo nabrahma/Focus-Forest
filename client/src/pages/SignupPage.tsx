@@ -77,7 +77,7 @@ export default function SignupPage() {
           ? 'Too many sign-ups from this network. Try again in a bit.'
           : !err?.response
           ? 'Can’t reach FocusForest. Check your connection.'
-          : 'Something went wrong. Please try again.'
+          : 'We couldn’t create your account. Check your connection and try again.'
       );
     }
   };

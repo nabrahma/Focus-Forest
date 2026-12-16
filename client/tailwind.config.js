@@ -27,6 +27,8 @@ export default {
         lime: {
           DEFAULT: '#84EE3E',
           deep: '#36B537',
+          // lime as text on paper: the fill colour is only 2.3:1, this is 5:1
+          ink: '#1E7A24',
           light: '#D7FBA3',
           teal: '#11795C',
         },

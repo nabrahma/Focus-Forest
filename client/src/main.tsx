@@ -7,6 +7,9 @@ import { queryClient } from './lib/queryClient';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import App from './App';
 import './index.css';
+import { applyReadable } from './lib/readable';
+
+applyReadable();
 import { registerServiceWorker } from './lib/pwa';
 
 registerServiceWorker();

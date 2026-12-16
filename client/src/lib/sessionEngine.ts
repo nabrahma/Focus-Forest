@@ -7,6 +7,7 @@ import { getDurations, SESSIONS_PER_SET } from './forest';
 import type { DailyTree, StreakData } from '../types';
 import { useAuthStore } from '../stores/authStore';
 import { noteFocusSession } from '../story/save';
+import { awayAllowance, ring } from './presence';
 
 /**
  * Session engine — every transition in the focus loop lives here so the
@@ -46,7 +47,7 @@ export async function beginFocus(taskText: string | null) {
   const { focus } = getDurations({ variant: s.variant, customFocus: s.customFocus, customBreak: s.customBreak });
   const task = taskText?.trim() || null;
 
-  patch({ phase: 'starting', taskText: task, focusMinutes: focus, witheredAt: null });
+  patch({ phase: 'starting', taskText: task, focusMinutes: focus, witheredAt: null, hiddenMs: 0, hiddenSince: null });
   try {
     const res = await sessionApi.start({
       variant: s.variant,
@@ -70,6 +71,18 @@ export function onPhaseEnd() {
   const s = store();
 
   if (s.phase === 'focus') {
+    // Deep Focus judges the whole block at its end: total time away, counted
+    // up to the deadline, against the allowance.
+    if (s.strictMode) {
+      const end = Math.min(Date.now(), s.deadline ?? Date.now());
+      const away = s.hiddenMs + (s.hiddenSince ? Math.max(0, end - s.hiddenSince) : 0);
+      if (away > awayAllowance(s.phaseSeconds)) {
+        void abandonSession('withered');
+        return;
+      }
+    }
+    patch({ hiddenSince: null });
+    void ring('Session complete 🌱', s.taskText ? `Did you finish “${s.taskText}”?` : 'Your tree grew. Time for a break.');
     // PRD 3.3 — ask Done / Carry Forward when a task was set. A session with
     // no task is still a real session worth 1.0×, so it's logged right away.
     if (s.taskText) {
@@ -82,12 +95,16 @@ export function onPhaseEnd() {
 
   if (s.phase === 'break' || s.phase === 'longBreak') {
     const late = s.deadline !== null && Date.now() - s.deadline > STALE_BREAK_MS;
-    if (s.phase === 'longBreak' || late) {
-      // End of a set — or the user wasn't around when the break ended.
+    if (!late) void ring('Break’s over', s.autoNext && s.phase === 'break' ? 'The next session is starting.' : 'Start the next one when you’re ready.');
+    if (s.phase === 'longBreak' || late || !s.autoNext) {
+      // End of a set, the user wasn't around, or they start the next one
+      // themselves (the default): nothing begins without them.
       patch({ ...idle(), completedInSet: s.phase === 'longBreak' ? 0 : s.completedInSet });
       if (s.phase === 'longBreak') toast.success('Set complete. Start another whenever you are ready.');
+      else if (!late) toast('Break’s over. Start the next one when you’re ready.', { icon: '🌱' });
       return;
     }
+    toast('Next session started', { icon: '🌱' });
     void beginFocus(s.carryForwardTask);
   }
 }
@@ -198,6 +215,12 @@ export function endSet() {
   patch({ ...idle(), completedInSet: 0 });
 }
 
+/** Close the result. The break's clock starts now, so reading it never eats into rest. */
 export function dismissResult() {
+  const s = store();
+  if ((s.phase === 'break' || s.phase === 'longBreak') && s.lastResult) {
+    patch({ lastResult: null, deadline: Date.now() + s.phaseSeconds * 1000 });
+    return;
+  }
   patch({ lastResult: null });
 }
