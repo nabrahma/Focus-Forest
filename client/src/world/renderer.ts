@@ -89,7 +89,7 @@ interface Mio {
   aim: { x: number; y: number } | null;
 }
 
-/** A sleeping (or waking) island in the sky around yours. */
+/** A dead (or waking) island in the sky around yours. */
 interface Islet {
   spec: IsletSpec;
   life: number;
@@ -511,8 +511,8 @@ export class WorldRenderer {
       this.isletsKey = '';
       return;
     }
-    const days = w.sky;
-    const key = [w.id, w.seed, days, this.W, this.H, home.x, home.y, home.z, JSON.stringify(this.inset), JSON.stringify(this.avoid)].join('|');
+    const read = w.sky;
+    const key = [w.id, w.seed, read, this.W, this.H, home.x, home.y, home.z, JSON.stringify(this.inset), JSON.stringify(this.avoid)].join('|');
     if (key === this.isletsKey) return;
     this.isletsKey = key;
     this.dirty = true;
@@ -537,7 +537,7 @@ export class WorldRenderer {
     // a session's view is close up and calm: only small and distant ones
     const specs = w.id === 'grove' ? ISLETS.filter(s => s.tier !== 'near' && (s.tier !== 'mid' || s.r < 1)) : ISLETS;
     specs.forEach((spec, n) => {
-      const life = lifeOf(spec, days);
+      const life = lifeOf(spec, read);
       // sized as it will be when whole, so it wakes exactly where it slept
       const { w: bw, h } = isletSize(spec);
       const hw = bw / 2;
@@ -631,7 +631,7 @@ export class WorldRenderer {
       const [tx, ty] = this.shift(sway, tx0, ty0);
       const ph = s.spec.seed;
       const bob = this.still ? 0 : Math.round((Math.sin(t * 0.45 + ph) * (1 + s.life)) / shrink);
-      // asleep, it sits low in its cloud; awake, it has lifted clear
+      // dead, it sits low in its cloud; awake, it has lifted clear
       const sink = Math.round(((1 - s.life) * 8) / shrink);
       const cx = s.x + (this.cam.x - home.x) * lag;
       const by = s.y + (this.cam.y - home.y) * lag;

@@ -79,7 +79,7 @@ export interface World {
   seed: number;
   /** Extra rock hanging under the middle, for small islands (px). */
   hang?: number;
-  /** Days the keeper has grown: how many of the sleeping islands around are awake. */
+  /** Chapters of the story read: which of the dead islands around have woken (see islets). */
   sky?: number;
 }
 

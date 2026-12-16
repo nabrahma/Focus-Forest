@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { useMyIsland, useStreak, useTreeCalendar, useTreeToday } from '../hooks/useForestData';
 import type { IslandLayout } from '../types';
 import { useAuthStore } from '../stores/authStore';
@@ -6,6 +6,18 @@ import { useSessionStore } from '../stores/sessionStore';
 import { todayStr } from '../lib/forest';
 import { type DayInput, type Progress, buildWorld } from './world';
 import { useDevSky } from '../dev/devSky';
+import { STORY_EVENT, loadSave } from '../story/save';
+
+/** How many chapters of the story this keeper has read (it wakes the islands around). */
+function useChaptersRead(userId: string) {
+  return useSyncExternalStore(
+    f => {
+      window.addEventListener(STORY_EVENT, f);
+      return () => window.removeEventListener(STORY_EVENT, f);
+    },
+    () => loadSave(userId).seen.length
+  );
+}
 
 /**
  * The user's island, built from their whole tree history and their saved
@@ -32,8 +44,9 @@ export function useIsland(live?: { stage: number; glow?: number } | null, layout
     [trees, streak]
   );
 
-  /** Days grown, as the islands around see it (see world/islets). */
-  const sky = useDevSky() ?? progress.grownDays;
+  /** The story so far, as the islands around see it (see world/islets). */
+  const read = useChaptersRead(userId);
+  const sky = useDevSky() ?? read;
 
   const liveStage = live ? Math.min(4, Math.floor(live.stage)) : null;
   const liveGlow = live?.glow;

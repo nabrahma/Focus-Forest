@@ -1,11 +1,12 @@
 /**
  * The other islands of Amagi, drifting around yours.
  *
- * They never vanished: when their forests went unattended they fell asleep,
- * went grey and sank into the cloud. Every day you grow pulls on their roots
- * too. One by one they wake: grass creeps back over the stone, the bare trees
- * leaf out, and the island lifts clear of its cloud. So the sky around your
- * island is the long view of your progress, and it is never empty.
+ * The story says yours is the last one alive, so the sky keeps to it: every
+ * other island is dead grey stone, cracked, its trees bare, half sunk in
+ * cloud. Only the story wakes one, and only when a chapter says so: grass on
+ * the first in Grandma's journal (chapter 2), the light that answers yours
+ * (7), "the islands are rising" (8), the green ones Mio counts (9). A few
+ * green islands at the very end; the rest wait for chapters still to come.
  *
  * Scenery only: nothing here can be tapped. Each islet is a small World painted
  * by the same code as yours, so stone, grass and light always match.
@@ -38,9 +39,11 @@ export const TIERS: Record<Tier, {
 export interface IsletSpec {
   id: string;
   tier: Tier;
-  /** Days grown when it starts to wake, and how many more until it is whole. */
-  wakes: number;
-  over: number;
+  /**
+   * How it wakes, chapter by chapter: [chapter number read, how awake (0…1)].
+   * None: it stays dead for now.
+   */
+  wake?: [number, number][];
   /** Radius in tiles. */
   r: number;
   seed: number;
@@ -56,24 +59,33 @@ const wood = (n: number, from = 0) => Array.from({ length: n }, (_, k) => WOOD[(
 
 /**
  * Placed in this order, so what matters most finds room first on a small
- * screen. The waking days line up with the story (the journal at 3, the
- * answering light at 20, "the islands are rising" at 30).
+ * screen. Chapters: 2 Grandma's journal, 4 Sora's reflection, 5 the gate in
+ * the clouds, 6 what the Quiet took, 7 someone answers, 8 a paper crane,
+ * 9 toward the next island.
  */
 export const ISLETS: IsletSpec[] = [
-  { id: 'keeper', tier: 'near', wakes: 28, over: 25, r: 4, seed: 41, trees: wood(10, 5), props: [['cabin', 0, 0], ['sign', 2, 1]] },
-  { id: 'pool', tier: 'near', wakes: 38, over: 30, r: 3.5, seed: 79, trees: ['palm', 'oak', 'palm', 'palm', 'birch', 'palm', 'oak', 'palm'], pond: [[0, 0], [1, 0], [0, 1], [1, 1]] },
-  { id: 'old', tier: 'near', wakes: 70, over: 40, r: 4.3, seed: 131, trees: wood(11), props: [['well', 0, 0]] },
-  { id: 'first', tier: 'mid', wakes: 2, over: 10, r: 1.6, seed: 11, trees: ['oak', 'pine', 'oak'] },
-  { id: 'lamp', tier: 'mid', wakes: 18, over: 12, r: 1.9, seed: 23, trees: ['birch', 'oak', 'pine', 'birch'], props: [['lantern', 0, 0]], signal: true },
-  { id: 'gate', tier: 'mid', wakes: 11, over: 16, r: 1.5, seed: 53, trees: ['maple', 'maple', 'birch'], props: [['gate', 0, 0]] },
-  { id: 'crumb-a', tier: 'mid', wakes: 24, over: 10, r: 0.5, seed: 61, trees: ['oak'] },
-  { id: 'crumb-b', tier: 'mid', wakes: 45, over: 12, r: 0.9, seed: 83, trees: ['pine', 'birch'] },
-  { id: 'pines', tier: 'far', wakes: 6, over: 14, r: 2.2, seed: 37, trees: ['pine', 'pine', 'pine', 'pine', 'pine'] },
-  { id: 'ridge', tier: 'far', wakes: 33, over: 20, r: 3, seed: 97, trees: wood(7, 2) },
-  { id: 'shelf', tier: 'far', wakes: 55, over: 25, r: 2, seed: 103, trees: wood(4, 4) },
-  { id: 'crown', tier: 'far', wakes: 90, over: 30, r: 2.7, seed: 113, trees: wood(6, 1) },
-  ...([[15, 2.4], [26, 3.4], [42, 1.8], [64, 3], [85, 2.2], [120, 3.6], [160, 2], [210, 2.8], [280, 3.2], [364, 2.4]] as const).map(
-    ([wakes, r], k): IsletSpec => ({ id: `speck-${k}`, tier: 'speck', wakes, over: 20, r, seed: 211 + k * 17, trees: wood(3 + (k % 4), k) })
+  // a cabin like Mio's: when Sora's cranes come drier, someone is home there
+  { id: 'keeper', tier: 'near', wake: [[9, 0.375]], r: 4, seed: 41, trees: wood(10, 5), props: [['cabin', 0, 0], ['sign', 2, 1]] },
+  { id: 'pool', tier: 'near', wake: [[8, 0.25]], r: 3.5, seed: 79, trees: ['palm', 'oak', 'palm', 'palm', 'birch', 'palm', 'oak', 'palm'], pond: [[0, 0], [1, 0], [0, 1], [1, 1]] },
+  { id: 'old', tier: 'near', r: 4.3, seed: 131, trees: wood(11), props: [['well', 0, 0]] },
+  // "That grey island… is that grass?"
+  { id: 'first', tier: 'mid', wake: [[2, 0.25], [4, 0.5], [6, 0.75], [8, 1]], r: 1.6, seed: 11, trees: ['oak', 'pine', 'oak'] },
+  // "Far off in the clouds, very faint, another light blinks back."
+  { id: 'lamp', tier: 'mid', wake: [[7, 0.375], [8, 0.625], [9, 1]], r: 1.9, seed: 23, trees: ['birch', 'oak', 'pine', 'birch'], props: [['lantern', 0, 0]], signal: true },
+  // "when the wind blows through the drawing, I swear I hear voices"
+  { id: 'gate', tier: 'mid', wake: [[5, 0.125], [9, 0.5]], r: 1.5, seed: 53, trees: ['maple', 'maple', 'birch'], props: [['gate', 0, 0]] },
+  { id: 'crumb-a', tier: 'mid', r: 0.5, seed: 61, trees: ['oak'] },
+  { id: 'crumb-b', tier: 'mid', r: 0.9, seed: 83, trees: ['pine', 'birch'] },
+  // "the islands are rising again"
+  { id: 'pines', tier: 'far', wake: [[8, 0.5], [9, 1]], r: 2.2, seed: 37, trees: ['pine', 'pine', 'pine', 'pine', 'pine'] },
+  { id: 'ridge', tier: 'far', r: 3, seed: 97, trees: wood(7, 2) },
+  { id: 'shelf', tier: 'far', r: 2, seed: 103, trees: wood(4, 4) },
+  { id: 'crown', tier: 'far', r: 2.7, seed: 113, trees: wood(6, 1) },
+  ...([2.4, 3.4, 1.8, 3, 2.2, 3.6, 2, 2.8, 3.2, 2.4] as const).map(
+    (r, k): IsletSpec => ({
+      id: `speck-${k}`, tier: 'speck', r, seed: 211 + k * 17, trees: wood(3 + (k % 4), k),
+      wake: k === 0 ? [[8, 0.5], [9, 1]] : k === 3 ? [[9, 0.5]] : undefined,
+    })
   ),
 ];
 
@@ -98,24 +110,31 @@ function shrink(b: Buf, k: number): Buf {
   return out;
 }
 
-/** Steps an islet wakes in; each is drawn once and cached. */
-export const LIFE_STEPS = 8;
-
-/** How awake an islet is after `days` grown days: 0 asleep … 1 whole, in steps. */
-export function lifeOf(s: IsletSpec, days: number) {
-  if (days <= s.wakes) return 0;
-  return Math.min(1, Math.max(1, Math.round(((days - s.wakes) / s.over) * LIFE_STEPS)) / LIFE_STEPS);
+/**
+ * How awake an islet is once `read` chapters have been read (the prologue is
+ * the first): 0 dead … 1 whole.
+ */
+export function lifeOf(s: IsletSpec, read: number) {
+  let life = 0;
+  for (const [n, l] of s.wake ?? []) if (read > n) life = Math.max(life, l);
+  return life;
 }
 
-/** Days until the next islet stirs, or null when all of them have. */
-export function daysToNextWake(days: number): number | null {
-  const next = ISLETS.filter(s => s.wakes >= days).sort((a, b) => a.wakes - b.wakes)[0];
-  return next ? next.wakes + 1 - days : null;
-}
+/** Whether reading chapter `n` wakes any island a little more. */
+export const chapterWakes = (n: number) => ISLETS.some(s => s.wake?.some(w => w[0] === n));
 
-/** Asleep, grass is bare stone and the cliffs lose the light. */
-const ASLEEP: Partial<Record<number, number>> = { [C.LIMEL]: C.PAPER2, [C.LIME]: C.PAPER2, [C.LIMED]: C.PAPER3, [C.TEAL]: C.PAPER3 };
+/** Dead, grass is ash-grey stone and the cliffs lose the light. */
+const ASLEEP: Partial<Record<number, number>> = { [C.LIMEL]: C.PAPER2, [C.LIME]: C.PAPER3, [C.LIMED]: C.PAPER3, [C.TEAL]: C.COBD };
 const DIM: Partial<Record<number, number>> = { [C.PAPER]: C.PAPER3, [C.PAPER2]: C.COBD, [C.PAPER3]: C.COBDD, [C.COBL]: C.COBD, [C.COB]: C.COBDD };
+/** What stands on a dead island goes grey too: no lit windows, no white stone. */
+const DEAD_THING: Partial<Record<number, number>> = {
+  [C.WHITE]: C.PAPER2, [C.PAPER]: C.PAPER2, [C.PAPER2]: C.PAPER3, [C.LIMEL]: C.PAPER2, [C.LIME]: C.PAPER3, [C.LIMED]: C.PAPER3, [C.TEAL]: C.COBD, [C.COBL]: C.COBD,
+};
+function deaden(b: Buf) {
+  const out = b.clone();
+  for (let k = 0; k < out.px.length; k++) out.px[k] = DEAD_THING[out.px[k]] ?? out.px[k];
+  return out;
+}
 
 export interface IsletArt {
   buf: Buf;
@@ -145,7 +164,7 @@ export function paintIslet(s: IsletSpec, life: number): IsletArt {
   return a;
 }
 
-/** Draw an islet at a given life (0 asleep … 1 whole). */
+/** Draw an islet at a given life (0 dead … 1 whole). */
 export function drawIslet(s: IsletSpec, life: number): IsletArt {
   const tiles = new Map<string, TileKind>();
   const R = Math.ceil(s.r) + 1;
@@ -185,8 +204,10 @@ export function drawIslet(s: IsletSpec, life: number): IsletArt {
 
   const world: World = { id: 'islet', plots, props, tiles, bounds: { x0: 0, y0: 0, x1: 0, y1: 0 }, seed: s.seed, hang: 8 + s.r * 9 };
   const g = paintGround(world);
-  // grass creeps back from the middle outwards, in ragged patches
+  // grass creeps back from the middle outwards, in ragged patches; the rock
+  // stays dark until the island is half awake
   const cover = life * 1.25;
+  const bare = new Uint8Array(g.buf.w * g.buf.h);
   for (let y = 0; y < g.buf.h; y++)
     for (let x = 0; x < g.buf.w; x++) {
       const c = g.buf.get(x, y);
@@ -194,13 +215,32 @@ export function drawIslet(s: IsletSpec, life: number): IsletArt {
       const wy = y + g.oy - 8;
       const far = Math.hypot(wx / 16, wy / 8) / (s.r * 1.5 + 1);
       const patch = hash2(wx >> 2, wy >> 1, s.seed) * 0.35 + far * 0.75;
-      if (patch < cover) continue;
-      const grey = ASLEEP[c] ?? (life === 0 ? DIM[c] : undefined);
-      if (grey !== undefined) g.buf.set(x, y, grey);
+      const dead = ASLEEP[c];
+      if (dead !== undefined) {
+        if (patch < cover) continue;
+        g.buf.set(x, y, dead);
+        bare[y * g.buf.w + x] = 1;
+      } else if (life < 0.5 && DIM[c] !== undefined) g.buf.set(x, y, DIM[c]!);
     }
+  // dead stone splits: short cracks wander across what is still bare
+  for (let n = 0, made = 0; n < 60 && made < s.r * 2.5; n++) {
+    let x = Math.floor(hash2(n, 1, s.seed + 9) * g.buf.w);
+    let y = Math.floor(hash2(n, 2, s.seed + 9) * g.buf.h);
+    if (!bare[y * g.buf.w + x]) continue;
+    made++;
+    const dx = hash2(n, 3, s.seed + 9) < 0.5 ? -1 : 1;
+    const len = 4 + Math.floor(hash2(n, 4, s.seed + 9) * 8);
+    for (let k = 0; k < len; k++) {
+      if (x < 0 || x >= g.buf.w || !bare[y * g.buf.w + x]) break;
+      g.buf.set(x, y, C.COBD);
+      // along the iso grid, two across for one down, with a kink now and then
+      x += dx;
+      if (k % 2 === 1) y += hash2(n, k, s.seed + 10) < 0.8 ? 1 : -1;
+    }
+  }
 
   const items = drawables(world).map(d => {
-    const sp = d.kind === 'tree' ? plotSprite(d.plot!) : propSprite(d.prop!);
+    const sp = d.kind === 'tree' ? plotSprite(d.plot!) : life < 0.5 ? deaden(propSprite(d.prop!)) : propSprite(d.prop!);
     return { sp, d, x: d.x - sp.ax - g.ox, y: d.y - sp.ay - g.oy };
   });
   // flatten, cropped to what is really drawn

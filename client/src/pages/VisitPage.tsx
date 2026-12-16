@@ -9,6 +9,7 @@ import { todayStr } from '../lib/forest';
 import { Avatar, Band, Skeleton, cx } from '../components/ui';
 import WorldView from '../world/WorldView';
 import { buildWorld } from '../world/world';
+import { chaptersReached } from '../story/story';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { Leaves } from '../components/island/BuildPanel';
 import { Stamp, Tape } from '../components/pixel/Decor';
@@ -32,7 +33,8 @@ export default function VisitPage() {
     const w = buildWorld(days, last, { grownDays: days.length, bestStreak: data.bestStreak }, data.owner.id, data.layout);
     // "today" is the owner's marker, not a visitor's
     for (const p of w.plots) p.today = false;
-    w.sky = days.filter(d => d.sessions > 0).length;
+    // their sky as far as their story has likely got
+    w.sky = chaptersReached({ grownDays: days.filter(d => d.sessions > 0).length, bestStreak: data.bestStreak });
     return w;
   }, [data]);
 

@@ -100,7 +100,7 @@ export default function DevPanel() {
                 <FastForward size={14} /> Finish timer now
               </button>
               <button onClick={() => void nextDevSky()} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start !shadow-none">
-                <CloudSun size={14} /> {sky === null ? 'Preview sky: day 0 → 60' : `Sky as on day ${sky} · next`}
+                <CloudSun size={14} /> {sky === null ? 'Preview sky: story start → end' : `Sky after chapter ${sky - 1} · next`}
               </button>
               <button onClick={reset} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start !shadow-none">
                 <RotateCcw size={14} /> Reset demo (data + story)

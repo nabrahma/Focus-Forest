@@ -3,13 +3,14 @@
  *
  * Amagi was a sky archipelago held aloft by the roots of its forests. When
  * people stopped tending them — the Long Quiet — the forests thinned and the
- * islands fell asleep, one by one: grey, bare, sunk in the cloud. They are still
- * out there. Mio's is the last one awake.
+ * islands died, one by one: grey, bare, sunk in the cloud. They are still
+ * out there. Mio's is the last one alive.
  * Trees here only grow from someone's focused time, and she can't give it to
  * herself. You can. Every session is rain for the roots.
  *
- * The sky: roots reach further than one island. Every day grown stirs the
- * others, and they wake around you one at a time (see world/islets).
+ * The sky: the dead islands drift around yours, and only the story brings one
+ * back: "roots talk to roots, even through cloud". Each one wakes when a
+ * chapter says it does, never sooner (see world/islets).
  *
  * Building: every tree drops leaves, and the island trades leaves for
  * lanterns, ponds, gates and more. Mio and the keeper rebuild it together,
@@ -50,7 +51,7 @@ export const CHAPTERS: Chapter[] = [
       { who: 'narrator', text: 'Above the clouds there were once a hundred floating islands. Their forests held them up.' },
       { who: 'narrator', text: 'Then people stopped paying attention to them. The forests thinned, and one by one the islands went grey and sank into the white.' },
       { who: 'mio', face: 'surprised', text: '…Hello? Someone’s there. I can feel you, like warmth coming up through the ground.' },
-      { who: 'mio', face: 'calm', text: 'I’m Mio. This is the last island awake. Those grey ones out there are only sleeping… and trees here don’t drink water.' },
+      { who: 'mio', face: 'calm', text: 'I’m Mio. This is the last island still alive. All those grey ones out there… they died a long time ago. And trees here don’t drink water.' },
       { who: 'journal', text: '“Trees on Amagi drink attention. Time given fully, without looking away.”' },
       { who: 'mio', face: 'determined', text: 'I can never sit still long enough for them. But you can. Focus with me for five seconds, and watch.' },
     ],
@@ -192,6 +193,16 @@ export function chapterUnlocked(c: Chapter, p: StoryProgress) {
   return (c.need.grownDays ?? 0) <= p.grownDays && (c.need.bestStreak ?? 0) <= p.bestStreak;
 }
 
+/**
+ * How far someone's story has likely got, from their progress alone (for
+ * islands we visit, whose save is on their own device): chapters in a row
+ * whose goal they have met.
+ */
+export function chaptersReached(p: StoryProgress) {
+  const k = CHAPTERS.findIndex(c => !chapterUnlocked(c, p));
+  return k < 0 ? CHAPTERS.length : k;
+}
+
 // The save (seen chapters, tutorial, the focus gate) lives in ./save so the
 // session engine can open the gate without loading the whole script.
 export { STORY_EVENT, loadSave, markSeen, markTutorialDone, noteFocusSession, type StorySave } from './save';
@@ -219,8 +230,8 @@ export interface MoodInput {
   streak: number;
   wiltedYesterday: boolean;
   focusing: boolean;
-  /** Days until the next sleeping island stirs; null once all have. */
-  wakeIn: number | null;
+  /** The next chapter will wake one of the grey islands a little. */
+  stirring: boolean;
 }
 
 /** One line of small talk for the HUD, picked from the day's state. */
@@ -252,11 +263,11 @@ export function mioLine(m: MoodInput, salt = 0): Line {
       { who: 'mio', face: 'calm', text: 'The fireflies are out. One short session before bed? I’ll stay up with you.' },
       { who: 'mio', face: 'calm', text: 'It’s late. Even a small session counts — the roots don’t mind the dark.' },
     ]);
-  if (m.wakeIn !== null && m.wakeIn <= 3 && salt % 2 === 0)
+  if (m.stirring && salt % 2 === 0)
     return {
       who: 'mio',
       face: 'surprised',
-      text: m.wakeIn <= 1 ? 'One of the grey islands is trembling. I think today’s tree could wake it!' : `One of the grey islands creaked last night. ${m.wakeIn} more days and I think it’ll wake.`,
+      text: 'One of the grey islands creaked last night, like something turning over in its sleep. Keep going. I think it hears us.',
     };
   if (m.hour < 12)
     return pick([

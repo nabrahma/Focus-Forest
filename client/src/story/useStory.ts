@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStreak, useTreeCalendar, useTreeToday } from '../hooks/useForestData';
 import { useAuthStore } from '../stores/authStore';
 import { addDays, todayStr } from '../lib/forest';
-import { daysToNextWake } from '../world/islets';
+import { chapterWakes } from '../world/islets';
 import { CHAPTERS, type Chapter, STORY_EVENT, chapterState, loadSave, markSeen, markTutorialDone, mioLine } from './story';
 
 /**
@@ -49,7 +49,7 @@ export function useStory(focusing = false) {
       streak: streak?.currentStreak ?? 0,
       wiltedYesterday: !!yesterday?.isBare,
       focusing,
-      wakeIn: daysToNextWake(progress.grownDays),
+      stirring: !!pending && chapterWakes(pending.n),
     },
     tick
   );

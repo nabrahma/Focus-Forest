@@ -107,7 +107,7 @@ export default function GrowthGuide({ open, onClose }: { open: boolean; onClose:
             The global board counts your full trees. Squads add up everyone's.
           </Fact>
           <Fact icon="forest" title="Island">
-            Your score: trees, species variety and all you build. The grey islands around you are asleep; each day you grow helps wake them.
+            Your score: trees, species variety and all you build. The grey islands around you are dead; as Mio’s story goes on, some of them come back.
           </Fact>
         </div>
       </div>
