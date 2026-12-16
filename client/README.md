@@ -1,238 +1,47 @@
-# FocusForest Frontend
+# FocusForest client
 
-A beautiful, gamified Pomodoro timer application that helps you stay focused and grow your virtual forest.
+The React app for FocusForest. For what the app is, how it plays and how to run the whole thing, see the [main README](../README.md).
 
-## Features
+## Commands
 
-- 🍅 **Multiple Timer Variants**: Sprint (15min), Classic (25min), Deep Work (50min), Flow (90min)
-- 🌳 **Tree Growth System**: Watch your trees grow as you complete focus sessions
-- 📊 **Progress Tracking**: Calendar heatmap, stats dashboard, and session history
-- 👥 **Groups**: Create or join groups to stay accountable with friends
-- 🏆 **Leaderboard**: Compete with others and track your ranking
-- 🔥 **Streak Tracking**: Maintain your daily focus streak
-- 📱 **Responsive Design**: Works perfectly on desktop and mobile
+Run these from this folder, or from the repository root with `--prefix client`.
 
-## Tech Stack
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Vite dev server on <http://localhost:5173>. `/api` is proxied to the API on port 3000. |
+| `npm run build` | Typecheck, then a production build in `dist/` |
+| `npm run preview` | Serve the production build |
+| `npm run typecheck` | TypeScript only |
+| `npm test` | Mio's pathfinding tests (`tests/walk.test.mjs`) |
 
-- **React 18** - UI library
-- **TypeScript** - Type safety
-- **Vite** - Build tool and dev server
-- **React Router** - Client-side routing
-- **React Query** - Data fetching and caching
-- **Zustand** - State management
-- **Axios** - HTTP client
-- **Framer Motion** - Animations
+You don't need the API to work on the client: on the login page choose **Enter dev mode**. A mock backend in the browser (`src/dev/mockBackend.ts`) answers every request with sample data.
 
-## Prerequisites
+## Where things are
 
-- Node.js 16+ and npm
-- Backend API running at `https://focusforest-backend.onrender.com`
+| Folder | What's in it |
+| --- | --- |
+| `src/pages/` | One file per screen: Focus, Forest, Ranks, Me, Visit, Squad, Login, Signup |
+| `src/world/` | The isometric canvas renderer and all the pixel art, drawn in code. Also the island builder (`world.ts`), the dead islands in the sky (`islets.ts`), Mio's pathfinding (`walk.ts`), cards, icons and the logo. |
+| `src/story/` | Mio's chapters, her small talk and the story save |
+| `src/components/` | Panels, modals, the session engine, the build shop and the pixel UI pieces (`pixel/`) |
+| `src/lib/lofi.ts` | Amagi FM, the lofi radio synthesised with Web Audio |
+| `src/dev/` | Dev mode: the mock backend and the sky preview |
+| `public/` | PWA manifest, icons and service worker |
+| `tools/pixel/` | Node scripts that render sprite sheets, for checking the art |
 
-## Getting Started
+## Environment
 
-### Installation
+The client works with no variables at all, because it calls `/api/v1` on its own origin. The optional ones:
 
-```bash
-# Clone the repository
-git clone <repository-url>
-cd focusforest-frontend
+| Variable | What it's for |
+| --- | --- |
+| `VITE_API_BASE_URL` | Use an API on another origin |
+| `VITE_ENABLE_DEV_MODE=true` | Allow dev mode in a production build |
 
-# Install dependencies
-npm install
-```
+## Deploying
 
-### Development
+`vercel.json` rewrites `/api/*` to the Render API and everything else to `index.html`.
 
-```bash
-# Start development server
-npm run dev
-```
+## Art
 
-The app will be available at `http://localhost:5173`
-
-**Development Mode:**
-- Uses Vite proxy for API calls
-- API requests go to `/api/v1` and are proxied to the backend
-- Hot module replacement enabled
-- Cookies work correctly with localhost
-
-### Building for Production
-
-```bash
-# Create production build
-npm run build
-```
-
-The optimized build will be in the `dist/` directory.
-
-### Preview Production Build
-
-```bash
-# Preview the production build locally
-npm run preview
-```
-
-## Environment Configuration
-
-### Development (`.env.development`)
-```
-VITE_API_BASE_URL=/api/v1
-```
-
-### Production (`.env.production`)
-```
-VITE_API_BASE_URL=https://focusforest-backend.onrender.com/api/v1
-```
-
-## Project Structure
-
-```
-focusforest-frontend/
-├── src/
-│   ├── api/              # API client and endpoints
-│   ├── components/       # Reusable components
-│   ├── hooks/            # Custom React hooks
-│   ├── lib/              # Utilities and helpers
-│   ├── pages/            # Page components
-│   ├── stores/           # Zustand stores
-│   ├── types/            # TypeScript types
-│   ├── utils/            # Utility functions
-│   ├── App.tsx           # Root component
-│   └── main.tsx          # Entry point
-├── public/               # Static assets
-├── docs/                 # Documentation
-├── .env.development      # Development environment variables
-├── .env.production       # Production environment variables
-└── vite.config.ts        # Vite configuration
-```
-
-## Key Features Implementation
-
-### Authentication
-- HttpOnly cookie-based authentication
-- Auto-redirect on 401 (unauthorized)
-- Protected routes with auth guard
-
-### Session Management
-- Start/Complete/Abandon session flows
-- Task tracking with carry-forward
-- Real-time timer updates
-- Session history
-
-### Data Fetching
-- React Query for caching and background updates
-- Optimistic updates
-- Automatic retry on failure
-- Loading and error states
-
-### State Management
-- Zustand for global state (auth, session)
-- React Query for server state
-- localStorage for UI preferences only
-
-## API Integration
-
-All API endpoints are fully integrated:
-- Authentication (login, signup, logout)
-- Trees & Calendar (today, week, full year)
-- Sessions (start, complete, abandon, history)
-- Groups (create, join, leave, members, stats)
-- Leaderboard (solo, groups, pagination)
-- Stats (summary, streaks)
-- Profile (view, update)
-
-See `docs/API.md` for complete API documentation.
-
-## Deployment
-
-See `DEPLOYMENT_GUIDE.md` for detailed deployment instructions.
-
-### Quick Deploy
-
-**Netlify:**
-```bash
-# Build command
-npm run build
-
-# Publish directory
-dist
-```
-
-**Vercel:**
-```bash
-# Framework preset: Vite
-# Build command: npm run build
-# Output directory: dist
-```
-
-## Scripts
-
-```bash
-npm run dev          # Start development server
-npm run build        # Build for production
-npm run preview      # Preview production build
-npm run lint         # Run ESLint (if configured)
-```
-
-## Browser Support
-
-- Chrome/Edge (latest)
-- Firefox (latest)
-- Safari (latest)
-- Mobile browsers (iOS Safari, Chrome Mobile)
-
-## Performance
-
-- Code splitting (vendor, query, main chunks)
-- Tree shaking for unused code removal
-- Optimized bundle size
-- Lazy loading ready
-
-## Security
-
-- HttpOnly cookies for authentication
-- No sensitive data in localStorage
-- CORS with credentials
-- Auto-logout on 401
-- XSS protection via React
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
-
-## Documentation
-
-- `DEPLOYMENT_GUIDE.md` - Deployment instructions
-- `docs/API.md` - API reference
-- `docs/API_ERROR_HANDLING.md` - Error handling guide
-- `docs/SESSION_LIFECYCLE_GUIDE.md` - Session flow guide
-- `docs/FRONTEND_INTEGRATION_GUIDE.md` - Integration patterns
-
-## Troubleshooting
-
-### API calls fail
-- Check that backend is running
-- Verify `VITE_API_BASE_URL` is correct
-- Check browser console for errors
-
-### Cookies not working
-- Ensure `withCredentials: true` in API client
-- Check backend CORS configuration
-- Verify backend sets cookies correctly
-
-### Build fails
-- Run `npm install` to update dependencies
-- Check for TypeScript errors
-- Verify all imports are correct
-
-## License
-
-[Your License Here]
-
-## Support
-
-For issues or questions, please check the documentation or open an issue.
+Every sprite is drawn in code on a palette-indexed pixel buffer (`src/world/art.ts`). The canvas draws at whole-number zoom only, so pixels stay sharp on every screen.
