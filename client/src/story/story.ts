@@ -12,6 +12,18 @@
  * back: "roots talk to roots, even through cloud". Each one wakes when a
  * chapter says it does, never sooner (see world/islets).
  *
+ * The lore, in three books (a year of focus):
+ *  I   The last island (days 0–50): Mio, Grandma's journal, the Long Quiet,
+ *      Sora's cranes, a light that answers.
+ *  II  The Murmur (60–150): twelve pages cut from every journal; the Murmur,
+ *      the voice that says "later"; Old Teru and the Lamplighters; Captain
+ *      Wren and the Driftfolk; the root under the cabin; the Nine Rootwardens
+ *      who planted the Heartwood, and Ves, the tenth, who became the Murmur.
+ *  III The Heartwood (streak 30 – day 365): the oath ("One thing, wholly.
+ *      Then the next."), the fog wall, Mio is the Heartwood's last seed, the
+ *      map to the Stillpoint, the voyage, and Ves met with attention, not a
+ *      fight. Every island wakes. Book IV: the islands past the horizon.
+ *
  * Building: every tree drops leaves, and the island trades leaves for
  * lanterns, ponds, gates and more. Mio and the keeper rebuild it together,
  * and keepers on other islands can visit and leave a like.
@@ -22,7 +34,7 @@
  */
 import type { MioFace } from '../world/art';
 
-export type Speaker = 'mio' | 'narrator' | 'journal' | 'sora';
+export type Speaker = 'mio' | 'narrator' | 'journal' | 'sora' | 'wren' | 'murmur';
 
 export interface Line {
   who: Speaker;
@@ -41,6 +53,7 @@ export interface Chapter {
 }
 
 export const CHAPTERS: Chapter[] = [
+  // ── Book I · The last island ──────────────────────────────────────────────
   {
     id: 'prologue',
     n: 0,
@@ -179,9 +192,226 @@ export const CHAPTERS: Chapter[] = [
       { who: 'mio', face: 'calm', text: 'Fifty days. I counted them twice in the journal to be sure.' },
       { who: 'mio', face: 'smile', text: 'I used to count the grey islands to fall asleep. Now I count the green ones. I keep losing my place.' },
       { who: 'mio', face: 'determined', text: 'Sora’s cranes keep coming, a little drier each time. He’s getting closer. The gate hums at night.' },
-      { who: 'narrator', text: 'To be continued — the story grows with your forest.' },
+      { who: 'narrator', text: 'That night the wind changes, and somewhere in the cabin Grandma’s journal falls open on its own.' },
     ],
   },
+
+  // ── Book II · The Murmur ──────────────────────────────────────────────────
+  {
+    id: 'torn-pages',
+    n: 10,
+    title: 'The torn pages',
+    need: { grownDays: 60 },
+    unlock: 'Grow 60 days',
+    lines: [
+      { who: 'narrator', text: 'Sixty days. A storm rattles the shutters, and Grandma’s journal lies open on the floor, at a page that isn’t there.' },
+      { who: 'mio', face: 'surprised', text: 'Look at the spine. Twelve pages, cut out with a blade. Clean. Someone didn’t want these read.' },
+      { who: 'mio', face: 'calm', text: 'Sora wrote that every journal he found on the sunken islands was the same. Same twelve pages. Gone.' },
+      { who: 'journal', text: '“What we did in those years, we did so it could never be undone. Do not look for the pages. — H.”' },
+      { who: 'mio', face: 'determined', text: 'H. Grandma’s name was Hiyo. She cut them out herself.' },
+      { who: 'mio', face: 'smile', text: 'So, obviously, we’re going to find them.' },
+    ],
+  },
+  {
+    id: 'murmur',
+    n: 11,
+    title: 'The voice that says later',
+    need: { bestStreak: 14 },
+    unlock: 'Reach a 14-day streak',
+    lines: [
+      { who: 'narrator', text: 'Fourteen days in a row. That night the fog rolls in thicker than Mio has ever seen it, and it is not silent.' },
+      { who: 'murmur', text: '…you’ve done so well. You could rest tomorrow. Just tomorrow. Later is fine. Later is always fine…' },
+      { who: 'mio', face: 'sad', text: 'Did you hear that? It sounds like my own voice when I’m tired. It sounds so kind.' },
+      { who: 'journal', text: '“The Quiet was no accident. It had a voice. The voice said later, and everyone listened.”' },
+      { who: 'mio', face: 'determined', text: 'It wants you to skip one day. That’s all it ever wants. That’s how it took the islands, one skipped day at a time.' },
+      { who: 'mio', face: 'determined', text: 'Fourteen days, and it finally showed itself. I think it’s scared of you.' },
+    ],
+  },
+  {
+    id: 'lamplighters',
+    n: 12,
+    title: 'The Lamplighters',
+    need: { grownDays: 75 },
+    unlock: 'Grow 75 days',
+    lines: [
+      { who: 'narrator', text: 'The far light has blinked every night for weeks. Tonight Mio cracks it with Grandma’s lantern chart. It’s words.' },
+      { who: 'mio', face: 'surprised', text: '“STILL. HERE. KEEPER. TERU.” Teru! Grandma wrote about him. Old Teru of the Lamplighters!' },
+      { who: 'mio', face: 'calm', text: 'When the Quiet came, the Lamplighters swore to keep one lantern burning on every island they could reach, for as long as it took. Most of them… didn’t make it.' },
+      { who: 'narrator', text: 'Then, one by one, far across the White, three more lights blink on.' },
+      { who: 'mio', face: 'joy', text: 'They were waiting. For years, they were waiting for somebody to answer. You did that.' },
+    ],
+  },
+  {
+    id: 'homecoming',
+    n: 13,
+    title: 'One tree short of the cabin',
+    need: { grownDays: 90 },
+    unlock: 'Grow 90 days',
+    lines: [
+      { who: 'narrator', text: 'Ninety days. A glider with sails sewn from old flour sacks skids across the meadow and stops one tree short of the cabin.' },
+      { who: 'sora', text: 'Mio! The island… it’s GREEN. Your cranes said it was holding on. You didn’t say it was this.' },
+      { who: 'mio', face: 'joy', text: 'SORA! You idiot! Three years! And you folded the left wing wrong on every single crane!' },
+      { who: 'sora', text: 'On purpose. So you’d know they were really from me.' },
+      { who: 'sora', text: 'I’ve been flying with the Driftfolk. Mio, the sunken islands aren’t all gone. Deep in the White, some of their roots still have a heartbeat. I’ve heard them.' },
+    ],
+  },
+  {
+    id: 'driftfolk',
+    n: 14,
+    title: 'The Driftfolk',
+    need: { bestStreak: 21 },
+    unlock: 'Reach a 21-day streak',
+    lines: [
+      { who: 'narrator', text: 'Twenty-one days in a row. At dawn a fleet of gliders circles the island, sails patched from the flags of a hundred islands.' },
+      { who: 'wren', text: 'Captain Wren, of the Driftfolk. We never land, keeper. Land sinks. But word is there’s an island out here that refused to.' },
+      { who: 'wren', text: 'We dive the White for what the sunken islands left behind. Last month we brought up something that belongs to you.' },
+      { who: 'narrator', text: 'She drops a tin box on the grass. Inside, wrapped in oilcloth, is one of the twelve torn pages.' },
+      { who: 'mio', face: 'surprised', text: 'It’s Grandma’s hand. A list of names. Nine of them… and a tenth, crossed out so hard the pen went through the paper.' },
+    ],
+  },
+  {
+    id: 'buried',
+    n: 15,
+    title: 'What Grandma buried',
+    need: { grownDays: 120 },
+    unlock: 'Grow 120 days',
+    lines: [
+      { who: 'narrator', text: 'A hundred and twenty days. The cabin floor has been warm all winter. Mio and Sora finally pull up the boards and dig.' },
+      { who: 'mio', face: 'surprised', text: 'A root. Going straight down through the bottom of the island, into the clouds. And it’s glowing. It’s beating, like a heart.' },
+      { who: 'sora', text: 'Every island has one, the Driftfolk say. A taproot. On the dead islands they’re grey as ash. I’ve never seen one lit.' },
+      { who: 'journal', text: '“If you are reading this, child, you found the root. Good. Keep it warm. It is the last thread to the Heartwood, and the Heartwood is the last thread to everything.”' },
+      { who: 'mio', face: 'calm', text: 'The Heartwood. The first tree, the one every other tree grew from. I thought it was a bedtime story.' },
+    ],
+  },
+  {
+    id: 'wardens',
+    n: 16,
+    title: 'The Nine Rootwardens',
+    need: { grownDays: 150 },
+    unlock: 'Grow 150 days',
+    lines: [
+      { who: 'narrator', text: 'A hundred and fifty days. With Teru’s lights and Wren’s divers, three more torn pages come home. Read together, they tell the oldest story on Amagi.' },
+      { who: 'journal', text: '“A thousand years ago the sky was empty. Nine people climbed above the clouds with a single seed and planted it in the still eye of the White. They were the Rootwardens. The tree was the Heartwood. Its roots became the islands.”' },
+      { who: 'journal', text: '“Their oath was short. One thing, wholly. Then the next.”' },
+      { who: 'mio', face: 'surprised', text: 'That’s what we do! Every single session! Grandma never told me it was an OATH.' },
+      { who: 'journal', text: '“There was a tenth Warden. Ves. He loved people too much to watch them struggle, so he made them a gift: a voice that would always say rest, later, not now.”' },
+      { who: 'mio', face: 'sad', text: 'The Murmur was a person. A Warden. And Grandma knew all along.' },
+    ],
+  },
+
+  // ── Book III · The Heartwood ──────────────────────────────────────────────
+  {
+    id: 'oath',
+    n: 17,
+    title: 'One thing, wholly',
+    need: { bestStreak: 30 },
+    unlock: 'Reach a 30-day streak',
+    lines: [
+      { who: 'narrator', text: 'Thirty days without a break. Mio wakes you before dawn and leads you down to the root. Teru’s light is blinking. So are eleven others.' },
+      { who: 'mio', face: 'calm', text: 'The Lamplighters want to know if you’ll take the oath. Not because you have to. Because you already live it.' },
+      { who: 'mio', face: 'determined', text: 'Say it with me? One thing, wholly. Then the next.' },
+      { who: 'narrator', text: 'The root flares white. Far below the White, something enormous turns over in its sleep.' },
+      { who: 'mio', face: 'joy', text: 'That’s it. You’re a Rootwarden. The first new one in a thousand years. …No pressure.' },
+    ],
+  },
+  {
+    id: 'fog',
+    n: 18,
+    title: 'The fog wall',
+    need: { grownDays: 180 },
+    unlock: 'Grow 180 days',
+    lines: [
+      { who: 'narrator', text: 'Half a year. The Murmur stops whispering. It comes as a wall of fog, rolling over the woken islands one by one, and where it passes the lanterns gutter out.' },
+      { who: 'murmur', text: 'Why fight? Look how much you’ve grown. Take a week off. Take a month. The trees will wait. They always wait…' },
+      { who: 'wren', text: 'Fog to port! It’s swallowing Teru’s light! Hold your lanterns, everyone, HOLD!' },
+      { who: 'mio', face: 'determined', text: 'It can’t take an island while someone is focusing on it. So we focus. All of us. Right now.' },
+      { who: 'narrator', text: 'Across the White, every keeper sits down in the same moment. The fog breaks on the lanterns like surf on rock, and rolls back.' },
+      { who: 'sora', text: 'Half a year ago there was one light in this sky. Tonight they held a line.' },
+    ],
+  },
+  {
+    id: 'mio-roots',
+    n: 19,
+    title: 'Mio’s roots',
+    need: { grownDays: 210 },
+    unlock: 'Grow 210 days',
+    lines: [
+      { who: 'narrator', text: 'Two hundred and ten days. The last of Grandma’s own pages surfaces from a drowned library. Mio reads it alone first. Then she brings it to you.' },
+      { who: 'journal', text: '“The Heartwood was dying, so I took its last seed and planted it under my floorboards. It did not grow into a tree. It grew into a little girl with leaves in her hair, who laughed whenever anyone near her gave something their whole attention.”' },
+      { who: 'mio', face: 'sad', text: 'That’s why I can never sit still long enough for the trees. I’m not meant to give attention. I’m made of it. I’m what it grows into.' },
+      { who: 'mio', face: 'calm', text: 'That’s why I felt you on the very first day, like warmth coming up through the ground. I’m the Heartwood’s seed.' },
+      { who: 'mio', face: 'smile', text: 'Weird, right? Don’t make it weird. …Okay. It’s a little weird.' },
+      { who: 'sora', text: 'You’re still my sister. Leaves in your hair and everything.' },
+    ],
+  },
+  {
+    id: 'map',
+    n: 20,
+    title: 'The twelfth page',
+    need: { grownDays: 240 },
+    unlock: 'Grow 240 days',
+    lines: [
+      { who: 'narrator', text: 'Two hundred and forty days. Wren’s divers pull the twelfth page from the deepest wreck yet. It’s a map drawn in root-ink, and the ink moves.' },
+      { who: 'wren', text: 'Twenty years I’ve sailed the White and never once seen its centre. Every compass we own spins itself silly out there.' },
+      { who: 'mio', face: 'surprised', text: 'The Stillpoint. The eye of the White, where the Nine planted the first seed. The Heartwood is still standing there. What’s left of it.' },
+      { who: 'journal', text: '“If the Murmur ever reaches the Heartwood, it will tell the oldest tree in the world to rest. And the tree will listen.”' },
+      { who: 'mio', face: 'determined', text: 'Then we get there first.' },
+    ],
+  },
+  {
+    id: 'long-night',
+    n: 21,
+    title: 'The longest night',
+    need: { bestStreak: 60 },
+    unlock: 'Reach a 60-day streak',
+    lines: [
+      { who: 'narrator', text: 'Sixty days in a row. The Murmur has been silent for weeks. Then, on the longest night of the year, it speaks to you alone.' },
+      { who: 'murmur', text: 'Keeper. I don’t hate you. I was a Warden too. I watched them grind themselves to dust. I only wanted no one to be tired anymore.' },
+      { who: 'murmur', text: 'Stop tomorrow. One day. What is one day, against sixty?' },
+      { who: 'mio', face: 'determined', text: 'One day is how it starts. It’s how it started for everyone.' },
+      { who: 'narrator', text: 'You light the lantern anyway. Out in the dark, sixty lights answer. One for every day.' },
+      { who: 'mio', face: 'smile', text: 'Grandma’s best streak was fifty-eight. Don’t tell her I said you beat it.' },
+    ],
+  },
+  {
+    id: 'voyage',
+    n: 22,
+    title: 'Into the White',
+    need: { grownDays: 300 },
+    unlock: 'Grow 300 days',
+    lines: [
+      { who: 'narrator', text: 'Three hundred days. The woken islands start to move, slowly, as if pulled, drifting into a line that points at the heart of the White.' },
+      { who: 'sora', text: 'They’re making a road. The roots are pulling them into a bridge, island to island, all the way to the Stillpoint.' },
+      { who: 'wren', text: 'Driftfolk don’t land, keeper. But for this we fly escort. Every sail we have.' },
+      { who: 'mio', face: 'determined', text: 'Teru lights the way from the front. Every keeper is coming. And our island leads.' },
+      { who: 'mio', face: 'calm', text: 'I’m scared. Is that allowed? I’m going to meet my… mother? Grandmother? A tree. I’m going to meet a tree.' },
+    ],
+  },
+  {
+    id: 'stillpoint',
+    n: 23,
+    title: 'The Stillpoint',
+    need: { grownDays: 365 },
+    unlock: 'Grow 365 days',
+    lines: [
+      { who: 'narrator', text: 'One year. At the centre of the White there is no wind at all. The bridge of islands ends at a stump wider than a city, grey as ash. On it sits an old man made of fog.' },
+      { who: 'murmur', text: 'So. Hiyo’s seed, and Hiyo’s keeper. Have you come to cut me out of the world?' },
+      { who: 'mio', face: 'calm', text: 'No. We came to sit with you. You’ve been out here alone a long time, Ves. Nobody ever gave you their whole attention, did they?' },
+      { who: 'narrator', text: 'You sit down beside him. You don’t argue. You just pay attention, the way you have every day for a year. And the fog begins to fall, softly, as rain.' },
+      { who: 'murmur', text: '…Oh. So that is what it feels like.' },
+      { who: 'narrator', text: 'Where the rain lands, the stump splits, and a green shoot climbs out of the Heartwood. Every island in the sky rises at once.' },
+      { who: 'mio', face: 'joy', text: 'LOOK at them! Every single one! Green!' },
+      { who: 'sora', text: 'Mio. Look further. Past the edge of the White. There are more lights out there. A lot more.' },
+      { who: 'narrator', text: 'There were a hundred islands. You’ve woken every one you can see. The rest lie further out, and the Heartwood has seeds again. Book IV is still growing.' },
+    ],
+  },
+];
+
+/** The story's books, each starting at a chapter. */
+export const BOOKS: { roman: string; title: string; from: number }[] = [
+  { roman: 'I', title: 'The last island', from: 0 },
+  { roman: 'II', title: 'The Murmur', from: 10 },
+  { roman: 'III', title: 'The Heartwood', from: 17 },
 ];
 
 export interface StoryProgress {
@@ -309,4 +539,6 @@ export const SPEAKER_NAMES: Record<Speaker, { name: string }> = {
   narrator: { name: '' },
   journal: { name: 'Grandma’s journal' },
   sora: { name: 'Sora' },
+  wren: { name: 'Captain Wren' },
+  murmur: { name: 'The Murmur' },
 };

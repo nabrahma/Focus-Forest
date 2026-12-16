@@ -47,7 +47,11 @@ You sit down, start the timer and work. Each session grows today's tree. Each da
 ### The story
 
 - **Chapters:** Mio tells her story one chapter at a time. A chapter opens when you reach its goal (days grown, a streak) **and** have finished a session since the last one, so the story is a reward for focusing, never a binge.
-- **The sky:** the dead islands drift around yours, grey, cracked and sunk in cloud. As the story goes on, a few of them come back to life.
+- **Three books, a year long:**
+  - **I, The last island:** Mio, Grandma's journal and the Long Quiet.
+  - **II, The Murmur:** twelve torn pages, a voice in the fog that always says "later", the Lamplighters, the Driftfolk and the Nine Rootwardens.
+  - **III, The Heartwood:** the oath ("One thing, wholly. Then the next."), Mio's secret and the voyage to the Stillpoint.
+- **The sky:** the dead islands drift around yours, grey, cracked and sunk in cloud. Chapters wake them one by one, and by day 365 every island is green.
 - **Amagi FM:** a lofi radio generated live in your browser. Like a real station, you can only play or stop it: no skipping, no choosing.
 
 ### Together

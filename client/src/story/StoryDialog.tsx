@@ -146,7 +146,9 @@ export default function StoryDialog({ open, title, lines, onClose }: { open: boo
                   className={cx(
                     'min-h-[96px] sm:min-h-[104px] text-[18px] sm:text-[21px] leading-[1.6] text-paper',
                     who === 'narrator' && 'italic text-paper-3',
-                    who === 'journal' && 'text-cobalt-light'
+                    who === 'journal' && 'text-cobalt-light',
+                    who === 'murmur' && 'italic tracking-wide text-paper-4',
+                    who === 'wren' && 'text-lime-light'
                   )}
                   aria-live="polite"
                 >
@@ -176,7 +178,7 @@ export default function StoryDialog({ open, title, lines, onClose }: { open: boo
 
               {/* speaker tab, notched on the right like a cartridge label */}
               <div className="absolute -top-[22px] left-3 sm:left-5 flex items-center h-[38px] pl-3 pr-7 bg-ink" style={{ clipPath: 'polygon(0 0, calc(100% - 18px) 0, 100% 100%, 0 100%)' }}>
-                <span className={cx('font-dot text-[17px] sm:text-[19px] tracking-[0.12em] uppercase', mio ? 'text-lime' : who === 'sora' ? 'text-cobalt-light' : 'text-paper-3')}>
+                <span className={cx('font-dot text-[17px] sm:text-[19px] tracking-[0.12em] uppercase', mio ? 'text-lime' : who === 'sora' ? 'text-cobalt-light' : who === 'wren' ? 'text-lime-light' : who === 'murmur' ? 'text-paper-4 italic' : 'text-paper-3')}>
                   {name.name || 'Narration'}
                 </span>
               </div>

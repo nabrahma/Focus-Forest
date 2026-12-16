@@ -647,7 +647,7 @@ export class WorldRenderer {
       this.blit(a, x, y, tx, ty, z);
       if (s.spec.signal && a.lamp && s.life > 0) {
         // two blinks, then a wait: an answer to your lanterns
-        const beat = this.still ? 0 : t % 5;
+        const beat = this.still ? 0 : (t + ph * 0.37) % 5;
         if (beat < 0.3 || (beat > 0.6 && beat < 0.9)) {
           const lx = (x + a.lamp.x) * z + tx;
           const ly = (y + a.lamp.y) * z + ty;

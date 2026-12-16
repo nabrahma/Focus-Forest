@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, LocateFixed, Minus, Plus, Scan } from 'lucide-react';
-import { useSessionHistory, useStatsSummary, useStreak, useTreeCalendar, useTreeToday } from '../hooks/useForestData';
+import { useSessionHistory, useStatsSummary, useTreeCalendar, useTreeToday } from '../hooks/useForestData';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { addDays, formatMinutes, monthName, parseDateStr, shortDate, timeOf, toDateStr, todayStr, variantLabel } from '../lib/forest';
 import { Button, Segmented, Skeleton, Stat, cx } from '../components/ui';
@@ -19,7 +19,8 @@ import { useStory } from '../story/useStory';
 import StoryDialog from '../story/StoryDialog';
 import Sign from '../components/pixel/Sign';
 import MioPortrait from '../story/MioPortrait';
-import { CHAPTERS, type Chapter, type Line } from '../story/story';
+import { BOOKS, CHAPTERS, type Chapter, type Line } from '../story/story';
+import { emptyLayout, expansionsOf } from '../../../src/shared/island';
 import Sprite from '../components/pixel/Sprite';
 import { Awning, Clip, Tail } from '../components/pixel/Decor';
 import { drawNavIcon, type NavIconName } from '../world/icons';
@@ -50,7 +51,6 @@ export default function ForestPage() {
   };
   const { data: trees } = useTreeCalendar();
   const { data: todayTree } = useTreeToday();
-  const { data: streak } = useStreak();
   const mobile = useIsMobile(1000);
   const [openDay, setOpenDay] = useState<CardDay | null>(null);
   const [tab, setTab] = useState<Tab>('island');
@@ -62,6 +62,8 @@ export default function ForestPage() {
 
   const byDate = useMemo(() => new Map((trees ?? []).map(t => [t.date, t])), [trees]);
   const grown = (trees ?? []).filter(t => t.totalSessions > 0);
+  // land comes from trees and the rings bought with leaves, nothing else
+  const rings = expansionsOf(mine?.layout ?? emptyLayout());
   const wilted = (trees ?? []).filter(t => t.isBare && t.date !== today).length;
   const blooms = grown.filter(t => t.glowLevel >= 3).length;
 
@@ -90,7 +92,9 @@ export default function ForestPage() {
         <Sign title={building ? 'Build mode' : 'My forest'} icon={building ? 'hammer' : 'forest'} tone={building ? 'cobalt' : 'lime'}>
           {building
             ? 'drag to move · tap a tile to set down'
-            : `${grown.length} days + ${streak?.longestStreak ?? 0} streak = ${world ? world.tiles.size : 0} tiles`}
+            : rings
+              ? `${world?.plots.length ?? 0} trees + ${rings} ring${rings === 1 ? '' : 's'} = ${world ? world.tiles.size : 0} tiles`
+              : `${world?.plots.length ?? 0} trees = ${world ? world.tiles.size : 0} tiles`}
         </Sign>
 
         <div className={cx('absolute z-10 flex flex-col gap-2', mobile ? 'right-3 bottom-3' : 'bottom-14 right-[460px]')}>
@@ -199,8 +203,16 @@ function StoryTab({ story, onPlay }: { story: ReturnType<typeof useStory>; onPla
           const state = story.stateOf(c);
           const open = state === 'read' || state === 'ready';
           const isNew = state === 'ready';
+          const book = BOOKS.find(b => b.from === c.n);
           return (
             <li key={c.id}>
+              {book && (
+                <div className={cx('flex items-center gap-2 mb-2', c.n > 0 && 'mt-4')}>
+                  <span className="ff-chip bg-ink text-paper !h-6">Book {book.roman}</span>
+                  <span className="font-dot text-[18px] leading-none">{book.title}</span>
+                  <span className="flex-1 border-t-2 border-dashed border-ink/30" />
+                </div>
+              )}
               <button
                 disabled={!open}
                 onClick={() => onPlay(c)}

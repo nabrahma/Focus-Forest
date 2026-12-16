@@ -5,8 +5,9 @@
  * other island is dead grey stone, cracked, its trees bare, half sunk in
  * cloud. Only the story wakes one, and only when a chapter says so: grass on
  * the first in Grandma's journal (chapter 2), the light that answers yours
- * (7), "the islands are rising" (8), the green ones Mio counts (9). A few
- * green islands at the very end; the rest wait for chapters still to come.
+ * (7), "the islands are rising" (8), the Lamplighters' lights (12), the
+ * islands holding the fog wall (18), the bridge to the Stillpoint (22), and
+ * at the Stillpoint (23, a year in) every last one.
  *
  * Scenery only: nothing here can be tapped. Each islet is a small World painted
  * by the same code as yours, so stone, grass and light always match.
@@ -61,30 +62,47 @@ const wood = (n: number, from = 0) => Array.from({ length: n }, (_, k) => WOOD[(
  * Placed in this order, so what matters most finds room first on a small
  * screen. Chapters: 2 Grandma's journal, 4 Sora's reflection, 5 the gate in
  * the clouds, 6 what the Quiet took, 7 someone answers, 8 a paper crane,
- * 9 toward the next island.
+ * 9 toward the next island; Book II 10–16, Book III 17–23 (see story.ts).
  */
+/** The horizon specks, waking through Books II and III; all of them by the Stillpoint. */
+const SPECKS: [number, number][][] = [
+  [[8, 0.5], [9, 1]],
+  [[12, 0.5], [20, 1]],
+  [[14, 0.5], [21, 1]],
+  [[9, 0.5], [18, 1]],
+  [[16, 0.5], [22, 1]],
+  [[18, 0.5], [22, 1]],
+  [[19, 0.5], [23, 1]],
+  [[20, 0.5], [23, 1]],
+  [[22, 0.5], [23, 1]],
+  [[23, 1]],
+];
+
 export const ISLETS: IsletSpec[] = [
   // a cabin like Mio's: when Sora's cranes come drier, someone is home there
-  { id: 'keeper', tier: 'near', wake: [[9, 0.375]], r: 4, seed: 41, trees: wood(10, 5), props: [['cabin', 0, 0], ['sign', 2, 1]] },
-  { id: 'pool', tier: 'near', wake: [[8, 0.25]], r: 3.5, seed: 79, trees: ['palm', 'oak', 'palm', 'palm', 'birch', 'palm', 'oak', 'palm'], pond: [[0, 0], [1, 0], [0, 1], [1, 1]] },
-  { id: 'old', tier: 'near', r: 4.3, seed: 131, trees: wood(11), props: [['well', 0, 0]] },
+  { id: 'keeper', tier: 'near', wake: [[9, 0.375], [13, 0.75], [17, 1]], r: 4, seed: 41, trees: wood(10, 5), props: [['cabin', 0, 0], ['sign', 2, 1]] },
+  { id: 'pool', tier: 'near', wake: [[8, 0.25], [13, 0.5], [17, 0.75], [20, 1]], r: 3.5, seed: 79, trees: ['palm', 'oak', 'palm', 'palm', 'birch', 'palm', 'oak', 'palm'], pond: [[0, 0], [1, 0], [0, 1], [1, 1]] },
+  // the well over a drowned library: Grandma's last pages come from below it
+  { id: 'old', tier: 'near', wake: [[15, 0.375], [19, 0.75], [22, 1]], r: 4.3, seed: 131, trees: wood(11), props: [['well', 0, 0]] },
   // "That grey island… is that grass?"
   { id: 'first', tier: 'mid', wake: [[2, 0.25], [4, 0.5], [6, 0.75], [8, 1]], r: 1.6, seed: 11, trees: ['oak', 'pine', 'oak'] },
   // "Far off in the clouds, very faint, another light blinks back."
   { id: 'lamp', tier: 'mid', wake: [[7, 0.375], [8, 0.625], [9, 1]], r: 1.9, seed: 23, trees: ['birch', 'oak', 'pine', 'birch'], props: [['lantern', 0, 0]], signal: true },
   // "when the wind blows through the drawing, I swear I hear voices"
-  { id: 'gate', tier: 'mid', wake: [[5, 0.125], [9, 0.5]], r: 1.5, seed: 53, trees: ['maple', 'maple', 'birch'], props: [['gate', 0, 0]] },
-  { id: 'crumb-a', tier: 'mid', r: 0.5, seed: 61, trees: ['oak'] },
-  { id: 'crumb-b', tier: 'mid', r: 0.9, seed: 83, trees: ['pine', 'birch'] },
+  { id: 'gate', tier: 'mid', wake: [[5, 0.125], [9, 0.5], [15, 1]], r: 1.5, seed: 53, trees: ['maple', 'maple', 'birch'], props: [['gate', 0, 0]] },
+  { id: 'crumb-a', tier: 'mid', wake: [[10, 0.5], [16, 1]], r: 0.5, seed: 61, trees: ['oak'] },
+  { id: 'crumb-b', tier: 'mid', wake: [[14, 0.5], [20, 1]], r: 0.9, seed: 83, trees: ['pine', 'birch'] },
   // "the islands are rising again"
   { id: 'pines', tier: 'far', wake: [[8, 0.5], [9, 1]], r: 2.2, seed: 37, trees: ['pine', 'pine', 'pine', 'pine', 'pine'] },
-  { id: 'ridge', tier: 'far', r: 3, seed: 97, trees: wood(7, 2) },
-  { id: 'shelf', tier: 'far', r: 2, seed: 103, trees: wood(4, 4) },
-  { id: 'crown', tier: 'far', r: 2.7, seed: 113, trees: wood(6, 1) },
+  // Lamplighters: "three more lights blink on" (chapter 12)
+  { id: 'ridge', tier: 'far', wake: [[12, 0.5], [18, 1]], r: 3, seed: 97, trees: wood(7, 2), props: [['lantern', 0, 0]], signal: true },
+  { id: 'shelf', tier: 'far', wake: [[16, 0.5], [19, 1]], r: 2, seed: 103, trees: wood(4, 4), props: [['lantern', 0, 0]], signal: true },
+  // the last to wake: it rises when the Heartwood does
+  { id: 'crown', tier: 'far', wake: [[18, 0.25], [21, 0.5], [22, 0.75], [23, 1]], r: 2.7, seed: 113, trees: wood(6, 1) },
   ...([2.4, 3.4, 1.8, 3, 2.2, 3.6, 2, 2.8, 3.2, 2.4] as const).map(
     (r, k): IsletSpec => ({
       id: `speck-${k}`, tier: 'speck', r, seed: 211 + k * 17, trees: wood(3 + (k % 4), k),
-      wake: k === 0 ? [[8, 0.5], [9, 1]] : k === 3 ? [[9, 0.5]] : undefined,
+      wake: SPECKS[k],
     })
   ),
 ];
