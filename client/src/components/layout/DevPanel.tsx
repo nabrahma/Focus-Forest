@@ -60,9 +60,8 @@ export default function DevPanel() {
     resetStory(userId);
     useSessionStore.getState().resetLoop();
     useSessionStore.getState().set({ carryForwardTask: null, lastResult: null, variant: 'classic' });
-    await queryClient.resetQueries();
-    navigate('/');
-    toast.success('You’re a new keeper: day one, empty island');
+    // a fresh page load, exactly like a first visit: nothing half-shown survives
+    window.location.assign('/');
   };
 
   const reset = async () => {
@@ -114,7 +113,7 @@ export default function DevPanel() {
                 <FastForward size={14} /> Finish timer now
               </button>
               <button onClick={() => void nextDevSky()} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start !shadow-none">
-                <CloudSun size={14} /> {sky === null ? 'Preview sky: story start → end' : `Sky after chapter ${sky - 1} · next`}
+                <CloudSun size={14} /> {sky === null ? 'Preview the sky' : `Sky after ch. ${sky - 1} · next`}
               </button>
               <button onClick={() => void newPlayer()} disabled={!idle} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start !shadow-none">
                 <UserPlus size={14} /> Start as a new player
