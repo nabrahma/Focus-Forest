@@ -1,0 +1,4 @@
+# Known false positives, checked by hand. Each line is a Gitleaks fingerprint.
+# Fake Supabase keys in an old .env.example (project ref "your-project-ref", short signature)
+a02401682d55d7445a7ddb0b0b5e11bf9e67a985:.env.example:jwt:57
+a02401682d55d7445a7ddb0b0b5e11bf9e67a985:.env.example:jwt:63

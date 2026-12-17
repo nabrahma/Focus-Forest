@@ -1,10 +1,17 @@
-# Environment files (CRITICAL - never commit these)
+# Environment files (CRITICAL - never commit these). Only the examples are tracked.
 .env
-.env.local
-.env.development
-.env.production
-.env.staging
-.env*.local
+.env.*
+!.env.example
+
+# Keys and credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+service-account*.json
+credentials*.json
+.npmrc
 
 # Dependencies
 node_modules/
@@ -40,3 +47,9 @@ coverage/
 # Temporary files
 tmp/
 temp/
+
+# Local tool settings that can hold tokens
+.claude/settings.local.json
+
+# Secret scan reports
+gitleaks-report*.json

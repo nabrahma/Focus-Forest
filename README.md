@@ -215,6 +215,7 @@ CI runs on every push to `main` and on every pull request. It runs the typecheck
 - **Me → Download my data** gives you everything as one JSON file (`GET /api/v1/auth/export`).
 - **Me → Delete account** removes the sign-in and every row of yours (`DELETE /api/v1/auth/account`). A squad you lead passes to its longest-standing member.
 - A guest island never leaves the browser until you save it; **Start over** clears it.
+- Found a security problem? Please report it privately, as [SECURITY.md](SECURITY.md) explains.
 
 The client is an installable PWA: it has a web manifest, icons and a service worker in `client/public/`.
 
