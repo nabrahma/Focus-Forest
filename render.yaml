@@ -3,6 +3,8 @@ services:
     name: focusforest-backend
     runtime: node
     plan: free
+    # Same region as the Neon database (aws-eu-central-1), so queries stay fast.
+    region: frankfurt
     # build:backend already runs `prisma generate`. Migrations apply on every
     # deploy (Render passes the service's env vars, DATABASE_URL and DIRECT_URL,
     # to the build); `migrate deploy` only runs the ones not yet applied.
