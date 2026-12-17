@@ -103,25 +103,25 @@ export default function DevPanel() {
             </div>
             <div className="p-3 space-y-2">
               <p className="text-[12px] leading-snug text-ink-muted">Dev mode: data is mocked and saved in this browser only.</p>
-              <button onClick={() => void watchGrow()} disabled={!idle} className="ff-btn ff-btn-primary ff-btn-sm w-full !justify-start !shadow-none">
+              <button onClick={() => void watchGrow()} disabled={!idle} className="ff-btn ff-btn-primary ff-btn-sm w-full justify-start! shadow-none!">
                 <Sprout size={14} /> Watch sapling → full tree
               </button>
-              <button onClick={speedUp} disabled={phase !== 'focus'} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start !shadow-none">
+              <button onClick={speedUp} disabled={phase !== 'focus'} className="ff-btn ff-btn-secondary ff-btn-sm w-full justify-start! shadow-none!">
                 <FastForward size={14} /> Fast-forward timer (90×)
               </button>
-              <button onClick={finishTimer} disabled={!timing} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start !shadow-none">
+              <button onClick={finishTimer} disabled={!timing} className="ff-btn ff-btn-secondary ff-btn-sm w-full justify-start! shadow-none!">
                 <FastForward size={14} /> Finish timer now
               </button>
-              <button onClick={() => void nextDevSky()} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start !shadow-none">
+              <button onClick={() => void nextDevSky()} className="ff-btn ff-btn-secondary ff-btn-sm w-full justify-start! shadow-none!">
                 <CloudSun size={14} /> {sky === null ? 'Preview the sky' : `Sky after ch. ${sky - 1} · next`}
               </button>
-              <button onClick={() => void newPlayer()} disabled={!idle} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start !shadow-none">
+              <button onClick={() => void newPlayer()} disabled={!idle} className="ff-btn ff-btn-secondary ff-btn-sm w-full justify-start! shadow-none!">
                 <UserPlus size={14} /> Start as a new player
               </button>
-              <button onClick={reset} className="ff-btn ff-btn-secondary ff-btn-sm w-full !justify-start !shadow-none">
+              <button onClick={reset} className="ff-btn ff-btn-secondary ff-btn-sm w-full justify-start! shadow-none!">
                 <RotateCcw size={14} /> Reset demo (data + story)
               </button>
-              <button onClick={exitDevMode} className="ff-btn ff-btn-danger ff-btn-sm w-full !justify-start !shadow-none">
+              <button onClick={exitDevMode} className="ff-btn ff-btn-danger ff-btn-sm w-full justify-start! shadow-none!">
                 <LogOut size={14} /> Exit dev mode
               </button>
             </div>

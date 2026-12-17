@@ -54,7 +54,7 @@ export default function AppShell() {
   } as CSSProperties;
 
   return (
-    <div className="min-h-[100dvh] flex flex-col [--ff-bottom-nav:calc(71px+env(safe-area-inset-bottom))] md:[--ff-bottom-nav:39px]" style={chrome}>
+    <div className="min-h-dvh flex flex-col [--ff-bottom-nav:calc(71px+env(safe-area-inset-bottom))] md:[--ff-bottom-nav:39px]" style={chrome}>
       <SessionEngine />
       <GrowthGuideHost />
       {!immersive && <TopBar dev={dev} />}
@@ -137,7 +137,7 @@ function StatusBar() {
     <footer className="hidden md:block fixed bottom-0 inset-x-0 z-30 bg-lime border-t-[3px] border-ink">
       <div className="mx-auto max-w-[1400px] h-9 px-5 flex items-center gap-4 text-[15px]">
         <span className="whitespace-nowrap">Today’s tree · {stageName(Math.min(4, Math.floor(today?.stageProgress ?? today?.stage ?? 0)))}</span>
-        <Meter value={progress} segments={10} className="!p-[2px] !border-2 [&>span]:!h-2.5 [&>span]:!w-3" label="Today's growth" />
+        <Meter value={progress} segments={10} className="p-[2px]! border-2! [&>span]:h-2.5! [&>span]:w-3!" label="Today's growth" />
         <span className="ff-num text-cobalt">{Math.round(progress * 100)}%</span>
         <NowPlaying className="text-ink-soft max-w-[320px]" />
         {balance !== null && (
@@ -167,7 +167,7 @@ function BottomNav() {
     <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-ink border-t-[3px] border-ink pb-[env(safe-area-inset-bottom)]" aria-label="Main">
       <div className="grid grid-cols-4 gap-[3px] p-[3px] h-[68px]">
         {NAV.map(item => (
-          <NavLink key={item.to} to={item.to} end={item.end} {...prefetch(item.to)} className="ff-key !h-full !px-0 !gap-0.5 flex-col justify-center">
+          <NavLink key={item.to} to={item.to} end={item.end} {...prefetch(item.to)} className="ff-key h-full! px-0! gap-0.5! flex-col justify-center">
             <Sprite buf={drawNavIcon(item.icon)} scale={2} className="-my-1" />
             <span className="text-[13px] leading-none">{item.label}</span>
           </NavLink>

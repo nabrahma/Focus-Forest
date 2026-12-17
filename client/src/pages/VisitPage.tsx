@@ -110,7 +110,7 @@ export default function VisitPage() {
                   onClick={like}
                   disabled={liking}
                   aria-pressed={data.likedByMe}
-                  className={cx('ff-key border-[3px] border-ink flex-1 justify-center text-[18px]', data.likedByMe && '!bg-lime')}
+                  className={cx('ff-key border-[3px] border-ink flex-1 justify-center text-[18px]', data.likedByMe && 'bg-lime!')}
                 >
                   <span className={cx('text-[20px]', data.likedByMe ? 'text-cobalt' : 'text-ink-muted')}>♥</span>
                   {data.likedByMe ? 'Liked' : 'Like this island'}

@@ -108,13 +108,13 @@ function Identity() {
                 void saveName();
               }}
             >
-              <input className="ff-input !h-11 !text-[22px]" value={name} maxLength={50} onChange={e => setName(e.target.value)} autoFocus aria-label="Your name" />
+              <input className="ff-input h-11! text-[22px]!" value={name} maxLength={50} onChange={e => setName(e.target.value)} autoFocus aria-label="Your name" />
               <Button type="submit" size="sm" loading={saving} aria-label="Save name" icon={<Check size={16} />} />
               <Button type="button" size="sm" variant="secondary" onClick={() => setEditing(false)} aria-label="Cancel" icon={<X size={16} />} />
             </form>
           ) : (
             <button onClick={() => setEditing(true)} className="group flex items-center gap-2 max-w-full text-left">
-              <h1 className="ff-title !text-[30px] truncate">{user.name}</h1>
+              <h1 className="ff-title text-[30px]! truncate">{user.name}</h1>
               <Pencil size={16} className="text-ink-muted group-hover:text-ink shrink-0" />
             </button>
           )}
@@ -308,7 +308,7 @@ function YourData() {
         title={guest ? 'Start over' : 'Delete account'}
         body={guest ? 'Clear this island from this browser and begin again on day one.' : 'Removes your account, sessions, trees and island for good. Squads you lead pass to another member.'}
       >
-        <Button size="sm" variant="secondary" className="!text-[#B3261E]" onClick={() => (setTyped(''), setConfirming(true))}>
+        <Button size="sm" variant="secondary" className="text-[#B3261E]!" onClick={() => (setTyped(''), setConfirming(true))}>
           {guest ? 'Start over' : 'Delete'}
         </Button>
       </Row>
@@ -323,7 +323,7 @@ function YourData() {
             <Button variant="secondary" onClick={() => setConfirming(false)} disabled={deleting}>
               Keep it
             </Button>
-            <Button className="!bg-[#B3261E] !text-paper" loading={deleting} disabled={typed.trim().toUpperCase() !== word} onClick={() => void remove()}>
+            <Button className="bg-[#B3261E]! text-paper!" loading={deleting} disabled={typed.trim().toUpperCase() !== word} onClick={() => void remove()}>
               {guest ? 'Start over' : 'Delete forever'}
             </Button>
           </div>
@@ -410,7 +410,7 @@ function WeekMirror() {
         <span className="font-mono text-[11px] text-ink-muted">vs your last week</span>
       </div>
       <div className="flex items-end justify-between gap-4 mt-3">
-        <div className="ff-title !text-[30px] leading-none text-cobalt">{formatMinutes(week.total)}</div>
+        <div className="ff-title text-[30px]! leading-none text-cobalt">{formatMinutes(week.total)}</div>
         <div className="flex items-end gap-1 h-12" aria-hidden>
           {week.days.map(d => {
             const m = week.minutes.get(d) ?? 0;

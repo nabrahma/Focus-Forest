@@ -15,7 +15,7 @@ const { Login, Signup, AuthCallback, Focus, Forest, Ranks, Squad, Me, Visit, Joi
 function ErrorFallback({ resetErrorBoundary }: { resetErrorBoundary: () => void }) {
   const navigate = useNavigate();
   return (
-    <div className="min-h-[100dvh] flex flex-col items-center justify-center text-center p-6">
+    <div className="min-h-dvh flex flex-col items-center justify-center text-center p-6">
       <PixelTree stage={3} withered scale={3} animated={false} />
       <h1 className="ff-title mt-4">Something went wrong</h1>
       <p className="text-[15px] text-ink-muted mt-3 max-w-sm">The page hit an unexpected error. Your forest is safe.</p>

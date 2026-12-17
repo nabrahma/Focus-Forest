@@ -34,7 +34,7 @@ export default function ReflectionModal() {
         <>
           <div className="relative border-[3px] border-ink bg-lime px-4 py-3 mb-5">
             <div className="ff-label mb-2">Your task</div>
-            <p className="text-[21px] leading-snug break-words text-cobalt">{taskText}</p>
+            <p className="text-[21px] leading-snug wrap-break-word text-cobalt">{taskText}</p>
           </div>
           <p className="text-[18px] mb-3">Did you finish what you planned?</p>
 

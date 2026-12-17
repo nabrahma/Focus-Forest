@@ -1,6 +1,54 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+/* Design tokens (Tailwind v4): the colours, faces and hard shadows the
+   utilities are built from. Same palette as the world art (src/world/art.ts). */
+@theme {
+  --color-paper-2: #e3e2d6;
+  --color-paper-3: #cfcec1;
+  --color-paper-4: #9f9e90;
+  --color-paper: #eeede3;
+
+  --color-ink: #0d0d14;
+  --color-ink-soft: #34343f;
+  --color-ink-muted: #5c5c68;
+
+  --color-cobalt: #2244f2;
+  --color-cobalt-deep: #1529b0;
+  --color-cobalt-night: #0b1666;
+  --color-cobalt-light: #8096ff;
+  --color-cobalt-pale: #dce2ff;
+
+  --color-lime: #84ee3e;
+  --color-lime-deep: #36b537;
+  --color-lime-ink: #1e7a24;
+  --color-lime-light: #d7fba3;
+  --color-lime-teal: #11795c;
+
+  --font-dot: 'DotGothic16', ui-monospace, monospace;
+  --font-mono: 'Space Mono', ui-monospace, monospace;
+  --font-sans: 'DotGothic16', ui-monospace, monospace;
+
+  --shadow-hard: 4px 4px 0 0 #0d0d14;
+  --shadow-hard-sm: 2px 2px 0 0 #0d0d14;
+  --shadow-hard-lg: 6px 6px 0 0 #0d0d14;
+  --shadow-hard-cobalt: 4px 4px 0 0 #1529b0;
+}
+
+/* Tailwind v4 changed two preflight defaults; keep v3's so nothing shifts:
+   borders without a colour were light grey, and buttons showed a pointer. */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
 /* ──────────────────────────────────────────────────────────────────────────────
    FocusForest — risograph poster.
@@ -210,7 +258,7 @@
   }
   .ff-input {
     @apply w-full h-12 px-3.5 bg-white/70 border-[3px] border-ink text-ink text-[17px] font-dot
-      placeholder:text-[#6B6B76] transition-shadow focus:outline-none focus:shadow-hard-cobalt;
+      placeholder:text-[#6B6B76] transition-shadow focus:outline-hidden focus:shadow-hard-cobalt;
   }
   .ff-input[aria-invalid='true'] {
     @apply border-cobalt;

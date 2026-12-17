@@ -47,7 +47,7 @@ export default function LofiKey({ compact, className }: { compact?: boolean; cla
       aria-pressed={on}
       aria-label={on ? 'Stop the lofi radio' : 'Play the lofi radio'}
       title={label}
-      className={cx('ff-key border-[3px] border-ink !gap-2 shadow-hard-sm', compact ? '!h-10 !px-2' : '!px-2.5', on && 'ff-key-dark', className)}
+      className={cx('ff-key border-[3px] border-ink gap-2! shadow-hard-sm', compact ? 'h-10! px-2!' : 'px-2.5!', on && 'ff-key-dark', className)}
     >
       <Sprite buf={RADIO} scale={compact ? 1 : 2} className={compact ? '' : '-my-1'} />
       <Eq on={on} />

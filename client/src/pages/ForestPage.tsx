@@ -210,7 +210,7 @@ function StoryTab({ story, onPlay }: { story: ReturnType<typeof useStory>; onPla
             <li key={c.id}>
               {book && (
                 <div className={cx('flex items-center gap-2 mb-2', c.n > 0 && 'mt-4')}>
-                  <span className="ff-chip bg-ink text-paper !h-6">Book {book.roman}</span>
+                  <span className="ff-chip bg-ink text-paper h-6!">Book {book.roman}</span>
                   <span className="font-dot text-[18px] leading-none">{book.title}</span>
                   <span className="flex-1 border-t-2 border-dashed border-ink/30" />
                 </div>
@@ -222,18 +222,18 @@ function StoryTab({ story, onPlay }: { story: ReturnType<typeof useStory>; onPla
               >
                 <span className={cx('w-10 h-10 shrink-0 border-2 border-ink flex items-center justify-center text-[22px]', open ? 'bg-lime' : 'bg-paper-3 text-ink-muted')}>{open ? c.n : '?'}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-ink-muted">Chapter {c.n}</span>
+                  <span className="block font-mono text-[11px] font-bold uppercase tracking-widest text-ink-muted">Chapter {c.n}</span>
                   <span className="block text-[17px] leading-tight truncate">{open ? c.title : '???'}</span>
                   {state === 'after-session' && <span className="block text-[12px] text-cobalt">Goal reached · finish a focus session to hear it</span>}
                   {state === 'locked' && <span className="block text-[12px] text-ink-muted">{c.unlock}</span>}
                 </span>
                 {CHAPTER_GIFTS[c.id] && state !== 'read' && (
-                  <span className="ff-chip !h-6 shrink-0" title="What reading it gives">
+                  <span className="ff-chip h-6! shrink-0" title="What reading it gives">
                     +{CHAPTER_GIFTS[c.id].leaves}
                     {CHAPTER_GIFTS[c.id].keepsake && ' · gift'}
                   </span>
                 )}
-                {isNew ? <span className="ff-chip bg-lime !h-6 ff-bob">New</span> : open ? <span className="font-mono text-[11px] text-cobalt">Replay ▸</span> : <Lock size={14} />}
+                {isNew ? <span className="ff-chip bg-lime h-6! ff-bob">New</span> : open ? <span className="font-mono text-[11px] text-cobalt">Replay ▸</span> : <Lock size={14} />}
               </button>
             </li>
           );
@@ -363,7 +363,7 @@ function MonthTab({ byDate, today, onOpen }: { byDate: Map<string, DailyTree>; t
           const grownDay = !!t && t.totalSessions > 0;
           const bloom = grownDay && t!.glowLevel >= 3;
           const wilt = !!t && t.isBare && date !== today;
-          const bg = future ? 'bg-transparent border-dashed !border-paper-4' : bloom ? 'bg-cobalt text-paper' : grownDay ? ['bg-lime-light', 'bg-lime-light', 'bg-lime', 'bg-lime', 'bg-lime-deep text-paper'][t!.stage] : wilt ? 'bg-paper-3' : 'bg-paper';
+          const bg = future ? 'bg-transparent border-dashed border-paper-4!' : bloom ? 'bg-cobalt text-paper' : grownDay ? ['bg-lime-light', 'bg-lime-light', 'bg-lime', 'bg-lime', 'bg-lime-deep text-paper'][t!.stage] : wilt ? 'bg-paper-3' : 'bg-paper';
           return (
             <button
               key={date}
@@ -421,7 +421,7 @@ function SessionLog() {
             </span>
             <span className="flex-1 min-w-0 truncate text-[15px]">{s.taskText || variantLabel(s.variant)}</span>
             <span className="font-mono text-[11px] shrink-0">{s.focusMinutes}m</span>
-            <span className={cx('ff-chip shrink-0 w-[64px] justify-center !px-1', s.state === 'abandoned' ? 'bg-ink text-paper' : s.taskStatus === 'completed' ? 'bg-cobalt text-paper' : 'bg-lime')}>
+            <span className={cx('ff-chip shrink-0 w-[64px] justify-center px-1!', s.state === 'abandoned' ? 'bg-ink text-paper' : s.taskStatus === 'completed' ? 'bg-cobalt text-paper' : 'bg-lime')}>
               {s.state === 'abandoned' ? 'Wilted' : s.taskStatus === 'completed' ? 'Bloom' : s.taskStatus === 'carried' ? 'Carry' : 'Grown'}
             </span>
           </li>

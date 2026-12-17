@@ -32,7 +32,7 @@ export function StreakChip({ className }: { className?: string }) {
   const { data } = useStreak();
   const n = data?.currentStreak ?? 0;
   return (
-    <span className={cx('ff-key !cursor-default gap-1.5 !px-2.5', n ? 'ff-key-dark' : '', className)} title={n ? `${n}-day streak` : 'No streak yet — grow a tree today'}>
+    <span className={cx('ff-key cursor-default! gap-1.5 px-2.5!', n ? 'ff-key-dark' : '', className)} title={n ? `${n}-day streak` : 'No streak yet — grow a tree today'}>
       <Sprite buf={drawNavIcon(n ? 'flame' : 'flame-cold')} scale={2} className="-my-1" />
       <span className={cx('ff-num text-[20px]', n ? 'text-lime' : 'text-ink-muted')}>{n}</span>
     </span>

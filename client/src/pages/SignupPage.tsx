@@ -127,7 +127,7 @@ export default function SignupPage() {
           label="Password"
           htmlFor="password"
           error={errors.password?.message}
-          right={pw ? <span className={cx('ff-label', score >= 3 ? '!text-cobalt' : '')}>{STRENGTH[score]}</span> : undefined}
+          right={pw ? <span className={cx('ff-label', score >= 3 ? 'text-cobalt!' : '')}>{STRENGTH[score]}</span> : undefined}
         >
           <div className="relative">
             <Input
@@ -167,14 +167,14 @@ export default function SignupPage() {
         </div>
 
         <label className="flex items-start gap-2.5 text-[14px] cursor-pointer">
-          <input type="checkbox" className="mt-1 w-5 h-5 accent-[#2244F2]" {...register('over13')} />
+          <input type="checkbox" className="mt-1 w-5 h-5 accent-cobalt" {...register('over13')} />
           <span>
             I’m 13 or older. My island is private until I choose to show it on the boards.
             {errors.over13 && <span className="block text-cobalt text-[13px] mt-1">{errors.over13.message}</span>}
           </span>
         </label>
 
-        <Button type="submit" size="lg" block loading={isSubmitting} className="!mt-5">
+        <Button type="submit" size="lg" block loading={isSubmitting} className="mt-1.5">
           {isSubmitting ? 'Planting…' : <>Create my forest <ArrowRight size={18} /></>}
         </Button>
       </form>

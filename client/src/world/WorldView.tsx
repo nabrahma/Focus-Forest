@@ -149,7 +149,7 @@ export default function WorldView({ world, className, interactive = true, focus,
 
   return (
     <div className={(className?.includes('absolute') ? '' : 'relative ') + 'overflow-hidden bg-cobalt ' + (className ?? '')}>
-      <canvas ref={ref} className="absolute inset-0 w-full h-full block outline-none" tabIndex={interactive ? 0 : -1} role="img" aria-label={label} />
+      <canvas ref={ref} className="absolute inset-0 w-full h-full block outline-hidden" tabIndex={interactive ? 0 : -1} role="img" aria-label={label} />
       {tip && <Tooltip {...tip} />}
       {children}
     </div>

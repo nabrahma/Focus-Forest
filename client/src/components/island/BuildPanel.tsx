@@ -59,7 +59,7 @@ export function IslandCard({ mine, onBuild }: { mine: MyIsland | undefined; onBu
           </li>
         ))}
       </ul>
-      <button onClick={onBuild} className="ff-key w-full justify-center border-[3px] border-ink !h-[54px] text-[19px]">
+      <button onClick={onBuild} className="ff-key w-full justify-center border-[3px] border-ink h-[54px]! text-[19px]">
         <Sprite buf={drawNavIcon('hammer')} scale={2} className="-my-1" />
         Build your island
       </button>
@@ -117,7 +117,7 @@ export function BuildPanel({
               <button
                 key={it.uid}
                 onClick={() => onPlace({ kind: 'item', uid: it.uid, item: it.item })}
-                className="ff-key border-[3px] border-ink !h-auto !px-2 !py-1.5 flex-col !gap-1"
+                className="ff-key border-[3px] border-ink h-auto! px-2! py-1.5! flex-col gap-1!"
                 title={`Place ${CATALOG_BY_ID[it.item].name}`}
               >
                 <span className="h-[40px] flex items-end">
@@ -188,7 +188,7 @@ function ExpandCard({ level, balance, busy, onExpand }: { level: number; balance
         <button
           onClick={onExpand}
           disabled={busy || maxed || balance < cost}
-          className={cx('ff-key border-[3px] border-ink !h-11 shrink-0', (maxed || balance < cost) && 'opacity-60')}
+          className={cx('ff-key border-[3px] border-ink h-11! shrink-0', (maxed || balance < cost) && 'opacity-60')}
         >
           {maxed ? 'Max' : <Leaves n={cost} size="sm" />}
         </button>
@@ -206,7 +206,7 @@ function ExpandCard({ level, balance, busy, onExpand }: { level: number; balance
 export function CarryBar({ carry, onStore, onSell, onCancel, busy }: { carry: Carry; onStore: () => void; onSell: (uid: string) => void; onCancel: () => void; busy: boolean }) {
   const item = carry.kind === 'item' ? CATALOG_BY_ID[carry.item] : null;
   return (
-    <div className="ff-panel !shadow-hard-lg flex items-center gap-3 px-3 py-2 pointer-events-auto">
+    <div className="ff-panel shadow-hard-lg! flex items-center gap-3 px-3 py-2 pointer-events-auto">
       {item ? <Sprite buf={spriteOf(item.id)} scale={1} /> : <Sprite buf={drawNavIcon('forest')} scale={2} />}
       <div className="min-w-0">
         <div className="text-[17px] leading-none">{item ? item.name : 'Moving a tree'}</div>

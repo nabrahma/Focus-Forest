@@ -102,7 +102,7 @@ export default function SquadPage() {
               {focusing} focusing now
             </Chip>
           </div>
-          <h1 className="ff-title break-words">{group.name}</h1>
+          <h1 className="ff-title wrap-break-word">{group.name}</h1>
           <p className="font-mono text-[12px] text-ink-muted mt-2">{group.memberCount}/{MAX_MEMBERS} members</p>
         </div>
         <div className="shrink-0">

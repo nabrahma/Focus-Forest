@@ -104,7 +104,7 @@ export default function LoginPage() {
           </div>
         </Field>
 
-        <Button type="submit" size="lg" block loading={isSubmitting} className="!mt-6">
+        <Button type="submit" size="lg" block loading={isSubmitting} className="mt-2">
           {isSubmitting ? 'Entering the forest…' : <>Log in <ArrowRight size={18} /></>}
         </Button>
       </form>

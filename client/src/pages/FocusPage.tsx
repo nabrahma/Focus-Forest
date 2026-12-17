@@ -243,14 +243,14 @@ function MioWidget({ line, hasNews, waiting, onTalk, progress, stage }: { line: 
       animate={{ y: 0, opacity: 1, transition: { delay: 0.35, duration: 0.25 } }}
       exit={{ y: 16, opacity: 0, transition: { duration: 0.12 } }}
     >
-      <button onClick={onTalk} className="shrink-0 relative -mr-1 z-[1]" aria-label="Talk to Mio">
+      <button onClick={onTalk} className="shrink-0 relative -mr-1 z-1" aria-label="Talk to Mio">
         <MioPortrait face={line.face ?? 'smile'} scale={2} className="drop-shadow-[3px_3px_0_#0D0D14]" />
         {hasNews && <span className="absolute top-1 right-2 w-7 h-7 bg-lime border-[3px] border-ink flex items-center justify-center text-[16px] ff-bob">!</span>}
       </button>
       <div className="ff-panel relative mb-4 min-w-0">
         <Tail bottom={18} />
         <div className="flex items-center justify-between gap-3 px-3 pt-2">
-          <span className="ff-chip bg-lime !h-6">
+          <span className="ff-chip bg-lime h-6!">
             Mio
           </span>
           <span className="font-mono text-[11px] text-ink-muted whitespace-nowrap">
@@ -295,7 +295,7 @@ function ParkThought() {
             save();
           }}
         >
-          <input autoFocus className="ff-input !h-10 !text-[15px]" placeholder="A thought for later…" value={text} maxLength={120} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Escape' && setOpen(false)} aria-label="Park a thought for later" />
+          <input autoFocus className="ff-input h-10! text-[15px]!" placeholder="A thought for later…" value={text} maxLength={120} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Escape' && setOpen(false)} aria-label="Park a thought for later" />
           <Button type="submit" size="sm">
             Park
           </Button>
@@ -426,7 +426,7 @@ function TimerPanel({ firstDay, daysAway }: { firstDay: boolean; daysAway: numbe
           What are you working on? <span className="normal-case tracking-normal font-normal text-ink-muted">— optional</span>
         </label>
         <div className="relative md:mt-2">
-          <input id="task" className="ff-input pr-16 max-md:!h-11" placeholder={mobile ? 'What are you working on?' : 'e.g. Finish chapter 4 notes'} value={task} maxLength={TASK_MAX} onChange={e => setTask(e.target.value)} />
+          <input id="task" className="ff-input pr-16 max-md:h-11!" placeholder={mobile ? 'What are you working on?' : 'e.g. Finish chapter 4 notes'} value={task} maxLength={TASK_MAX} onChange={e => setTask(e.target.value)} />
           {task && <span className="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[11px] text-ink-muted">{task.length}/{TASK_MAX}</span>}
         </div>
         <p className="max-md:order-last text-[14px] mt-2.5 md:mt-2 flex items-start gap-1.5 text-ink-soft leading-snug">
@@ -434,7 +434,7 @@ function TimerPanel({ firstDay, daysAway }: { firstDay: boolean; daysAway: numbe
           <span>
             {s.carryForwardTask && task === s.carryForwardTask ? 'Carried over from last time. ' : ''}
             Finish it and your tree <b className="font-normal text-cobalt">blooms</b>.{' '}
-            <button type="button" onClick={openGrowthGuide} className="ff-link !text-[13px] whitespace-nowrap">
+            <button type="button" onClick={openGrowthGuide} className="ff-link text-[13px]! whitespace-nowrap">
               How growing works ?
             </button>
           </span>
@@ -605,7 +605,7 @@ function SessionHud({ remaining, elapsed, projected }: { remaining: number; elap
       <div className="fixed top-3 right-3 sm:top-5 sm:right-5 z-30 flex gap-2">
         <LofiKey compact />
         {canFullscreen && (
-          <button onClick={toggleFullscreen} className="ff-btn ff-btn-secondary ff-btn-sm w-10 !px-0" aria-label={fullscreen ? 'Exit full screen' : 'Full screen'}>
+          <button onClick={toggleFullscreen} className="ff-btn ff-btn-secondary ff-btn-sm w-10 px-0!" aria-label={fullscreen ? 'Exit full screen' : 'Full screen'}>
             {fullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
           </button>
         )}
@@ -634,7 +634,7 @@ function SessionHud({ remaining, elapsed, projected }: { remaining: number; elap
         </div>
         <div className="ff-band border-t-[3px] flex items-center gap-3 px-4 py-2.5 text-[16px]">
           <span className="whitespace-nowrap text-ink tabular-nums">{doneMin} of {Math.round(total / 60)} min</span>
-          <Meter value={elapsed} segments={16} className="flex-1 !p-[2px] !border-2 [&>span]:!w-auto [&>span]:flex-1 [&>span]:!h-3" label="Session progress" />
+          <Meter value={elapsed} segments={16} className="flex-1 p-[2px]! border-2! [&>span]:w-auto! [&>span]:flex-1 [&>span]:h-3!" label="Session progress" />
           <span className="ff-num text-cobalt w-12 text-right">{pct}%</span>
         </div>
       </section>

@@ -91,7 +91,7 @@ export default function ResultModal() {
               </span>
             </div>
             <StageBar value={after.stageProgress} />
-            <button type="button" onClick={openGrowthGuide} className="ff-link !text-[13px] mt-2">
+            <button type="button" onClick={openGrowthGuide} className="ff-link text-[13px]! mt-2">
               How growing works ?
             </button>
           </div>
@@ -112,7 +112,7 @@ export default function ResultModal() {
             <div className="mt-5 text-left border-[3px] border-dashed border-ink bg-paper-2 p-3">
               <div className="flex items-center justify-between">
                 <span className="ff-label">Parked during focus</span>
-                <button type="button" className="ff-link !text-[13px]" onClick={() => setParked([])}>
+                <button type="button" className="ff-link text-[13px]!" onClick={() => setParked([])}>
                   Clear
                 </button>
               </div>

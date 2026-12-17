@@ -193,7 +193,7 @@ export function JoinGroupModal({ open, onClose, onJoined }: { open: boolean; onC
               maxLength={6}
               aria-label={`Character ${i + 1}`}
               className={cx(
-                'w-full h-14 sm:h-16 text-center font-dot text-[30px] tracking-[0.2em] text-cobalt border-[3px] border-ink bg-white/70 outline-none transition-shadow focus:shadow-hard-cobalt',
+                'w-full h-14 sm:h-16 text-center font-dot text-[30px] tracking-[0.2em] text-cobalt border-[3px] border-ink bg-white/70 outline-hidden transition-shadow focus:shadow-hard-cobalt',
                 error ? 'bg-lime-light' : ''
               )}
             />

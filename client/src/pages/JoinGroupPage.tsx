@@ -41,7 +41,7 @@ export default function JoinGroupPage() {
   const err = state.kind === 'error' ? MESSAGES[state.code] ?? { title: 'Couldn’t join', body: 'Something went wrong. Try the link again.' } : null;
 
   return (
-    <div className="min-h-[100dvh] flex items-center justify-center p-5">
+    <div className="min-h-dvh flex items-center justify-center p-5">
       <div className="ff-panel w-full max-w-[420px] p-6 flex flex-col items-center text-center">
         <div className="ff-screen w-full flex items-end justify-center h-[150px]">
           {state.kind === 'joining' && <PixelTree stage={1} scale={2} />}

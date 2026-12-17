@@ -66,7 +66,7 @@ function Prop({ buf, scale = S, style, className }: { buf: Buf; scale?: number; 
       alt=""
       aria-hidden
       draggable={false}
-      className={join('pixel absolute pointer-events-none select-none z-[2]', className)}
+      className={join('pixel absolute pointer-events-none select-none z-2', className)}
       style={{ width: buf.w * scale, height: buf.h * scale, ...style }}
     />
   );
@@ -136,7 +136,7 @@ function useArtWidth() {
 export function Awning() {
   const [ref, w] = useArtWidth();
   return (
-    <div ref={ref} aria-hidden className="absolute -left-[3px] -right-[3px] pointer-events-none z-[2]" style={{ top: -(AWNING_H - 4) * S }}>
+    <div ref={ref} aria-hidden className="absolute left-[-3px] right-[-3px] pointer-events-none z-2" style={{ top: -(AWNING_H - 4) * S }}>
       {w > 8 && <img src={urlOf(drawAwning(w))} alt="" className="pixel block" style={{ width: w * S, height: AWNING_H * S }} />}
     </div>
   );

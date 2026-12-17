@@ -47,7 +47,7 @@ export default function GrowthGuide({ open, onClose }: { open: boolean; onClose:
       <div className="space-y-2.5 sm:space-y-4 -my-2 -mx-1 sm:mx-0">
         {/* the five stages, drawn by the game, and what one session gives */}
         <div className="border-[3px] border-ink shadow-hard-sm">
-          <div className="bg-cobalt bg-[linear-gradient(#84EE3E33_1px,transparent_1px),linear-gradient(90deg,#84EE3E33_1px,transparent_1px)] bg-[length:24px_24px] px-2 pt-1.5">
+          <div className="bg-cobalt bg-[linear-gradient(#84EE3E33_1px,transparent_1px),linear-gradient(90deg,#84EE3E33_1px,transparent_1px)] bg-size-[24px_24px] px-2 pt-1.5">
             <div className="grid grid-cols-5 items-end">
               {STAGE_NAMES.map((name, k) => (
                 <div key={name} className="flex flex-col items-center">

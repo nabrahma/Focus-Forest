@@ -3,7 +3,7 @@ import PixelTree from '../components/pixel/PixelTree';
 
 export default function NotFoundPage() {
   return (
-    <div className="min-h-[100dvh] flex flex-col items-center justify-center text-center p-6">
+    <div className="min-h-dvh flex flex-col items-center justify-center text-center p-6">
       <PixelTree stage={0} scale={3} animated={false} />
       <div className="ff-label mt-4">Error 404</div>
       <h1 className="ff-title mt-3">Nothing grows here</h1>

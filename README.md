@@ -119,7 +119,7 @@ flowchart LR
 
 | Part | What it uses |
 | --- | --- |
-| **Client** | React 18, TypeScript, Vite, Tailwind, TanStack Query, Zustand, React Router |
+| **Client** | React 19, TypeScript, Vite, Tailwind 4, TanStack Query, Zustand, React Router. Runs in browsers from 2023 on (Safari 16.4, Chrome 111, Firefox 128). |
 | **Art** | Everything is drawn in code on a palette-indexed pixel buffer: the island, trees, Mio, the clouds, the icons and the logo. The isometric renderer, Mio's pathfinding and the sky all live in `client/src/world/`. |
 | **Audio** | Amagi FM synthesises chords, drums and vinyl crackle live with Web Audio. It uses no audio files, and the wall clock decides what plays, so everyone hears the same broadcast. |
 | **API** | Express 5, TypeScript, Zod validation, Helmet, rate limiting |

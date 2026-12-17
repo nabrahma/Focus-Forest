@@ -101,7 +101,7 @@ export default function StoryDialog({ open, title, lines, onClose }: { open: boo
   return createPortal(
     <AnimatePresence>
       {open && line && (
-        <motion.div className="fixed inset-0 z-[120] flex items-end justify-center p-3 sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
+        <motion.div className="fixed inset-0 z-120 flex items-end justify-center p-3 sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
           <div className="absolute inset-0 bg-cobalt-night/70" onClick={advance} aria-hidden />
           <motion.div
             role="dialog"
@@ -177,7 +177,7 @@ export default function StoryDialog({ open, title, lines, onClose }: { open: boo
               </div>
 
               {/* speaker tab, notched on the right like a cartridge label */}
-              <div className="absolute -top-[22px] left-3 sm:left-5 flex items-center h-[38px] pl-3 pr-7 bg-ink" style={{ clipPath: 'polygon(0 0, calc(100% - 18px) 0, 100% 100%, 0 100%)' }}>
+              <div className="absolute top-[-22px] left-3 sm:left-5 flex items-center h-[38px] pl-3 pr-7 bg-ink" style={{ clipPath: 'polygon(0 0, calc(100% - 18px) 0, 100% 100%, 0 100%)' }}>
                 <span className={cx('font-dot text-[17px] sm:text-[19px] tracking-[0.12em] uppercase', mio ? 'text-lime' : who === 'sora' ? 'text-cobalt-light' : who === 'wren' ? 'text-lime-light' : who === 'murmur' ? 'text-paper-4 italic' : 'text-paper-3')}>
                   {name.name || 'Narration'}
                 </span>

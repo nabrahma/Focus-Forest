@@ -106,7 +106,7 @@ export function PosterHead({ title, icon, band, right, className }: { title: Rea
     <div className={cx('ff-panel-flat relative', className)}>
       <Tape />
       <div className="flex items-center md:items-start justify-between gap-4 px-4 sm:px-5 pt-3 pb-2 md:pt-4 md:pb-2.5">
-        <h1 className="ff-title max-md:!text-[28px] min-w-0">{title}</h1>
+        <h1 className="ff-title max-md:text-[28px]! min-w-0">{title}</h1>
         <div className="flex items-center gap-3 shrink-0">
           {right}
           {icon && <Stamp icon={icon} tilt={4} className="-my-1" />}
@@ -388,7 +388,7 @@ export function Modal({ open, onClose, title, eyebrow, icon, children, width = 4
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-3 sm:p-6"
+          className="fixed inset-0 z-100 flex items-end sm:items-center justify-center p-3 sm:p-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -399,7 +399,7 @@ export function Modal({ open, onClose, title, eyebrow, icon, children, width = 4
             ref={panelRef}
             role="dialog"
             aria-modal="true"
-            className={cx('relative w-full max-h-[92dvh] flex flex-col', bare ? '' : 'ff-panel !shadow-hard-lg')}
+            className={cx('relative w-full max-h-[92dvh] flex flex-col', bare ? '' : 'ff-panel shadow-hard-lg!')}
             style={{ maxWidth: width }}
             initial={{ y: 24, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
@@ -424,7 +424,7 @@ export function Modal({ open, onClose, title, eyebrow, icon, children, width = 4
             ) : (
               <div className="overflow-y-auto ff-scroll min-h-0">
                 {(eyebrow || title) && (
-                  <div className="px-5 sm:px-6 pt-4 pb-3 !pr-[60px] border-b-[3px] border-ink flex items-center gap-4">
+                  <div className="px-5 sm:px-6 pt-4 pb-3 pr-[60px]! border-b-[3px] border-ink flex items-center gap-4">
                     {icon && <Stamp icon={icon} tone="lime" tilt={-4} className="shrink-0" />}
                     <div className="min-w-0">
                       {eyebrow && <div className="ff-label text-cobalt mb-1.5">{eyebrow}</div>}
