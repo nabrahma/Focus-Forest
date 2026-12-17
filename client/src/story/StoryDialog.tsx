@@ -30,7 +30,7 @@ export default function StoryDialog({ open, title, lines, onClose }: { open: boo
   const line = lines[i];
   const full = line ? line.text.length : 0;
   const typing = shown < full;
-  const timer = useRef<number>();
+  const timer = useRef<number | undefined>(undefined);
   const since = useRef(0);
 
   useEffect(() => {

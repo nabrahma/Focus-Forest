@@ -182,7 +182,7 @@ export function JoinGroupModal({ open, onClose, onJoined }: { open: boolean; onC
           {chars.map((ch, i) => (
             <input
               key={i}
-              ref={el => (refs.current[i] = el)}
+              ref={el => { refs.current[i] = el; }}
               value={ch}
               onChange={e => setAt(i, e.target.value)}
               onKeyDown={e => {

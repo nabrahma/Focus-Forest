@@ -18,7 +18,7 @@ function portraitURL(face: MioFace, blink: boolean, night: boolean) {
 export default function MioPortrait({ face = 'smile', scale = 2, className, talking }: { face?: MioFace; scale?: number; className?: string; talking?: boolean }) {
   const [blink, setBlink] = useState(false);
   const [bob, setBob] = useState(0);
-  const t = useRef<number>();
+  const t = useRef<number | undefined>(undefined);
   useEffect(() => {
     const loop = () => {
       t.current = window.setTimeout(() => {
