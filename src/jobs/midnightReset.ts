@@ -1,5 +1,6 @@
 import cron, { type ScheduledTask } from "node-cron";
 import { prisma } from "../lib/prisma";
+import { isZone, offsetOf } from "../lib/timezone";
 import { upsertStreak, resetStreak, toUtcMidnight } from "../services/streakService";
 import { updateSoloLeaderboard, updateGroupsLeaderboard } from "../services/leaderboardService";
 
@@ -36,6 +37,13 @@ export function isLocalMidnight(
  * time is inside the midnight window.
  */
 async function getMidnightOffsets(utcDate: Date): Promise<number[]> {
+  // daylight saving: bring everyone with a real zone onto today's offset first
+  const zones = await prisma.user.groupBy({ by: ["timeZone"], where: { timeZone: { not: null } } });
+  for (const z of zones) {
+    if (!z.timeZone || !isZone(z.timeZone)) continue;
+    const off = offsetOf(z.timeZone, utcDate);
+    await prisma.user.updateMany({ where: { timeZone: z.timeZone, NOT: { utcOffset: off } }, data: { utcOffset: off } });
+  }
   const distinct = await prisma.user.groupBy({ by: ["utcOffset"] });
   return distinct
     .map((row) => row.utcOffset)

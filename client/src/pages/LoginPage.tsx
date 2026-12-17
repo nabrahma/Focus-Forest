@@ -79,7 +79,7 @@ export default function LoginPage() {
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-5 space-y-4">
         <Field label="Email" htmlFor="email" error={errors.email?.message}>
-          <Input id="email" type="email" autoComplete="email" placeholder="you@college.edu" invalid={!!errors.email} {...register('email')} />
+          <Input id="email" type="email" autoComplete="email" placeholder="you@example.com" invalid={!!errors.email} {...register('email')} />
         </Field>
 
         <Field label="Password" htmlFor="password" error={errors.password?.message}>
@@ -109,11 +109,24 @@ export default function LoginPage() {
         </Button>
       </form>
 
-      <div className="mt-5 pt-4 border-t-[3px] border-ink flex items-center justify-between gap-3">
-        <span className="text-[13px] text-ink-muted">New to FocusForest?</span>
-        <Link to="/signup" state={location.state} className="ff-link">
-          Plant your first seed
-        </Link>
+      <div className="mt-5 pt-4 border-t-[3px] border-ink">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[13px] text-ink-muted">New to FocusForest?</span>
+          <Link to="/signup" state={location.state} className="ff-link">
+            Create an account
+          </Link>
+        </div>
+        <Button
+          variant="secondary"
+          block
+          className="mt-3"
+          onClick={async () => {
+            await useAuthStore.getState().enterGuest();
+            navigate('/', { replace: true });
+          }}
+        >
+          Just start focusing, no account needed
+        </Button>
       </div>
       <DevModeEntry />
     </AuthLayout>

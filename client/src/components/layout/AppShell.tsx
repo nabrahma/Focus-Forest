@@ -18,6 +18,7 @@ import { GrowthGuideHost } from '../garden/GrowthGuide';
 import PageSkeleton from './PageSkeleton';
 import { preloadAllPages, preloadRoute } from '../../routes';
 import { isDevMode } from '../../dev/devMode';
+import { isGuest } from '../../lib/guest';
 
 /** The whole app: four places, nothing else. */
 export const NAV: { to: string; label: string; icon: NavIconName; end?: boolean }[] = [
@@ -104,6 +105,12 @@ function TopBar({ dev }: { dev: boolean }) {
           <LofiKey compact={false} className="hidden sm:inline-flex" />
           <LofiKey compact className="sm:hidden" />
           <StreakChip className="border-[3px] border-ink shadow-hard-sm" />
+          {isGuest() && (
+            <Link to="/signup" className="ff-btn ff-btn-primary ff-btn-sm whitespace-nowrap" title="Make an account to keep your island on every device">
+              <span className="sm:hidden">Save</span>
+              <span className="max-sm:hidden">Save your island</span>
+            </Link>
+          )}
           <Link to="/me" {...prefetch('/me')} className="hidden md:inline-flex border-[3px] border-ink shadow-hard-sm hover:-translate-y-px transition-transform" aria-label="Your profile">
             <Avatar name={user?.name} url={user?.avatarUrl} size={44} />
           </Link>

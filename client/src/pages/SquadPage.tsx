@@ -7,10 +7,10 @@ import { groupApi } from '../api';
 import { useAuthStore } from '../stores/authStore';
 import { useGroupCalendar, useGroupDetails, useGroupMemberStatus, useGroupStats } from '../hooks/useForestData';
 import { formatMinutes, mondayOf, todayStr, weekDates, weekdayShort } from '../lib/forest';
-import { Avatar, Band, Button, Chip, Skeleton, Stat, cx } from '../components/ui';
+import { Avatar, Band, Button, Chip, Meter, Skeleton, Stat, cx } from '../components/ui';
 import { PageContainer } from '../components/layout/Brand';
 import PixelIcon from '../components/pixel/PixelIcon';
-import { MiniTree } from '../components/pixel/PixelTree';
+import PixelTree, { MiniTree } from '../components/pixel/PixelTree';
 import { speciesOf } from '../world/world';
 import { hashStr } from '../world/art';
 import { ConfirmModal, InviteCode, inviteLink, useCopy } from '../components/groups/GroupModals';
@@ -18,6 +18,9 @@ import { ConfirmModal, InviteCode, inviteLink, useCopy } from '../components/gro
 const MAX_MEMBERS = 5;
 
 /** One squad: who's focusing now, everyone's week of trees, and the numbers. */
+/** Full trees each member adds toward the squad's weekly Heartwood. */
+const SQUAD_TREES_EACH = 4;
+
 export default function SquadPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -112,7 +115,29 @@ export default function SquadPage() {
           )}
         </div>
       </div>
-      <Band>{members.length} friends + 7 days = one race</Band>
+      <Band>{members.length} friends + 7 days = one Heartwood</Band>
+
+      {/* The squad's shared goal: not who's ahead, what you grow together */}
+      {(() => {
+        const goal = members.length * SQUAD_TREES_EACH;
+        const grown = days.reduce((n, date) => n + members.filter(m => (grid.get(date)?.get(m.userId)?.stage ?? 0) >= 4).length, 0);
+        const pct = Math.min(1, grown / Math.max(1, goal));
+        return (
+          <section className="ff-panel mt-5 p-4 sm:p-5 flex items-center gap-4" aria-label="This week's squad goal">
+            <PixelTree stage={pct >= 1 ? 4 : pct >= 0.66 ? 3 : pct >= 0.33 ? 2 : 1} glow={pct >= 1 ? 4 : 0} scale={1} animated={pct >= 1} />
+            <div className="flex-1 min-w-0">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-[18px]">{pct >= 1 ? 'Your Heartwood is in full bloom!' : 'This week’s shared Heartwood'}</span>
+                <span className="ff-num text-[20px] text-cobalt tabular-nums">
+                  {grown}/{goal}
+                </span>
+              </div>
+              <Meter value={pct} segments={goal > 0 ? Math.min(20, goal) : 10} className="mt-2" label="Squad goal" />
+              <p className="font-mono text-[12px] text-ink-muted mt-2">{SQUAD_TREES_EACH} full trees each this week grows it together. Everyone’s counts.</p>
+            </div>
+          </section>
+        );
+      })()}
       </div>
 
       {/* The board: members × this week */}

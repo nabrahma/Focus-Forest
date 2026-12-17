@@ -48,6 +48,8 @@ interface SessionState {
 
   // Task carried into the next session (PRD 3.3 "Carry Forward")
   carryForwardTask: string | null;
+  /** Stray thoughts parked during focus, to deal with after (not now). */
+  parked: string[];
 
   // Live loop
   phase: Phase;
@@ -60,6 +62,9 @@ interface SessionState {
   /** Time spent away from the app during this focus block, and since when (if away now). */
   hiddenMs: number;
   hiddenSince: number | null;
+  /** This block's id on the client, and when it started if the server couldn't be reached (offline). */
+  clientSessionId: string | null;
+  localStart: number | null;
   lastResult: SessionResult | null;
   witheredAt: number | null;
 
@@ -77,6 +82,8 @@ const LOOP_DEFAULTS = {
   completedInSet: 0,
   hiddenMs: 0,
   hiddenSince: null,
+  clientSessionId: null,
+  localStart: null,
 };
 
 export const useSessionStore = create<SessionState>()(
@@ -91,6 +98,7 @@ export const useSessionStore = create<SessionState>()(
       species: 'oak',
       sound: true,
       carryForwardTask: null,
+      parked: [],
       ...LOOP_DEFAULTS,
       lastResult: null,
       witheredAt: null,

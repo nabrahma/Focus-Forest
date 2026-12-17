@@ -8,12 +8,12 @@ import StoryDialog from '../story/StoryDialog';
 import Sign from '../components/pixel/Sign';
 import { openGrowthGuide } from '../components/garden/GrowthGuide';
 import MioPortrait from '../story/MioPortrait';
-import { STAGE_CHEERS, TUTORIAL, type Line } from '../story/story';
+import { STAGE_CHEERS, type Line } from '../story/story';
 import { sfxGrow, sfxStage } from '../lib/sfx';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Maximize2, Minimize2, Settings2 } from 'lucide-react';
 import { useSessionStore } from '../stores/sessionStore';
-import { useStreak, useTreeCalendar, useTreeToday } from '../hooks/useForestData';
+import { useStreak, useTreeCalendar, useTreeToday, useLiveKeepers } from '../hooks/useForestData';
 import toast from 'react-hot-toast';
 import { Lock } from 'lucide-react';
 import { MiniTree } from '../components/pixel/PixelTree';
@@ -26,7 +26,7 @@ import { Button, Meter, Modal, cx } from '../components/ui';
 import PixelTree from '../components/pixel/PixelTree';
 import PixelIcon from '../components/pixel/PixelIcon';
 import Sprite from '../components/pixel/Sprite';
-import { Spiral, Tail, Tape } from '../components/pixel/Decor';
+import { Spiral, Tail } from '../components/pixel/Decor';
 import { drawNavIcon } from '../world/icons';
 import VariantPickerModal from '../components/session/VariantPickerModal';
 import DayModal from '../components/garden/DayModal';
@@ -34,6 +34,8 @@ import type { CardDay } from '../components/pixel/DayCard';
 import WorldView from '../world/WorldView';
 import { useIsland } from '../world/useIsland';
 import { cardTitle } from '../world/cards';
+import { isGuest } from '../lib/guest';
+import { useSearchParams } from 'react-router-dom';
 import type { SessionVariant } from '../types';
 
 /**
@@ -55,9 +57,7 @@ export default function FocusPage() {
   const left = useCountdown(deadline);
   const mobile = useIsMobile(900);
   const [openDay, setOpenDay] = useState<CardDay | null>(null);
-  const [dialog, setDialog] = useState<{ title?: string; lines: Line[]; chapter?: string; outro?: boolean } | null>(null);
-  /** Growth of the tutorial's demo tree, or null when there's no tutorial on. */
-  const [lesson, setLesson] = useState<number | null>(null);
+  const [dialog, setDialog] = useState<{ title?: string; lines: Line[]; chapter?: string } | null>(null);
   const [cheer, setCheer] = useState<{ stage: number; key: number } | null>(null);
 
   const focusing = phase === 'focus' || phase === 'starting';
@@ -70,14 +70,13 @@ export default function FocusPage() {
   const elapsed = total ? 1 - remaining / total : 0;
   const base = today?.stageProgress ?? today?.stage ?? 0;
   const projected = focusing ? base + growthPreview(focusMinutes) * elapsed : base;
-  const teaching = lesson !== null;
-  // a cheer belongs to the moment it happened: never carry one from the
-  // lesson (or an earlier session) into the next grove
+  // a cheer belongs to the moment it happened: never carry one from an
+  // earlier session into the next grove
   useEffect(() => {
-    if (!teaching && phase !== 'focus') setCheer(null);
-  }, [teaching, phase]);
-  const growth = quantizeGrowth(teaching ? lesson : Math.min(4, Math.max(0.35, projected)));
-  const inGrove = focusing || teaching;
+    if (phase !== 'focus') setCheer(null);
+  }, [phase]);
+  const growth = quantizeGrowth(Math.min(4, Math.max(0.35, projected)));
+  const inGrove = focusing;
   const { world: island, today: todayDate, sky } = useIsland(null);
   const grove = useMemo(
     () =>
@@ -108,14 +107,15 @@ export default function FocusPage() {
   // Each growth step plucks a note; a new stage plays a chord and Mio cheers.
   const lastG = useRef(growth);
   useEffect(() => {
-    if (((focusing && phase === 'focus') || teaching) && growth > lastG.current) sfxGrow(growth);
+    if (focusing && phase === 'focus' && growth > lastG.current) sfxGrow(growth);
     lastG.current = growth;
-  }, [growth, focusing, phase, teaching]);
+  }, [growth, focusing, phase]);
 
-  // Only the prologue plays by itself (a first visit needs it). Every later
-  // chapter waits behind Mio's "!" until you ask: the story is a reward you
-  // pull, never a popup over the timer or the break.
-  const calm = !focusing && !teaching && !lastResult && phase === 'idle' && !openDay && !dialog;
+  // Only the prologue plays by itself: it's the reward for a new keeper's
+  // first session, once they're back from it. Every later chapter waits
+  // behind Mio's "!" until you ask: the story is a reward you pull, never a
+  // popup over the timer or the break.
+  const calm = !focusing && !lastResult && phase === 'idle' && !openDay && !dialog;
   useEffect(() => {
     if (!calm || !story.nextUnseen || story.nextUnseen.id !== 'prologue') return;
     const c = story.nextUnseen;
@@ -128,19 +128,21 @@ export default function FocusPage() {
     if (c) setDialog({ title: `Chapter ${c.n} · ${c.title}`, lines: c.lines, chapter: c.id });
     else setDialog({ lines: [story.line] });
   };
-  const endLesson = (handOver = false) => {
-    story.finishTutorial();
-    setLesson(null);
-    // Mio's last line hands over Grandma's cheat sheet: the point system
-    if (handOver) window.setTimeout(openGrowthGuide, 450);
-  };
   const closeDialog = () => {
     if (dialog?.chapter) story.markRead(dialog.chapter);
-    // The prologue ends on "focus with me for five seconds": the lesson starts.
-    if (dialog?.chapter === 'prologue' && !story.save.tutorialDone) setLesson(LESSON_FROM);
-    if (dialog?.outro) endLesson(true);
     setDialog(null);
   };
+
+  // Deep links and home-screen shortcuts: /?start=50&task=… starts a session
+  // straight away (handy from a calendar block or a Siri/Android shortcut).
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    const start = Number(params.get('start'));
+    if (!start || phase !== 'idle') return;
+    const task = params.get('task');
+    setParams({}, { replace: true });
+    if (start >= 1 && start <= 240) void beginFocus(task?.slice(0, 200) || null, Math.round(start));
+  }, [params, phase, setParams]);
 
   const openPlot = (date: string) => {
     const t = date === todayDate && today ? today : trees?.find(x => x.date === date);
@@ -154,7 +156,7 @@ export default function FocusPage() {
         label={inGrove ? 'Today’s tree, growing while you focus. Mio is watering it.' : 'Your island. Each tree is a day you focused.'}
         className={cx(mobile && !focusing ? 'h-[clamp(176px,calc(100dvh-var(--ff-top)-var(--ff-bottom)-364px),46dvh)] shrink-0 border-b-[3px] border-ink' : 'absolute inset-0')}
         focus={inGrove ? { date: todayDate, scale: mobile ? 4 : 6 } : null}
-        live={phase === 'focus' || teaching}
+        live={phase === 'focus'}
         insets={insets}
         avoid={avoid}
         interactive={!inGrove}
@@ -168,7 +170,7 @@ export default function FocusPage() {
         }}
         onSelect={p => p && openPlot(p.date)}
       >
-        {teaching ? <LessonTitle /> : <HudTitle focusing={focusing} onBreak={onBreak} projected={projected} />}
+        <HudTitle focusing={focusing} onBreak={onBreak} projected={projected} />
         {/* Mio steps out of the corner while she's in the dialogue, and comes back after */}
         <AnimatePresence>
           {!inGrove && !mobile && !dialog && (
@@ -179,17 +181,7 @@ export default function FocusPage() {
       </WorldView>
 
       <AnimatePresence mode="wait" initial={false}>
-        {teaching ? (
-          !dialog && (
-            <motion.div key="lesson" className="absolute inset-x-0 bottom-0 z-20 p-3 sm:p-6 flex justify-center" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}>
-              <LessonPanel
-                onGrow={setLesson}
-                onDone={() => setDialog({ lines: TUTORIAL.outro, outro: true })}
-                onSkip={() => endLesson()}
-              />
-            </motion.div>
-          )
-        ) : focusing ? (
+        {focusing ? (
           <motion.div key="session" className="absolute inset-x-0 bottom-0 z-20 p-3 sm:p-6 flex justify-center" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}>
             <SessionHud remaining={remaining} elapsed={elapsed} projected={projected} />
           </motion.div>
@@ -202,7 +194,7 @@ export default function FocusPage() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.22 }}
           >
-            {onBreak ? <BreakPanel /> : <TimerPanel />}
+            {onBreak ? <BreakPanel /> : <TimerPanel firstDay={story.firstDay} daysAway={story.daysAway} />}
           </motion.div>
         )}
       </AnimatePresence>
@@ -220,8 +212,11 @@ function HudTitle({ focusing, onBreak, projected }: { focusing: boolean; onBreak
   const s = useSessionStore();
   const { focus } = getDurations({ variant: s.variant, customFocus: s.customFocus, customBreak: s.customBreak });
   const after = Math.min(4, Math.floor(projected + (focusing ? 0 : growthPreview(focus))));
+  const { data: keepers } = useLiveKeepers(focusing && !isGuest());
   const band = focusing
-    ? s.taskText ?? 'No task — every focused minute still counts'
+    ? keepers && keepers > 1 && !s.taskText
+      ? `you + ${(keepers - 1).toLocaleString()} keepers focusing right now`
+      : s.taskText ?? 'No task — every focused minute still counts'
     : onBreak
     ? 'break + water + stretch = good focus'
     : `${focus} min + you = ${cardTitle({ stage: Math.max(1, after), glow: 0 }).full.toLowerCase()}`;
@@ -274,121 +269,45 @@ function MioWidget({ line, hasNews, waiting, onTalk, progress, stage }: { line: 
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Lesson: "focus with me for five seconds"
-// ─────────────────────────────────────────────────────────────────────────────
-/** The demo tree goes from a seed to a sapling in five held seconds. */
-const LESSON_SECONDS = 5;
-const LESSON_FROM = 0.3;
-const LESSON_TO = 2;
-
-function LessonTitle() {
-  return (
-    <Sign title="First seed" icon="sprout" tone="lime">
-      attention = water · 5 seconds, sped up
-    </Sign>
-  );
-}
-
 /**
- * Hold to focus: the tree grows only while the button (or Space) is held, and
- * stops the moment you let go or leave the tab: the whole game in one gesture.
+ * A stray thought mid-session ("reply to Sam", "buy milk") goes here instead
+ * of pulling you away. It waits on the result screen. Writing it down is what
+ * lets the mind drop it (an open loop costs attention until it's captured).
  */
-function LessonPanel({ onGrow, onDone, onSkip }: { onGrow: (g: number) => void; onDone: () => void; onSkip: () => void }) {
-  const [holding, setHolding] = useState(false);
-  const [held, setHeld] = useState(0);
-  const done = held >= LESSON_SECONDS;
-  const finish = useRef(onDone);
-  finish.current = onDone;
-
-  // Time only runs while held.
-  useEffect(() => {
-    if (!holding || done) return;
-    let last = performance.now();
-    let raf = requestAnimationFrame(function step(now) {
-      setHeld(h => Math.min(LESSON_SECONDS, h + (now - last) / 1000));
-      last = now;
-      raf = requestAnimationFrame(step);
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [holding, done]);
-
-  useEffect(() => onGrow(LESSON_FROM + ((LESSON_TO - LESSON_FROM) * held) / LESSON_SECONDS), [held, onGrow]);
-
-  // Let the last celebration play out, then Mio explains.
-  useEffect(() => {
-    if (!done) return;
-    setHolding(false);
-    const id = window.setTimeout(() => finish.current(), 1800);
-    return () => window.clearTimeout(id);
-  }, [done]);
-
-  // Space works like the button; looking away lets go.
-  useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      if (e.key !== ' ') return;
-      e.preventDefault(); // repeats too, or they scroll the page and press buttons
-      if (!e.repeat) setHolding(true);
-    };
-    const up = (e: KeyboardEvent) => e.key === ' ' && setHolding(false);
-    const away = () => setHolding(false);
-    window.addEventListener('keydown', down);
-    window.addEventListener('keyup', up);
-    window.addEventListener('blur', away);
-    document.addEventListener('visibilitychange', away);
-    return () => {
-      window.removeEventListener('keydown', down);
-      window.removeEventListener('keyup', up);
-      window.removeEventListener('blur', away);
-      document.removeEventListener('visibilitychange', away);
-    };
-  }, []);
-
-  const line = done ? TUTORIAL.outro[0] : holding ? TUTORIAL.growing : held > 0 ? TUTORIAL.paused : TUTORIAL.hint;
-  const pct = held / LESSON_SECONDS;
+function ParkThought() {
+  const parked = useSessionStore(s => s.parked);
+  const set = useSessionStore(s => s.set);
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const save = () => {
+    const t = text.trim();
+    if (t) set({ parked: [...parked, t].slice(-20) });
+    setText('');
+    setOpen(false);
+  };
   return (
-    <div className="w-full max-w-[600px] ff-panel relative !shadow-hard-lg">
-      <Tape />
-      <div className="flex items-end gap-3 px-4 pt-3">
-        <MioPortrait face={line.face ?? 'smile'} scale={1} talking={holding} />
-        <p className="flex-1 pb-1 text-[16px] sm:text-[17px] leading-snug" aria-live="polite">
-          {line.text}
-        </p>
-      </div>
-      <div className="p-4 pt-3">
-        <button
-          type="button"
-          disabled={done}
-          onPointerDown={e => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            setHolding(true);
+    <div className="fixed left-3 bottom-3 sm:left-5 sm:bottom-5 z-30">
+      {open ? (
+        <form
+          className="ff-panel flex items-center gap-2 p-2 w-[min(86vw,340px)]"
+          onSubmit={e => {
+            e.preventDefault();
+            save();
           }}
-          onPointerUp={() => setHolding(false)}
-          onPointerCancel={() => setHolding(false)}
-          onContextMenu={e => e.preventDefault()}
-          className={cx(
-            'relative w-full h-16 border-[3px] border-ink overflow-hidden select-none touch-none shadow-hard transition-transform',
-            holding ? 'translate-x-[2px] translate-y-[2px] !shadow-hard-sm' : '',
-            done ? 'bg-lime' : 'bg-paper-2'
-          )}
-          aria-label="Hold to focus"
         >
-          <span className="absolute inset-y-0 left-0 bg-lime" style={{ width: `${pct * 100}%` }} aria-hidden />
-          <span className="relative flex items-center justify-center gap-3 text-[20px] sm:text-[22px]">
-            {done ? 'Sapling! You can let go' : holding ? `Focusing… ${(LESSON_SECONDS - held).toFixed(1)}s` : held > 0 ? 'Hold again to keep growing' : 'Press and hold to focus'}
-          </span>
+          <input autoFocus className="ff-input !h-10 !text-[15px]" placeholder="A thought for later…" value={text} maxLength={120} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Escape' && setOpen(false)} aria-label="Park a thought for later" />
+          <Button type="submit" size="sm">
+            Park
+          </Button>
+        </form>
+      ) : (
+        <button onClick={() => setOpen(true)} className="ff-btn ff-btn-secondary ff-btn-sm" title="Write down a stray thought and get back to focusing">
+          Park a thought{parked.length ? ` · ${parked.length}` : ''}
         </button>
-        <div className="flex items-center justify-between mt-2.5">
-          <span className="font-mono text-[11px] text-ink-muted">or hold Space</span>
-          <button onClick={onSkip} className="ff-link !text-ink-muted">
-            Skip tutorial
-          </button>
-        </div>
-      </div>
+      )}
     </div>
   );
 }
-
 
 /**
  * Mio's reaction when today's tree reaches a new stage mid-session. The big
@@ -429,7 +348,11 @@ function StageBanner({ stage, onDone }: { stage: number; onDone: () => void }) {
 const QUICK: SessionVariant[] = ['sprint', 'classic', 'deep_work', 'flow'];
 const TASK_MAX = 120;
 
-function TimerPanel() {
+/** A new keeper's first session, and the short way back after time away. */
+const FIRST_SEED = 5;
+const GENTLE_RESTART = 10;
+
+function TimerPanel({ firstDay, daysAway }: { firstDay: boolean; daysAway: number }) {
   const s = useSessionStore();
   const mobile = useIsMobile();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -442,7 +365,9 @@ function TimerPanel() {
   }, [s.carryForwardTask]);
 
   const pick = (variant: SessionVariant) => s.set({ variant, alwaysUseVariant: true });
-  const start = () => void beginFocus(task.trim() || null);
+  // a new keeper's first session is a short one: the tutorial is doing it
+  const start = () => void beginFocus(task.trim() || null, firstDay ? FIRST_SEED : undefined);
+  const restart = () => void beginFocus(task.trim() || null, GENTLE_RESTART);
 
   return (
     // phones: length, task and start come first; the tree picker follows
@@ -481,7 +406,7 @@ function TimerPanel() {
       </div>
 
       <div className="text-center mt-3 md:mt-4 mx-4 py-2.5 md:py-4 ff-grid border-[3px] border-ink text-paper">
-        <div className="ff-num text-[56px] md:text-[76px] [text-shadow:4px_4px_0_#0D0D14]">{formatClock(focus * 60)}</div>
+        <div className="ff-num text-[56px] md:text-[76px] [text-shadow:4px_4px_0_#0D0D14]">{formatClock((firstDay ? FIRST_SEED : focus) * 60)}</div>
         <div className="font-mono text-[11px] font-bold mt-1 md:mt-2 text-lime-light">
           {variantLabel(s.variant).toUpperCase()} · {shortBreak}m BREAK · {longBreak}m AFTER {SESSIONS_PER_SET}
         </div>
@@ -515,8 +440,14 @@ function TimerPanel() {
           </span>
         </p>
         <Button type="submit" size="lg" block loading={starting} className="mt-3 md:mt-4" icon={<PixelIcon name="play" scale={2} />}>
-          Plant &amp; focus
+          {firstDay ? `Plant your first seed · ${FIRST_SEED} min` : <>Plant &amp; focus</>}
         </Button>
+        {firstDay && <p className="text-[13px] text-ink-muted mt-2 text-center">Short on purpose. Any length counts after this.</p>}
+        {!firstDay && daysAway >= 3 && (
+          <Button type="button" variant="secondary" block className="mt-2" onClick={restart} disabled={starting}>
+            Gentle restart · {GENTLE_RESTART} min
+          </Button>
+        )}
       </form>
 
       <VariantPickerModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
@@ -682,6 +613,7 @@ function SessionHud({ remaining, elapsed, projected }: { remaining: number; elap
           Give up
         </Button>
       </div>
+      <ParkThought />
 
       <section className="ff-panel ff-booklet w-full max-w-[560px]" aria-label="Focus session">
         <Spiral />

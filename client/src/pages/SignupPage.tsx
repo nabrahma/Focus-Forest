@@ -7,12 +7,14 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Eye, EyeOff, Globe } from 'lucide-react';
 import { useAuthStore } from '../stores/authStore';
 import AuthLayout from '../components/layout/AuthLayout';
+import { isGuest } from '../lib/guest';
 import { Button, Field, Input, cx } from '../components/ui';
 
 const schema = z.object({
   name: z.string().trim().min(2, 'At least 2 characters').max(50, 'Keep it under 50 characters'),
   email: z.string().trim().email('Enter a valid email address'),
   password: z.string().min(8, 'At least 8 characters'),
+  over13: z.boolean().refine(v => v, 'You need to be 13 or older'),
 });
 type FormData = z.infer<typeof schema>;
 
@@ -41,6 +43,7 @@ function timezoneLabel() {
 }
 
 export default function SignupPage() {
+  const guest = isGuest();
   const navigate = useNavigate();
   const location = useLocation();
   const signup = useAuthStore(s => s.signup);
@@ -59,7 +62,7 @@ export default function SignupPage() {
     handleSubmit,
     watch,
     formState: { errors, isSubmitting },
-  } = useForm<FormData>({ resolver: zodResolver(schema) });
+  } = useForm<FormData>({ resolver: zodResolver(schema), defaultValues: { over13: false } });
   const pw = watch('password') ?? '';
   const score = strength(pw);
 
@@ -85,8 +88,10 @@ export default function SignupPage() {
   return (
     <AuthLayout title="Sign up">
       <div className="ff-label mb-2 hidden sm:block">Create account</div>
-      <h1 className="ff-title">Plant your first seed</h1>
-      <p className="text-[14px] text-ink-muted mt-2">Free for students. Your first session grows a sprout.</p>
+      <h1 className="ff-title">{guest ? 'Save your island' : 'Plant your first seed'}</h1>
+      <p className="text-[14px] text-ink-muted mt-2">
+        {guest ? 'Keep your trees, story and builds, and open them on any device.' : 'Free, and your first session grows a sprout.'}
+      </p>
 
       <AnimatePresence>
         {serverError && (
@@ -115,7 +120,7 @@ export default function SignupPage() {
         </Field>
 
         <Field label="Email" htmlFor="email" error={errors.email?.message}>
-          <Input id="email" type="email" autoComplete="email" placeholder="you@college.edu" invalid={!!errors.email} {...register('email')} />
+          <Input id="email" type="email" autoComplete="email" placeholder="you@example.com" invalid={!!errors.email} {...register('email')} />
         </Field>
 
         <Field
@@ -160,6 +165,14 @@ export default function SignupPage() {
             Your tree resets at midnight in <b className="text-ink">{tz}</b>.
           </span>
         </div>
+
+        <label className="flex items-start gap-2.5 text-[14px] cursor-pointer">
+          <input type="checkbox" className="mt-1 w-5 h-5 accent-[#2244F2]" {...register('over13')} />
+          <span>
+            I’m 13 or older. My island is private until I choose to show it on the boards.
+            {errors.over13 && <span className="block text-cobalt text-[13px] mt-1">{errors.over13.message}</span>}
+          </span>
+        </label>
 
         <Button type="submit" size="lg" block loading={isSubmitting} className="!mt-5">
           {isSubmitting ? 'Planting…' : <>Create my forest <ArrowRight size={18} /></>}

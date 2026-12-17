@@ -42,6 +42,25 @@ function updateSave(userId: string, change: (s: StorySave) => StorySave) {
   window.dispatchEvent(new Event(STORY_EVENT));
 }
 
+/**
+ * Fold the account's copy of the story into this device's: every chapter read
+ * anywhere counts as read here. Returns whether this device knew something
+ * the account didn't (so it should be sent back).
+ */
+export function mergeIntoLocal(userId: string, server: Partial<StorySave> | null | undefined): boolean {
+  const local = loadSave(userId);
+  if (!server) return local.seen.length > 0 || local.tutorialDone;
+  const seen = [...new Set([...local.seen, ...(server.seen ?? [])])];
+  const merged: StorySave = {
+    seen,
+    tutorialDone: local.tutorialDone || !!server.tutorialDone,
+    focusSinceRead: Math.max(local.focusSinceRead, server.focusSinceRead ?? 0),
+  };
+  const changed = seen.length !== local.seen.length || merged.tutorialDone !== local.tutorialDone || merged.focusSinceRead !== local.focusSinceRead;
+  if (changed) updateSave(userId, () => merged);
+  return local.seen.some(id => !(server.seen ?? []).includes(id)) || (local.tutorialDone && !server.tutorialDone);
+}
+
 /** A chapter was read. Only a first reading resets the focus gate; replays are free. */
 export const markSeen = (userId: string, id: string) =>
   updateSave(userId, s => (s.seen.includes(id) ? s : { ...s, seen: [...s.seen, id], focusSinceRead: 0 }));

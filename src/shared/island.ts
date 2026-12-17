@@ -9,7 +9,10 @@
  * score (see islandScore).
  */
 
-export type ItemId = 'sign' | 'lantern' | 'bench' | 'gate' | 'well' | 'pond' | 'path' | 'fence' | 'flowers' | 'bush' | 'rock';
+export type ItemId =
+  | 'sign' | 'lantern' | 'bench' | 'gate' | 'well' | 'pond' | 'path' | 'fence' | 'flowers' | 'bush' | 'rock'
+  // keepsakes: the story leaves these on the island; never sold
+  | 'chair' | 'crane' | 'mailbox' | 'flag' | 'sapling';
 
 export interface CatalogItem {
   id: ItemId;
@@ -23,6 +26,8 @@ export interface CatalogItem {
   /** Landmarks are the bigger, story-worthy pieces. */
   landmark: boolean;
   blurb: string;
+  /** Given by a chapter of the story, not bought (see src/shared/story.ts). */
+  keepsake?: boolean;
 }
 
 export const CATALOG: readonly CatalogItem[] = [
@@ -37,6 +42,11 @@ export const CATALOG: readonly CatalogItem[] = [
   { id: 'lantern', name: 'Stone lantern', cost: 30, max: 8, layer: 'object', landmark: true, blurb: 'Glows at night. Grandma lit one every evening.' },
   { id: 'well', name: 'Wishing well', cost: 45, max: 2, layer: 'object', landmark: true, blurb: 'Drop a leaf in. Make it a good one.' },
   { id: 'gate', name: 'Sky gate', cost: 80, max: 2, layer: 'object', landmark: true, blurb: 'Faces the open sky. Keepers say it calls visitors.' },
+  { id: 'chair', name: 'Grandma’s chair', cost: 0, max: 1, layer: 'object', landmark: true, keepsake: true, blurb: 'She read the journal here, every evening.' },
+  { id: 'crane', name: 'Sora’s crane', cost: 0, max: 1, layer: 'object', landmark: true, keepsake: true, blurb: 'The left wing is folded wrong. On purpose.' },
+  { id: 'mailbox', name: 'Mailbox', cost: 0, max: 1, layer: 'object', landmark: true, keepsake: true, blurb: 'Letters from across the White land here.' },
+  { id: 'flag', name: 'Driftfolk flag', cost: 0, max: 1, layer: 'object', landmark: true, keepsake: true, blurb: 'Sewn from the flags of a hundred islands.' },
+  { id: 'sapling', name: 'Heartwood shoot', cost: 0, max: 1, layer: 'object', landmark: true, keepsake: true, blurb: 'The first tree, growing again.' },
 ];
 
 export const CATALOG_BY_ID: Record<ItemId, CatalogItem> = Object.fromEntries(CATALOG.map(c => [c.id, c])) as Record<ItemId, CatalogItem>;
@@ -70,17 +80,20 @@ export function treeSpecies(date: string, planted: string | null | undefined, ow
 }
 
 // ── Leaves ───────────────────────────────────────────────────────────────────
-/** A full tree's pay; blossoms (glow 0–4) add one leaf each. */
+/** A full tree's pay; blooms (glow 0–4) add one leaf each, at any stage. */
 export const LEAVES_FULL_TREE = 10;
+/** Pay by stage: a smooth climb, so every session's growth shows in leaves. */
+export const LEAVES_BY_STAGE = [1, 3, 5, 7, LEAVES_FULL_TREE] as const;
 
 /**
- * Leaves a day's tree pays: one per stage below a full tree, and
- * LEAVES_FULL_TREE + glow for a full tree. Bare days pay nothing.
+ * Leaves a day's tree pays: LEAVES_BY_STAGE for how far it grew, plus one per
+ * bloom. Any day with focus pays at least one; bare days pay nothing. (It
+ * used to jump from 3 to 10 at a full tree, which made the last session of
+ * the day worth more than the first three.)
  */
 export function leavesForDay(stage: number, glow: number): number {
   const s = Math.max(0, Math.min(4, Math.floor(stage)));
-  if (s >= 4) return LEAVES_FULL_TREE + Math.max(0, Math.min(4, Math.floor(glow)));
-  return s;
+  return LEAVES_BY_STAGE[s] + Math.max(0, Math.min(4, Math.floor(glow)));
 }
 
 // ── Layout ───────────────────────────────────────────────────────────────────
@@ -157,7 +170,7 @@ export function layoutProblem(next: IslandLayout, owned: PlacedItem[], treeDates
  * by one ring of land per expansion bought here. Placing things never widens
  * it: everything goes on land that already exists.
  */
-export const MAX_EXPANSIONS = 8;
+export const MAX_EXPANSIONS = 16;
 
 /** Leaves for the next ring of land: 40, 70, 100, … */
 export const expandCost = (level: number) => 40 + level * 30;

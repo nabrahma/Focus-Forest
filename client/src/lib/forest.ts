@@ -123,16 +123,39 @@ export function monthName(m: number, long = false) {
   return (long ? MONTHS_LONG : MONTHS)[m];
 }
 
-/** "Sep 22" */
+/**
+ * Dates read the way the reader's region writes them ("Sep 22" in the US,
+ * "22 Sep" in the UK or India), in English, since the words around them are
+ * English. Translating the app means changing this one line to navigator.language.
+ */
+const LOCALE = (() => {
+  try {
+    const lang = navigator.language || 'en-US';
+    return /^en\b/i.test(lang) && Intl.DateTimeFormat.supportedLocalesOf(lang).length ? lang : 'en-US';
+  } catch {
+    return 'en-US';
+  }
+})();
+const fmt = (o: Intl.DateTimeFormatOptions) => {
+  try {
+    return new Intl.DateTimeFormat(LOCALE, o);
+  } catch {
+    return null;
+  }
+};
+const SHORT = fmt({ month: 'short', day: 'numeric' });
+const LONG = fmt({ weekday: 'long', month: 'short', day: 'numeric' });
+
+/** "Sep 22" (or "22 Sep") */
 export function shortDate(s: string) {
   const d = parseDateStr(s);
-  return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  return SHORT ? SHORT.format(d) : `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
-/** "Tuesday, Sep 22" */
+/** "Tuesday, Sep 22" (or "Tuesday 22 Sep") */
 export function longDate(s: string) {
   const d = parseDateStr(s);
-  return `${DAYS_LONG[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  return LONG ? LONG.format(d) : `${DAYS_LONG[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
 export function weekdayShort(s: string) {
@@ -143,6 +166,8 @@ export function weekdayShort(s: string) {
 export function rangeLabel(start: string, end: string) {
   const a = parseDateStr(start);
   const b = parseDateStr(end);
+  const range = SHORT as (Intl.DateTimeFormat & { formatRange?: (x: Date, y: Date) => string }) | null;
+  if (range?.formatRange) return range.formatRange(a, b);
   return a.getMonth() === b.getMonth()
     ? `${MONTHS[a.getMonth()]} ${a.getDate()} – ${b.getDate()}`
     : `${MONTHS[a.getMonth()]} ${a.getDate()} – ${MONTHS[b.getMonth()]} ${b.getDate()}`;

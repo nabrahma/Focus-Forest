@@ -8,6 +8,9 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import App from './App';
 import './index.css';
 import { applyReadable } from './lib/readable';
+import { installErrorReporting } from './lib/telemetry';
+
+installErrorReporting();
 
 applyReadable();
 import { registerServiceWorker } from './lib/pwa';

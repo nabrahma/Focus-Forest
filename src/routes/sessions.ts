@@ -210,6 +210,160 @@ router.post(
 );
 
 // ---------------------------------------------------------------------------
+// GET /api/v1/sessions/active
+// The session running right now, if any, so another device can follow it.
+// ---------------------------------------------------------------------------
+router.get(
+  "/active",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    const s = await prisma.session.findFirst({
+      where: { userId: req.userId, state: "active", expectedEndAt: { gt: new Date(Date.now() - 5 * 60_000) } },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, variant: true, focusMinutes: true, taskText: true, startedAt: true, expectedEndAt: true, species: true },
+    });
+    res.status(200).json({ session: s });
+  }
+);
+
+// ---------------------------------------------------------------------------
+// POST /api/v1/sessions/backfill
+//
+// Sessions the server didn't see live: ones run offline, and a guest's
+// sessions when they save their island into a new account. This is the one
+// place a finished session can arrive in a single request, so every one is
+// checked for plausibility and anything doubtful is turned away:
+//   - recent only: 72 hours (14 days for a brand-new account's one-time
+//     guest import);
+//   - it must have run at least 80% of its planned length, and not end in
+//     the future;
+//   - no overlap with each other or with anything already logged;
+//   - at most 16 focused hours in any local day;
+//   - a clientSessionId already seen is skipped (safe to retry).
+// Accepted sessions are flagged `offline` for audit.
+// ---------------------------------------------------------------------------
+const backfillItem = z.object({
+  clientSessionId: z.string().uuid(),
+  variant: z.enum(["sprint", "classic", "deep_work", "flow", "custom"]),
+  focusMinutes: z.number().int().min(1).max(240),
+  taskText: z.string().max(200).nullish(),
+  taskStatus: z.enum(["completed", "carried", "none"]),
+  species: z.enum(TREE_SPECIES).nullish(),
+  startedAt: z.string().datetime(),
+  completedAt: z.string().datetime(),
+});
+const backfillSchema = z.object({
+  sessions: z.array(backfillItem).min(1).max(40),
+  guestImport: z.boolean().optional(),
+});
+
+const RECENT_MS = 72 * 3600_000;
+const GUEST_MS = 14 * 86400_000;
+const DAY_CAP_MIN = 16 * 60;
+
+router.post(
+  "/backfill",
+  requireAuth,
+  validate(backfillSchema),
+  async (req: Request, res: Response): Promise<void> => {
+    const { sessions, guestImport } = req.body as z.infer<typeof backfillSchema>;
+    const userId = req.userId;
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true, utcOffset: true } });
+    if (!user) {
+      res.status(401).json(apiError("UNAUTHORIZED", "User profile not found."));
+      return;
+    }
+    const now = Date.now();
+    const fresh = now - user.createdAt.getTime() < 30 * 60_000;
+    const window = guestImport && fresh ? GUEST_MS : RECENT_MS;
+
+    const items = sessions
+      .map((s) => ({ ...s, start: Date.parse(s.startedAt), end: Date.parse(s.completedAt) }))
+      .sort((a, b) => a.start - b.start);
+    const from = Math.min(...items.map((i) => i.start)) - 240 * 60_000;
+    const existing = await prisma.session.findMany({
+      where: { userId, state: { in: ["completed", "active"] }, createdAt: { gte: new Date(from) } },
+      select: { clientSessionId: true, createdAt: true, startedAt: true, focusMinutes: true },
+    });
+    const taken = existing.map((e) => {
+      const st = (e.startedAt ?? e.createdAt).getTime();
+      return { start: st, end: st + e.focusMinutes * 60_000 };
+    });
+    const seen = new Set(existing.map((e) => e.clientSessionId));
+    const dayKey = (t: number) => new Date(t + user.utcOffset * 60_000).toISOString().slice(0, 10);
+    const minutesByDay = new Map<string, number>();
+    for (const e of existing) {
+      const k = dayKey((e.startedAt ?? e.createdAt).getTime());
+      minutesByDay.set(k, (minutesByDay.get(k) ?? 0) + e.focusMinutes);
+    }
+
+    const accepted: typeof items = [];
+    const rejected: { clientSessionId: string; reason: string }[] = [];
+    for (const it of items) {
+      const reason =
+        seen.has(it.clientSessionId) ? "DUPLICATE"
+        : !Number.isFinite(it.start) || !Number.isFinite(it.end) ? "BAD_TIME"
+        : it.start < now - window ? "TOO_OLD"
+        : it.end > now + 2 * 60_000 ? "IN_FUTURE"
+        : it.end - it.start < it.focusMinutes * 60_000 * MIN_ELAPSED_FRACTION ? "TOO_SHORT"
+        : taken.some((t) => it.start < t.end && t.start < it.start + it.focusMinutes * 60_000) ? "OVERLAP"
+        : (minutesByDay.get(dayKey(it.start)) ?? 0) + it.focusMinutes > DAY_CAP_MIN ? "DAY_CAP"
+        : null;
+      if (reason) {
+        if (reason !== "DUPLICATE") rejected.push({ clientSessionId: it.clientSessionId, reason });
+        continue;
+      }
+      accepted.push(it);
+      seen.add(it.clientSessionId);
+      taken.push({ start: it.start, end: it.start + it.focusMinutes * 60_000 });
+      minutesByDay.set(dayKey(it.start), (minutesByDay.get(dayKey(it.start)) ?? 0) + it.focusMinutes);
+    }
+
+    for (const it of accepted) {
+      const { stageProgress } = computeStageProgress({ focusMinutes: it.focusMinutes, taskStatus: it.taskStatus });
+      try {
+        await prisma.session.create({
+          data: {
+            userId,
+            variant: it.variant,
+            focusMinutes: it.focusMinutes,
+            taskText: it.taskText ?? null,
+            taskStatus: it.taskStatus,
+            stageProgress,
+            clientSessionId: it.clientSessionId,
+            species: it.species ?? null,
+            state: "completed",
+            offline: true,
+            startedAt: new Date(it.start),
+            expectedEndAt: new Date(it.start + it.focusMinutes * 60_000),
+            createdAt: new Date(it.start),
+          },
+        });
+      } catch (err) {
+        if (!isUniqueViolation(err)) throw err;
+      }
+    }
+
+    // grow each touched day once, oldest first, so the streak builds in order
+    const days = new Map<string, (typeof items)[number]>();
+    for (const it of accepted) if (!days.has(dayKey(it.start))) days.set(dayKey(it.start), it);
+    let tree = null;
+    let streak = null;
+    for (const it of [...days.values()].sort((a, b) => a.start - b.start)) {
+      tree = await upsertDailyTree(userId, new Date(it.start), it.species ?? null);
+      streak = await upsertStreak(userId, tree.date);
+    }
+
+    res.status(200).json({
+      accepted: accepted.map((a) => a.clientSessionId),
+      rejected,
+      tree: tree && { stage: tree.stage, glowLevel: tree.glowLevel, stageProgress: tree.stageProgress, totalSessions: tree.totalSessions, sessionsWithTask: tree.sessionsWithTask, species: tree.species },
+      streak: streak && { currentStreak: streak.currentStreak, longestStreak: streak.longestStreak },
+    });
+  }
+);
+
+// ---------------------------------------------------------------------------
 // GET /api/v1/sessions
 // Session history with optional date range filters.
 // ---------------------------------------------------------------------------

@@ -66,6 +66,15 @@ export function useUserPreferences() {
 }
 
 // ── Leaderboard ───────────────────────────────────────────────────────────────
+/** Keepers focusing right now, refreshed every minute while you focus. */
+export function useLiveKeepers(on: boolean) {
+  return useQuery({ queryKey: ['stats', 'live'], queryFn: statsApi.live, enabled: on, refetchInterval: on ? 60_000 : false, staleTime: 30_000 });
+}
+
+export function useLeague() {
+  return useQuery({ queryKey: ['leaderboard', 'league'], queryFn: leaderboardApi.league, staleTime: 60_000 });
+}
+
 export function useSoloLeaderboard(scope: LeaderboardScope) {
   return useInfiniteQuery({
     queryKey: ['leaderboard', 'solo', scope],

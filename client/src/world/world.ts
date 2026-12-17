@@ -14,7 +14,7 @@ import {
   Buf, C, SHADE, SPECIES, type Species, bayer, drawBush, drawFlowers, drawMushroom,
   drawRock, drawTree, drawTuft, hash2, hashStr, mulberry32, outline,
 } from './art.ts';
-import { drawBench, drawCabin, drawFence, drawGate, drawLantern, drawSign, drawWell } from './landmarks.ts';
+import { drawBench, drawCabin, drawChair, drawCrane, drawFence, drawFlag, drawGate, drawLantern, drawMailbox, drawSapling, drawSign, drawWell } from './landmarks.ts';
 import { type IslandLayout, type ItemId, derivedSpecies, expansionsOf, starterItems } from '../../../src/shared/island.ts';
 
 export const TILE_W = 32;
@@ -54,7 +54,9 @@ export interface Plot {
   fallow?: boolean;
 }
 
-export type PropKind = 'cabin' | 'lantern' | 'gate' | 'bench' | 'sign' | 'well' | 'fence' | 'rock' | 'flowers' | 'tuft' | 'mushroom' | 'bush';
+export type PropKind =
+  | 'cabin' | 'lantern' | 'gate' | 'bench' | 'sign' | 'well' | 'fence' | 'rock' | 'flowers' | 'tuft' | 'mushroom' | 'bush'
+  | 'chair' | 'crane' | 'mailbox' | 'flag' | 'sapling';
 
 export interface Prop {
   kind: PropKind;
@@ -104,6 +106,11 @@ export const ITEM_PROP: Record<ItemId, PropKind | null> = {
   rock: 'rock',
   path: null,
   pond: null,
+  chair: 'chair',
+  crane: 'crane',
+  mailbox: 'mailbox',
+  flag: 'flag',
+  sapling: 'sapling',
 };
 
 /** Kept clear so the cabin is always visible (no trees, no building). */
@@ -585,6 +592,11 @@ export function propSprite(p: Prop): Buf {
     case 'tuft': return drawTuft(p.seed);
     case 'mushroom': return drawMushroom();
     case 'bush': return drawBush(p.seed);
+    case 'chair': return drawChair();
+    case 'crane': return drawCrane();
+    case 'mailbox': return drawMailbox();
+    case 'flag': return drawFlag();
+    case 'sapling': return drawSapling();
   }
 }
 

@@ -18,6 +18,7 @@ import {
   treeSpecies,
   weekId,
 } from "../shared/island";
+import { storyKeepsakes, storyLeaves } from "../shared/story";
 
 /**
  * Island building, server side. The rules live in src/shared/island.ts (the
@@ -63,7 +64,34 @@ function parseLayout(v: Prisma.JsonValue): IslandLayout {
   return l && l.v === 1 && Array.isArray(l.items) && l.trees ? l : emptyLayout();
 }
 
-const leavesEarned = (trees: TreeRow[]) => trees.reduce((a, t) => a + leavesForDay(t.stage, t.glowLevel), 0);
+const treeLeaves = (trees: TreeRow[]) => trees.reduce((a, t) => a + leavesForDay(t.stage, t.glowLevel), 0);
+
+/** Chapters read, from the account's story save (see routes/userPreferences). */
+async function chaptersRead(userId: string): Promise<string[]> {
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { preferences: true } });
+  const seen = (u?.preferences as { story?: { seen?: unknown } } | null)?.story?.seen;
+  return Array.isArray(seen) ? seen.filter((x): x is string => typeof x === "string") : [];
+}
+
+/** Leaves earned: every day's tree, plus what the story has paid (only for chapters the days really unlock). */
+async function leavesEarned(userId: string, trees: TreeRow[]) {
+  return treeLeaves(trees) + storyLeaves(await chaptersRead(userId), trees.length);
+}
+
+/**
+ * The story's keepsakes land in storage (at: null) the first time the island
+ * is opened after the chapter that gives them.
+ */
+async function withKeepsakes(userId: string, trees: TreeRow[], island: { updatedAt: Date; layout: Prisma.JsonValue; leavesSpent: number }) {
+  const layout = parseLayout(island.layout);
+  const due = storyKeepsakes(await chaptersRead(userId), trees.length).filter((k) => !layout.items.some((i) => i.item === k));
+  if (!due.length) return null;
+  const next: IslandLayout = { ...layout, items: [...layout.items, ...due.map((k) => ({ uid: `k-${k}`, item: k, at: null }))] };
+  await prisma.island
+    .updateMany({ where: { userId, updatedAt: island.updatedAt }, data: { layout: next as unknown as Prisma.InputJsonValue } })
+    .catch(() => undefined);
+  return prisma.island.findUniqueOrThrow({ where: { userId } });
+}
 
 function scoreOf(userId: string, trees: TreeRow[], layout: IslandLayout): ScoreBreakdown {
   return islandScore(
@@ -102,9 +130,10 @@ export interface MyIsland {
 
 export async function getMyIsland(userId: string): Promise<MyIsland> {
   const trees = await grownTrees(userId);
-  const island = await ensureIsland(userId, trees);
+  const first = await ensureIsland(userId, trees);
+  const island = (await withKeepsakes(userId, trees, first)) ?? first;
   const layout = parseLayout(island.layout);
-  const earned = leavesEarned(trees);
+  const earned = await leavesEarned(userId, trees);
   const score = scoreOf(userId, trees, layout);
   if (score.total !== island.score) {
     // trees grow every day; keep the board's copy of the score fresh
@@ -138,10 +167,11 @@ export async function buyItem(userId: string, item: ItemId): Promise<{ uid: stri
   const island = await ensureIsland(userId, trees);
   const layout = parseLayout(island.layout);
   const spec = CATALOG_BY_ID[item];
+  if (spec.keepsake) throw new IslandError("LIMIT_REACHED", `${spec.name} isn't for sale: the story gives it.`);
   if (layout.items.filter(i => i.item === item).length >= spec.max) {
     throw new IslandError("LIMIT_REACHED", `An island can hold ${spec.max} of these.`);
   }
-  const balance = leavesEarned(trees) - island.leavesSpent;
+  const balance = (await leavesEarned(userId, trees)) - island.leavesSpent;
   if (balance < spec.cost) throw new IslandError("NOT_ENOUGH_LEAVES", `${spec.name} costs ${spec.cost} leaves; you have ${balance}.`);
   const uid = newUid();
   const next: IslandLayout = { ...layout, items: [...layout.items, { uid, item, at: null }] };
@@ -157,7 +187,7 @@ export async function expandIsland(userId: string): Promise<MyIsland> {
   const level = expansionsOf(layout);
   if (level >= MAX_EXPANSIONS) throw new IslandError("LIMIT_REACHED", "Your island is as wide as the sky allows.");
   const cost = expandCost(level);
-  const balance = leavesEarned(trees) - island.leavesSpent;
+  const balance = (await leavesEarned(userId, trees)) - island.leavesSpent;
   if (balance < cost) throw new IslandError("NOT_ENOUGH_LEAVES", `Expanding costs ${cost} leaves; you have ${balance}.`);
   const next: IslandLayout = { ...layout, expand: level + 1 };
   await commit(userId, island.updatedAt, next, island.leavesSpent + cost, scoreOf(userId, trees, next).total);
@@ -171,6 +201,7 @@ export async function sellItem(userId: string, uid: string): Promise<MyIsland> {
   const layout = parseLayout(island.layout);
   const it = layout.items.find(i => i.uid === uid);
   if (!it) throw new IslandError("NOT_FOUND", "That item isn't on your island.");
+  if (CATALOG_BY_ID[it.item].keepsake) throw new IslandError("LIMIT_REACHED", "Keepsakes stay. Put it in storage instead.");
   const refund = Math.floor(CATALOG_BY_ID[it.item].cost / 2);
   const next: IslandLayout = { ...layout, items: layout.items.filter(i => i.uid !== uid) };
   await commit(userId, island.updatedAt, next, Math.max(0, island.leavesSpent - refund), scoreOf(userId, trees, next).total);

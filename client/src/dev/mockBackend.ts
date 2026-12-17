@@ -8,7 +8,23 @@ import { AxiosError, AxiosHeaders, type AxiosResponse, type InternalAxiosRequest
  */
 
 // v2: data is internally consistent (trees derived from sessions) and has species.
-const DB_KEY = 'ff-dev-db-v2';
+const DEV_KEY = 'ff-dev-db-v2';
+const GUEST_KEY = 'ff-guest-db-v1';
+
+/**
+ * Two flavours of the same in-browser backend:
+ *  - dev: five months of demo data and made-up friends, for building;
+ *  - guest: someone trying FocusForest before making an account. Day one,
+ *    an empty island, no fake friends. "Save your island" moves it all into a
+ *    real account (exportGuest).
+ */
+let flavour: 'dev' | 'guest' = 'dev';
+export function selectGuestBackend() {
+  if (flavour === 'guest') return;
+  flavour = 'guest';
+  db = null;
+}
+const DB_KEY_NOW = () => (flavour === 'guest' ? GUEST_KEY : DEV_KEY);
 const pad = (n: number) => String(n).padStart(2, '0');
 const toDateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const todayStr = () => toDateStr(new Date());
@@ -171,10 +187,10 @@ let db: DB | null = null;
 function load(): DB {
   if (db) return db;
   try {
-    const raw = localStorage.getItem(DB_KEY);
-    db = raw ? (JSON.parse(raw) as DB) : seed();
+    const raw = localStorage.getItem(DB_KEY_NOW());
+    db = raw ? (JSON.parse(raw) as DB) : flavour === 'guest' ? guestSeed() : seed();
   } catch {
-    db = seed();
+    db = flavour === 'guest' ? guestSeed() : seed();
   }
   // A new day: yesterday's tree is finalised and today starts from a seed.
   const today = todayStr();
@@ -189,7 +205,7 @@ function load(): DB {
 
 function save() {
   try {
-    if (db) localStorage.setItem(DB_KEY, JSON.stringify(db));
+    if (db) localStorage.setItem(DB_KEY_NOW(), JSON.stringify(db));
   } catch {
     /* quota — state lives in memory for this tab */
   }
@@ -228,6 +244,40 @@ export function startDevAsNewPlayer() {
   d.me = { ...d.me, createdAt: new Date().toISOString() };
   db = d;
   save();
+}
+
+/** A guest's first visit: today's seed, nothing else, and nobody pretending to be a friend. */
+function guestSeed(): DB {
+  const d = seed();
+  d.authed = true;
+  d.trees = {};
+  d.sessions = [];
+  d.today = freshToday();
+  d.streak = { currentStreak: 0, longestStreak: 0, lastActiveDate: null, restDays: 1 };
+  d.groups = [];
+  delete d.island;
+  d.prefs = { selectedVariant: 'classic', alwaysUseVariant: false, leafCount: 0, lastTaskText: '' };
+  d.me = { ...d.me, id: 'guest', name: 'Keeper', email: '', createdAt: new Date().toISOString() };
+  return d;
+}
+
+/** Everything a guest made, for "Save your island": finished sessions and the island. */
+export function exportGuest() {
+  const d = load();
+  return {
+    sessions: d.sessions.filter(x => x.state === 'completed').map(x => ({ ...x })),
+    island: d.island ? JSON.parse(JSON.stringify(d.island)) : null,
+  };
+}
+
+/** Forget the guest's island (after it has been saved into an account). */
+export function clearGuest() {
+  try {
+    localStorage.removeItem(GUEST_KEY);
+  } catch {
+    /* nothing saved */
+  }
+  if (flavour === 'guest') db = null;
 }
 
 export function setDevAuthed(on: boolean) {
@@ -293,6 +343,23 @@ function route(method: string, path: string, q: Record<string, string>, body: Js
   if (!d.authed) return fail(401, 'UNAUTHORIZED', 'Authentication required.');
 
   if (is('GET', /^\/auth\/me$/)) return ok(d.me);
+  if (is('GET', /^\/auth\/export$/)) {
+    return ok({
+      exportedAt: new Date().toISOString(),
+      profile: d.me,
+      streak: d.streak,
+      preferences: d.prefs,
+      sessions: d.sessions,
+      trees: [...Object.values(d.trees), d.today],
+      island: d.island ?? null,
+      groups: d.groups.map(groupSummary),
+    });
+  }
+  if (is('DELETE', /^\/auth\/account$/)) {
+    if (body?.confirm !== 'DELETE') return fail(400, 'VALIDATION_ERROR', 'Type DELETE to confirm.');
+    d.authed = false;
+    return ok({ deleted: true });
+  }
   if (is('PATCH', /^\/auth\/profile$/)) {
     Object.assign(d.me, body);
     return ok(d.me);
@@ -306,8 +373,13 @@ function route(method: string, path: string, q: Record<string, string>, body: Js
   // Preferences
   if (is('GET', /^\/user\/preferences$/)) return ok(d.prefs);
   if (is('PATCH', /^\/user\/preferences$/)) {
-    Object.assign(d.prefs, body);
-    return ok({ ok: true });
+    const { story, ...rest } = body ?? {};
+    Object.assign(d.prefs, rest);
+    if (story) {
+      const was = d.prefs.story ?? { seen: [], tutorialDone: false, focusSinceRead: 0 };
+      d.prefs.story = { seen: [...new Set([...was.seen, ...story.seen])], tutorialDone: was.tutorialDone || story.tutorialDone, focusSinceRead: story.focusSinceRead, choices: { ...was.choices, ...story.choices } };
+    }
+    return ok({ ok: true, story: d.prefs.story ?? null });
   }
 
   // Trees
@@ -334,6 +406,17 @@ function route(method: string, path: string, q: Record<string, string>, body: Js
     const limit = +(q.limit || 50);
     const offset = +(q.offset || 0);
     return ok({ sessions: list.slice(offset, offset + limit), total: list.length });
+  }
+  if (is('GET', /^\/sessions\/active$/)) return ok({ session: null }); // one device: this one
+  if (is('POST', /^\/sessions\/backfill$/)) {
+    // the in-browser backend is never unreachable, so this only replays what it's given
+    const accepted: string[] = [];
+    for (const it of body?.sessions ?? []) {
+      if (d.sessions.some(x => x.id === it.clientSessionId)) continue;
+      d.sessions.unshift({ id: it.clientSessionId, variant: it.variant, focusMinutes: it.focusMinutes, taskText: it.taskText ?? null, taskStatus: it.taskStatus, stageProgress: round2(it.focusMinutes / 25), state: 'completed', createdAt: it.startedAt });
+      accepted.push(it.clientSessionId);
+    }
+    return ok({ accepted, rejected: [], tree: null, streak: null });
   }
   if (is('POST', /^\/sessions\/start$/)) {
     d.active = { id: `dev-${Date.now()}`, ...body, startedAt: Date.now() };
@@ -424,6 +507,19 @@ function route(method: string, path: string, q: Record<string, string>, body: Js
   }
 
   // Leaderboard
+  if (is('GET', /^\/stats\/live$/)) return ok({ focusing: 200 + (Math.floor(Date.now() / 60000) % 97) });
+  if (is('GET', /^\/leaderboard\/league$/)) {
+    // the demo friends plus a crowd of made-up keepers, racing this week
+    const mon = (() => { const t = new Date(); t.setDate(t.getDate() - ((t.getDay() + 6) % 7)); return toDateStr(t); })();
+    const mine = [...Object.values(d.trees), d.today].filter(t => t.date >= mon).reduce((a, t) => a + (t.totalSessions > 0 ? Math.min(4, t.stage) : 0), 0);
+    const names = ['Priya Sharma', 'Marcus Thorne', 'Elena Vance', 'Hana Kim', 'Diego Luna', 'Sofia Rossi', 'Liam O’Brien', 'Noor Haddad', 'Kenji Mori', 'Ava Chen', 'Tomás Silva', 'Ines Duarte', 'Yuki Sato', 'Omar Farouk', 'Lena Weiss', 'Ravi Patel', 'Mila Novak', 'Jonah Reed', 'Aria Gupta', 'Felix Wren', 'Zara Ali', 'Theo Grant', 'Maya Cruz', 'Ezra Cole'];
+    const entries = [
+      { userId: 'dev-me', name: d.me.name, avatarUrl: null, points: mine, isCurrentUser: true },
+      ...names.map((name, k) => ({ userId: `lg-${k}`, name, avatarUrl: null, points: Math.max(0, Math.round(((k * 37) % 23) * 0.9 + (k % 3))), isCurrentUser: false })),
+    ].sort((a, b) => b.points - a.points).map((e, k) => ({ ...e, rank: k + 1 }));
+    const next = new Date(); next.setDate(next.getDate() + (8 - next.getDay()) % 7 || 7); next.setHours(0, 0, 0, 0);
+    return ok({ league: 'Grove', tier: 3, weekStart: mon, endsAt: next.toISOString(), promote: 5, relegate: 5, entries });
+  }
   if (is('GET', /^\/leaderboard\/solo$/)) {
     const names = ['Priya Sharma', 'Elena Vance', d.me.name, 'Jonas Berg', 'Marcus Thorne', 'Mei Tanaka', 'Omar Haddad', 'Sofia Rossi', "Liam O'Brien", 'Hana Kim', 'Diego Luna', 'Ava Chen'];
     const friends = new Set(['Priya Sharma', 'Elena Vance', d.me.name, 'Marcus Thorne']);

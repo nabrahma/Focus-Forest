@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronRight, KeyRound, Plus } from 'lucide-react';
-import { useGroupLeaderboard, useGroups, useIslandBoard, useSoloLeaderboard } from '../hooks/useForestData';
+import { useGroupLeaderboard, useGroups, useIslandBoard, useLeague, useSoloLeaderboard } from '../hooks/useForestData';
 import { Avatar, Button, EmptyState, PosterHead, Segmented, Skeleton, cx } from '../components/ui';
 import { PageContainer } from '../components/layout/Brand';
 import PixelIcon from '../components/pixel/PixelIcon';
@@ -10,17 +10,18 @@ import { CreateGroupModal, JoinGroupModal } from '../components/groups/GroupModa
 import type { LeaderboardEntry, LeaderboardScope } from '../types';
 import Sprite from '../components/pixel/Sprite';
 import { drawNavIcon } from '../world/icons';
+import { isGuest } from '../lib/guest';
 import { Bunting } from '../components/pixel/Decor';
 
 /**
  * Ranks — the competitive layer. Friends (everyone in your squads), Global, and
  * Squads: small teams of up to 5 that grow a forest together.
  */
-type Tab = 'friends' | 'global' | 'islands' | 'squads';
+type Tab = 'league' | 'friends' | 'global' | 'islands' | 'squads';
 
 export default function RanksPage() {
   const [params, setParams] = useSearchParams();
-  const tab = (['friends', 'global', 'islands', 'squads'].includes(params.get('tab') ?? '') ? params.get('tab') : 'friends') as Tab;
+  const tab = (['league', 'friends', 'global', 'islands', 'squads'].includes(params.get('tab') ?? '') ? params.get('tab') : 'league') as Tab;
 
   return (
     <PageContainer narrow>
@@ -28,17 +29,18 @@ export default function RanksPage() {
         title="Ranks"
         icon={tab === 'squads' ? 'squad' : tab === 'islands' ? 'forest' : 'ranks'}
         className="mb-4"
-        band={tab === 'squads' ? 'you + 4 friends = one forest' : tab === 'islands' ? 'likes + island score = best island' : 'full trees + streaks = your rank'}
+        band={tab === 'league' ? 'days you show up + this week = your league' : tab === 'squads' ? 'you + 4 friends = one forest' : tab === 'islands' ? 'likes + island score = best island' : 'full trees + streaks = your rank'}
       />
       <div className="flex justify-between items-center gap-3 mb-6">
         <span className="font-mono text-[11px] text-ink-muted hidden sm:block">
-          {tab === 'squads' ? 'Squads of up to 5 grow side by side.' : tab === 'islands' ? 'Most liked this week, then highest score. Tap to visit.' : 'Ranked by full trees grown — one possible per day.'}
+          {tab === 'league' ? 'A fresh race every Monday, against keepers at your level.' : tab === 'squads' ? 'Squads of up to 5 grow side by side.' : tab === 'islands' ? 'Most liked this week, then highest score. Tap to visit.' : 'Ranked by full trees grown, one possible per day.'}
         </span>
           <Segmented
             layoutId="ranks-tab"
             value={tab}
-            onChange={v => setParams(v === 'friends' ? {} : { tab: v }, { replace: true })}
+            onChange={v => setParams(v === 'league' ? {} : { tab: v }, { replace: true })}
             options={[
+              { value: 'league', label: 'League' },
               { value: 'friends', label: 'Friends' },
               { value: 'global', label: 'Global' },
               { value: 'islands', label: 'Islands' },
@@ -46,8 +48,73 @@ export default function RanksPage() {
             ]}
           />
       </div>
-      {tab === 'squads' ? <Squads /> : tab === 'islands' ? <IslandBoard /> : <Leaderboard key={tab} scope={tab} />}
+      {isGuest() ? <GuestBoards /> : tab === 'league' ? <LeagueBoard /> : tab === 'squads' ? <Squads /> : tab === 'islands' ? <IslandBoard /> : <Leaderboard key={tab} scope={tab} />}
     </PageContainer>
+  );
+}
+
+/**
+ * This week's league: a fresh race every Monday against about 25 keepers at
+ * your level. Points are stages grown this week, at most 4 a day, so showing
+ * up on more days beats one long day. The top places move up a league.
+ */
+function LeagueBoard() {
+  const { data, isLoading } = useLeague();
+  if (isLoading || !data) return <Skeleton className="h-[320px]" />;
+  const n = data.entries.length;
+  const days = Math.max(0, Math.ceil((Date.parse(data.endsAt) - Date.now()) / 86400000));
+  return (
+    <div className="ff-panel p-4 sm:p-5">
+      <div className="flex items-end justify-between gap-3 mb-3">
+        <div>
+          <div className="ff-label text-cobalt">This week’s league</div>
+          <div className="font-dot text-[30px] leading-none mt-1">{data.league}</div>
+        </div>
+        <div className="text-right font-mono text-[12px] text-ink-muted">
+          {days <= 1 ? 'Ends tonight' : `${days} days left`}
+          <br />
+          points = stages grown, 4 a day at most
+        </div>
+      </div>
+      <ol className="space-y-1.5">
+        {data.entries.map(e => {
+          const up = data.promote && e.rank <= data.promote;
+          const down = data.relegate && e.rank > n - data.relegate && n > data.promote + data.relegate;
+          return (
+            <li
+              key={e.userId}
+              className={cx(
+                'flex items-center gap-3 border-2 px-3 py-1.5',
+                e.isCurrentUser ? 'bg-lime border-ink shadow-hard-sm' : 'bg-paper border-ink/30',
+                !!up && !e.isCurrentUser && 'border-l-[6px] border-l-lime-deep',
+                !!down && !e.isCurrentUser && 'border-l-[6px] border-l-paper-4'
+              )}
+            >
+              <span className="ff-num text-[18px] w-7 text-right text-cobalt">{e.rank}</span>
+              <Avatar name={e.name} url={e.avatarUrl} size={28} />
+              <span className="flex-1 min-w-0 truncate text-[15px]">{e.isCurrentUser ? 'You' : e.name}</span>
+              {up ? <span className="font-mono text-[11px] text-lime-ink">▲ up</span> : down ? <span className="font-mono text-[11px] text-ink-muted">▼ down</span> : null}
+              <span className="ff-num text-[18px] w-8 text-right">{e.points}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+/** A guest's island lives in this browser only, so the boards wait for an account. */
+function GuestBoards() {
+  return (
+    <div className="ff-panel p-6 text-center">
+      <p className="text-[20px]">The boards are for saved islands</p>
+      <p className="text-[15px] text-ink-soft mt-2 max-w-md mx-auto">
+        Your island lives in this browser for now. Save it to an account to rank with friends, join a squad and let other keepers visit.
+      </p>
+      <Link to="/signup" className="ff-btn ff-btn-primary ff-btn-md mt-5 inline-flex">
+        Save your island
+      </Link>
+    </div>
   );
 }
 

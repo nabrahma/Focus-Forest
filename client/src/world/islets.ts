@@ -107,6 +107,28 @@ export const ISLETS: IsletSpec[] = [
   ),
 ];
 
+/** Each island's name, and what became of it (shown in the Story tab once it wakes). */
+export const ISLET_LORE: Record<string, [string, string]> = {
+  keeper: ['Hearth Isle', 'A cabin like Mio’s. Someone has been keeping the stove lit.'],
+  pool: ['Stillwater', 'Its pond reflected the sky so well that birds flew into it.'],
+  old: ['The Old Library', 'A well over a drowned library. Grandma’s last pages came up from below.'],
+  first: ['Sprigg', 'The first to answer. Grass came back here before anywhere else.'],
+  lamp: ['Teru’s Light', 'Old Teru’s island. The lantern never once went out.'],
+  gate: ['Gatefold', 'A sky gate that hums when the wind is right.'],
+  'crumb-a': ['Pebble', 'Barely an island. One tree, very proud.'],
+  'crumb-b': ['Breadcrumb', 'A stepping stone the Driftfolk use to find their way.'],
+  pines: ['Needlecrest', 'Pines only. It smells like winter all year.'],
+  ridge: ['Lampridge', 'One of the Lamplighters’ islands. Three lights, never out of step.'],
+  shelf: ['Shelfstone', 'Flat as a table. The Lamplighters met here.'],
+  crown: ['The Crown', 'The last to rise. It woke when the Heartwood did.'],
+  ...Object.fromEntries(
+    ['Far Ember', 'Little Rook', 'Gull’s Rest', 'Thimble', 'Westwhistle', 'Moth', 'Cinder Shoal', 'Faraway', 'Driftwood', 'Horizon'].map((n, k) => [
+      `speck-${k}`,
+      [n, 'Too far to see clearly. A light there, when the air is still.'],
+    ])
+  ),
+};
+
 /** Fold every k×k block of pixels into one: the commonest colour, ink last. */
 function shrink(b: Buf, k: number): Buf {
   if (k === 1) return b;

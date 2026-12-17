@@ -52,12 +52,15 @@ router.get(
     const selectedVariant = prefs.selectedVariant ?? "classic";
     const lastTaskText = prefs.lastTaskText ?? lastSession?.taskText ?? "";
     const alwaysUseVariant = prefs.alwaysUseVariant === true;
+    // Mio's story save follows the account across devices (see PATCH)
+    const story = prefs.story ?? null;
 
     res.status(200).json({
       selectedVariant,
       alwaysUseVariant,
       leafCount,
       lastTaskText,
+      story,
     });
   }
 );
@@ -72,7 +75,30 @@ const updatePreferencesSchema = z.object({
   selectedVariant: z.enum(VARIANT_IDS).optional(),
   lastTaskText: z.string().max(120).optional(),
   alwaysUseVariant: z.boolean().optional(),
+  story: z
+    .object({
+      seen: z.array(z.string().max(40)).max(200),
+      tutorialDone: z.boolean(),
+      focusSinceRead: z.number().int().min(0).max(10_000),
+      choices: z.record(z.string().max(40), z.string().max(40)).optional(),
+    })
+    .optional(),
 });
+
+/**
+ * Two devices may each have read chapters the other hasn't: the story only
+ * ever moves forward, so saves are merged (every chapter seen anywhere, the
+ * lesson done anywhere), never overwritten.
+ */
+function mergeStory(a: any, b: any) {
+  if (!a) return b;
+  return {
+    seen: [...new Set([...(a.seen ?? []), ...(b.seen ?? [])])],
+    tutorialDone: !!(a.tutorialDone || b.tutorialDone),
+    focusSinceRead: b.focusSinceRead ?? a.focusSinceRead ?? 0,
+    choices: { ...(a.choices ?? {}), ...(b.choices ?? {}) },
+  };
+}
 
 router.patch(
   "/preferences",
@@ -98,6 +124,7 @@ router.patch(
     const updatedPrefs = {
       ...currentPrefs,
       ...updates,
+      ...(updates.story ? { story: mergeStory(currentPrefs.story, updates.story) } : {}),
     };
 
     // Update user preferences
@@ -106,7 +133,7 @@ router.patch(
       data: { preferences: updatedPrefs },
     });
 
-    res.status(200).json({ ok: true });
+    res.status(200).json({ ok: true, story: updatedPrefs.story ?? null });
   }
 );
 

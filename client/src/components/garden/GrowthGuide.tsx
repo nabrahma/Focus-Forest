@@ -96,7 +96,7 @@ export default function GrowthGuide({ open, onClose }: { open: boolean; onClose:
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-[2px] border-[3px] border-ink bg-ink/20">
           <Fact icon="leaf" title="Leaves" short="Trees pay them; build with them.">
-            1 a stage, {LEAVES_FULL_TREE} a full tree, +1 a bloom. Build with them in Forest.
+            1 to {LEAVES_FULL_TREE} by stage, +1 a bloom, and more from the story.
           </Fact>
           <Fact icon="flame" title="Streak" short="Any session counts the day.">
             Any finished session counts the day. Keep the days in a row.

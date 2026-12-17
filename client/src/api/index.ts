@@ -1,6 +1,9 @@
 import apiClient from './client';
 import type {
   User,
+  ActiveSession,
+  LeagueData,
+  BackfillSession,
   DailyTree,
   WeekData,
   Session,
@@ -44,13 +47,18 @@ export const authApi = {
       .post<{ status: string; data: { avatar_url: string } }>('/auth/avatar', form)
       .then(r => r.data.data.avatar_url);
   },
+  /** Everything we keep about you, as one JSON file. */
+  exportData: () =>
+    apiClient.get('/auth/export', { responseType: 'blob' }).then(r => (r.data instanceof Blob ? r.data : new Blob([JSON.stringify(r.data, null, 2)], { type: 'application/json' }))),
+  /** Delete the account and everything in it. Needs the typed word DELETE. */
+  deleteAccount: () => apiClient.delete('/auth/account', { data: { confirm: 'DELETE' } }),
 };
 
 // ── Preferences ───────────────────────────────────────────────────────────────
 export const preferencesApi = {
   get: () => apiClient.get<UserPreferences>('/user/preferences').then(r => r.data),
-  update: (data: Partial<Pick<UserPreferences, 'selectedVariant' | 'alwaysUseVariant' | 'lastTaskText'>>) =>
-    apiClient.patch<{ ok: boolean }>('/user/preferences', data).then(r => r.data),
+  update: (data: Partial<Pick<UserPreferences, 'selectedVariant' | 'alwaysUseVariant' | 'lastTaskText' | 'story'>>) =>
+    apiClient.patch<{ ok: boolean; story?: UserPreferences['story'] }>('/user/preferences', data).then(r => r.data),
 };
 
 // ── Trees & calendar ─────────────────────────────────────────────────────────
@@ -71,6 +79,13 @@ export const sessionApi = {
     apiClient.post<CompleteSessionResponse>(`/sessions/${sessionId}/complete`, { taskStatus }).then(r => r.data),
   abandon: (sessionId: string) =>
     apiClient.post<{ message: string }>(`/sessions/${sessionId}/abandon`).then(r => r.data),
+  /** Sessions the server didn't see live (offline, or a guest's), checked for plausibility. */
+  backfill: (sessions: BackfillSession[], guestImport = false) =>
+    apiClient
+      .post<{ accepted: string[]; rejected: { clientSessionId: string; reason: string }[]; tree: CompleteSessionResponse['tree'] | null; streak: CompleteSessionResponse['streak'] | null }>('/sessions/backfill', { sessions, guestImport })
+      .then(r => r.data),
+  /** The session running right now, on any device. */
+  active: () => apiClient.get<{ session: ActiveSession | null }>('/sessions/active').then(r => r.data.session),
   /** startDate / endDate are local calendar days ("YYYY-MM-DD"). */
   list: (params: { startDate?: string; endDate?: string; limit?: number; offset?: number } = {}) =>
     apiClient.get<{ sessions: Session[]; total: number }>('/sessions', { params }).then(r => r.data),
@@ -81,6 +96,8 @@ export const statsApi = {
   summary: () => apiClient.get<StatsSummary>('/stats/summary').then(r => r.data),
   streak: () => apiClient.get<StreakData>('/stats/streak').then(r => r.data),
   week: () => apiClient.get<WeekStats>('/stats/week').then(r => r.data),
+  /** Keepers focusing right now, everywhere. */
+  live: () => apiClient.get<{ focusing: number }>('/stats/live').then(r => r.data.focusing),
 };
 
 // ── Groups ────────────────────────────────────────────────────────────────────
@@ -107,6 +124,14 @@ export const leaderboardApi = {
     apiClient.get<Paged<LeaderboardEntry>>('/leaderboard/solo', { params: { scope, page, limit: 20 } }).then(r => r.data),
   groups: (scope: LeaderboardScope, page = 1) =>
     apiClient.get<Paged<GroupLeaderboardEntry>>('/leaderboard/groups', { params: { scope, page, limit: 20 } }).then(r => r.data),
+  /** This week's league: ~25 keepers at your level. */
+  league: () => apiClient.get<LeagueData>('/leaderboard/league').then(r => r.data),
+};
+
+// ── Push (session-complete alerts on a locked phone) ─────────────────────────
+export const pushApi = {
+  key: () => apiClient.get<{ publicKey: string | null }>('/push/key').then(r => r.data.publicKey),
+  subscribe: (sub: { endpoint: string; keys: { p256dh: string; auth: string } }) => apiClient.post('/push/subscribe', sub).then(r => r.data),
 };
 
 // ── Island building ───────────────────────────────────────────────────────────

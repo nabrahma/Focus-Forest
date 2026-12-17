@@ -2,6 +2,7 @@ import { Router, Request, Response } from "express";
 import { z } from "zod";
 import multer from "multer";
 import { supabaseAdmin, supabaseAnon } from "../lib/supabase";
+import { removeMember } from "../services/groupService";
 import { prisma } from "../lib/prisma";
 import { requireAuth } from "../middleware/auth";
 import { validate } from "../middleware/validate";
@@ -9,6 +10,7 @@ import { apiError } from "../lib/apiError";
 import { rateLimit } from "express-rate-limit";
 import { leaderboardQueue, isRedisReady } from "../lib/queue";
 import { revokeToken } from "../lib/tokenBlocklist";
+import { ZONE_CHANGE_MS, isZone, offsetOf } from "../lib/timezone";
 import { updateSoloLeaderboard } from "../services/leaderboardService";
 
 const router = Router();
@@ -81,6 +83,9 @@ const signupSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters"),
   name: z.string().min(1).max(50),
   utcOffset: z.number().int().min(-720).max(840).default(0),
+  timeZone: z.string().max(64).refine(isZone, "Unknown time zone").optional(),
+  // FocusForest is for 13 and over (COPPA / GDPR-K); the signup form asks.
+  over13: z.literal(true, { message: "You need to be 13 or older to make an account." }),
 });
 
 // Google OAuth and phone OTP routes were removed: the client has both turned
@@ -94,7 +99,7 @@ router.post(
   validate(signupSchema),
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const { email, password, name, utcOffset } = req.body as z.infer<typeof signupSchema>;
+      const { email, password, name, utcOffset, timeZone } = req.body as z.infer<typeof signupSchema>;
 
       const { data, error } = await supabaseAdmin.auth.admin.createUser({
         email,
@@ -123,7 +128,10 @@ router.post(
             id: authUser.id,
             email,
             name,
-            utcOffset,
+            utcOffset: timeZone ? offsetOf(timeZone) : utcOffset,
+            timeZone: timeZone ?? null,
+            // private by default: your name joins the public boards only if you choose
+            isPrivate: true,
           },
         });
       } catch (createErr) {
@@ -341,6 +349,7 @@ const updateProfileSchema = z.object({
   // out meant every utcOffset update was silently discarded — OAuth and phone
   // sign-ups are created at 0 and would reset their tree at the wrong hour.
   utcOffset: z.number().int().min(-720).max(840).optional(),
+  timeZone: z.string().max(64).refine(isZone, "Unknown time zone").optional(),
   default_variant: z.enum(['sprint', 'classic', 'deep_work', 'flow', 'custom']).optional(),
 });
 
@@ -355,7 +364,7 @@ router.patch(
 
       const currentUser = await prisma.user.findUnique({
         where: { id: userId },
-        select: { isPrivate: true },
+        select: { isPrivate: true, utcOffset: true, timeZone: true, offsetChangedAt: true },
       });
 
       if (!currentUser) {
@@ -366,9 +375,28 @@ router.patch(
       const wasPrivate = currentUser.isPrivate;
       const willBePublic = updates.isPrivate === false && wasPrivate;
 
+      // The day's boundary: from the IANA zone when given (daylight saving
+      // in the same zone always follows), otherwise the raw offset. A move to
+      // a different zone or offset (travel) is honoured at most once every
+      // 20 hours, so nobody can hop zones to save a streak or grow two days.
+      const { timeZone, utcOffset, ...rest } = updates;
+      const data: Record<string, unknown> = { ...rest };
+      const wanted = timeZone ? offsetOf(timeZone) : utcOffset;
+      const sameZone = !!timeZone && timeZone === currentUser.timeZone;
+      const moving = wanted !== undefined && wanted !== currentUser.utcOffset;
+      const mayMove = !currentUser.offsetChangedAt || Date.now() - currentUser.offsetChangedAt.getTime() > ZONE_CHANGE_MS;
+      // the zone is only recorded when its offset may follow: otherwise asking
+      // again with the same zone would count as daylight saving and skip the wait
+      const allowed = sameZone || mayMove || !moving;
+      if (timeZone && allowed) data.timeZone = timeZone;
+      if (moving && allowed) {
+        data.utcOffset = wanted;
+        if (!sameZone) data.offsetChangedAt = new Date();
+      }
+
       const user = await prisma.user.update({
         where: { id: userId },
-        data: updates,
+        data,
       });
 
       if (willBePublic) {
@@ -495,6 +523,55 @@ router.use((err: any, req: Request, res: Response, next: any) => {
     return;
   }
   next(err);
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/v1/auth/export
+// Everything FocusForest keeps about you, as one JSON file (GDPR art. 20).
+// ---------------------------------------------------------------------------
+router.get("/export", requireAuth, async (req: Request, res: Response): Promise<void> => {
+  const userId = req.userId!;
+  const [user, sessions, trees, streak, island, groups, likesGiven, pushDevices] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId } }),
+    prisma.session.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
+    prisma.dailyTree.findMany({ where: { userId }, orderBy: { date: "asc" } }),
+    prisma.streak.findUnique({ where: { userId } }),
+    prisma.island.findUnique({ where: { userId } }),
+    prisma.groupMember.findMany({ where: { userId }, include: { group: { select: { id: true, name: true } } } }),
+    prisma.islandLike.findMany({ where: { likerId: userId } }),
+    prisma.pushSubscription.count({ where: { userId } }),
+  ]);
+  if (!user) {
+    res.status(404).json(apiError("USER_NOT_FOUND", "User not found."));
+    return;
+  }
+  res.setHeader("Content-Disposition", `attachment; filename="focusforest-${new Date().toISOString().slice(0, 10)}.json"`);
+  res.json({ exportedAt: new Date().toISOString(), user, sessions, trees, streak, island, groups, likesGiven, pushDevices });
+});
+
+// ---------------------------------------------------------------------------
+// DELETE /api/v1/auth/account   body: { confirm: "DELETE" }
+// Gone for good: squads are left properly first (an admin hands the squad on,
+// a last member closes it), then the sign-in and every row of yours.
+// ---------------------------------------------------------------------------
+router.delete("/account", requireAuth, async (req: Request, res: Response): Promise<void> => {
+  if (req.body?.confirm !== "DELETE") {
+    res.status(400).json(apiError("VALIDATION_ERROR", 'Send { "confirm": "DELETE" } to delete your account.'));
+    return;
+  }
+  const userId = req.userId!;
+  try {
+    const memberships = await prisma.groupMember.findMany({ where: { userId }, select: { groupId: true } });
+    for (const m of memberships) await removeMember(m.groupId, userId, userId);
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
+    if (error && !/not.?found/i.test(error.message)) throw error;
+    await prisma.user.delete({ where: { id: userId } }).catch(() => undefined);
+    clearSessionCookies(res);
+    res.status(200).json({ ok: true });
+  } catch (err) {
+    console.error("Account deletion failed:", err);
+    res.status(500).json(apiError("INTERNAL_ERROR", "We couldn't delete your account. Try again, or contact us."));
+  }
 });
 
 export default router;

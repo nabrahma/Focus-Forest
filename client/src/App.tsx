@@ -8,6 +8,7 @@ import AppShell from './components/layout/AppShell';
 import { Button } from './components/ui';
 import PixelTree from './components/pixel/PixelTree';
 import { Pages, preloadRoute } from './routes';
+import { reportError } from './lib/telemetry';
 
 const { Login, Signup, AuthCallback, Focus, Forest, Ranks, Squad, Me, Visit, Join, NotFound } = Pages;
 
@@ -17,7 +18,7 @@ function ErrorFallback({ resetErrorBoundary }: { resetErrorBoundary: () => void 
     <div className="min-h-[100dvh] flex flex-col items-center justify-center text-center p-6">
       <PixelTree stage={3} withered scale={3} animated={false} />
       <h1 className="ff-title mt-4">Something went wrong</h1>
-      <p className="text-[15px] text-ink-muted mt-3 max-w-sm">The page hit an unexpected error. Your forest is safe — it lives on the server.</p>
+      <p className="text-[15px] text-ink-muted mt-3 max-w-sm">The page hit an unexpected error. Your forest is safe.</p>
       <Button
         size="lg"
         className="mt-8"
@@ -46,7 +47,7 @@ export default function App() {
   }, []);
 
   return (
-    <ErrorBoundary FallbackComponent={ErrorFallback}>
+    <ErrorBoundary FallbackComponent={ErrorFallback} onError={e => reportError(e, 'render')}>
       <Suspense fallback={<PageLoader />}>
         <Routes>
           {/* Public */}

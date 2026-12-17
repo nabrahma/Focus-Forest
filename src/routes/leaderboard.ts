@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAuth } from "../middleware/auth";
 import { apiError } from "../lib/apiError";
 import { getSoloLeaderboard, getGroupsLeaderboard } from "../services/leaderboardService";
+import { getLeague } from "../services/leagueService";
 
 const router = Router();
 
@@ -33,6 +34,19 @@ router.get(
     const { scope, page, limit } = query.data;
     const { entries, total } = await getSoloLeaderboard(page, limit, scope, req.userId);
     res.json({ scope, entries, total, page, limit });
+  }
+);
+
+// ---------------------------------------------------------------------------
+// GET /api/v1/leaderboard/league
+// This week's league: ~25 keepers at your level, ranked by stages grown this
+// week (a day tops out at 4). See services/leagueService.
+// ---------------------------------------------------------------------------
+router.get(
+  "/league",
+  requireAuth,
+  async (req: Request, res: Response): Promise<void> => {
+    res.json(await getLeague(req.userId));
   }
 );
 

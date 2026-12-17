@@ -68,12 +68,22 @@ test("ISO week ids", () => {
   assert.equal(isoWeekId(new Date("2026-09-21T00:00:00Z")), "2026-W39");
 });
 
-test("island: leaves per day", () => {
-  assert.equal(Island.leavesForDay(0, 0), 0);
-  assert.equal(Island.leavesForDay(2.7, 3), 2); // partial trees pay a leaf per stage
-  assert.equal(Island.leavesForDay(4, 0), 10);
-  assert.equal(Island.leavesForDay(4, 4), 14); // blossoms add one each
+test("island: leaves per day climb smoothly", () => {
+  // any day with focus pays something; each stage pays a little more
+  assert.deepEqual([0, 1, 2, 3, 4].map(s => Island.leavesForDay(s, 0)), [1, 3, 5, 7, 10]);
+  assert.equal(Island.leavesForDay(2.7, 3), 8); // blooms add one each, at any stage
+  assert.equal(Island.leavesForDay(4, 4), 14);
   assert.equal(Island.leavesForDay(9, 9), 14); // clamped
+});
+
+test("story: chapters pay only for days really grown", async () => {
+  const Story = await import("../src/shared/story");
+  const seen = ["prologue", "journal", "crane", "stillpoint"];
+  // 10 days grown: the crane (30) and the Stillpoint (365) aren't unlocked, so they don't pay
+  assert.deepEqual(Story.honestChapters(seen, 10), ["prologue", "journal"]);
+  assert.equal(Story.storyLeaves(seen, 10), 5 + 8);
+  assert.deepEqual(Story.storyKeepsakes(seen, 10), ["chair"]);
+  assert.deepEqual(Story.storyKeepsakes(seen, 365), ["chair", "crane", "sapling"]);
 });
 
 test("island: layouts must match what you own", () => {

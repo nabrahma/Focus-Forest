@@ -27,13 +27,16 @@ export default function ResultModal() {
   const completedInSet = useSessionStore(s => s.completedInSet);
   const userId = useAuthStore(s => s.user?.id ?? 'guest');
   const [alerts, setAlerts] = useState(() => (alertsSupported() ? Notification.permission : 'denied'));
+  const parked = useSessionStore(s => s.parked);
+  const setParked = (p: string[]) => useSessionStore.getState().set({ parked: p });
 
   if (!result) return <Modal open={false}>{null}</Modal>;
 
   const { before, after, delta, taskStatus, streak, streakIncreased } = result;
   const stagedUp = after.stage > before.stage;
   // what this session added to today's tree's pay in leaves (spent in Forest → Build)
-  const leaves = leavesForDay(after.stage, after.glowLevel) - leavesForDay(before.stage, before.glowLevel);
+  // a day pays nothing until its first session, then climbs with each stage
+  const leaves = leavesForDay(after.stage, after.glowLevel) - (before.stageProgress > 0 ? leavesForDay(before.stage, before.glowLevel) : 0);
   const treeDone = after.stage >= 4 && before.stage < 4;
   const golden = taskStatus === 'completed';
   const longBreak = phase === 'longBreak';
@@ -103,6 +106,22 @@ export default function ResultModal() {
               <PixelIcon name="flame" scale={2} className="text-lime" />
               <span className="text-[20px]">{streak}-day streak</span>
             </motion.div>
+          )}
+
+          {parked.length > 0 && (
+            <div className="mt-5 text-left border-[3px] border-dashed border-ink bg-paper-2 p-3">
+              <div className="flex items-center justify-between">
+                <span className="ff-label">Parked during focus</span>
+                <button type="button" className="ff-link !text-[13px]" onClick={() => setParked([])}>
+                  Clear
+                </button>
+              </div>
+              <ul className="mt-2 space-y-1 text-[15px]">
+                {parked.map((t, k) => (
+                  <li key={k}>· {t}</li>
+                ))}
+              </ul>
+            </div>
           )}
 
           {alerts === 'default' && (

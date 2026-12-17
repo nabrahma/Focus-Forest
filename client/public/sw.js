@@ -5,9 +5,10 @@
  *  - Pages: network first, falling back to the cached app shell.
  *  - Built assets (/assets/*, hashed and immutable) and icons: cache first.
  *  - Google Fonts: stale-while-revalidate.
- *  - The API is never cached here: focus sessions must hit the server.
+ *  - The API is never cached here. Sessions focused offline wait in the app's
+ *    outbox (src/lib/outbox.ts) and are sent when the connection is back.
  */
-const VERSION = 'ff-v2';
+const VERSION = 'ff-v3';
 const SHELL = `${VERSION}-shell`;
 const ASSETS = `${VERSION}-assets`;
 const FONTS = `${VERSION}-fonts`;
@@ -96,4 +97,35 @@ self.addEventListener('fetch', event => {
       )
     );
   }
+});
+
+// ── Push: "session complete" when the page is asleep in a pocket ─────────────
+self.addEventListener('push', event => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: 'FocusForest', body: event.data ? event.data.text() : '' };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'FocusForest', {
+      body: data.body || '',
+      icon: '/icon-192.png',
+      badge: '/favicon.png',
+      tag: 'ff-phase',
+      renotify: true,
+      data: { url: data.url || '/' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      const open = list.find(c => new URL(c.url).origin === self.location.origin);
+      return open ? open.focus() : self.clients.openWindow(url);
+    })
+  );
 });

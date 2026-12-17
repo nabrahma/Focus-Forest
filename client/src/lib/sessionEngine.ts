@@ -8,6 +8,15 @@ import type { DailyTree, StreakData } from '../types';
 import { useAuthStore } from '../stores/authStore';
 import { noteFocusSession } from '../story/save';
 import { awayAllowance, ring } from './presence';
+import { flushOutbox, queueSession } from './outbox';
+import { growthPreview } from './forest';
+import type { AxiosError } from 'axios';
+
+/** A session id for a block the server hasn't seen yet (started offline). */
+const LOCAL = 'local:';
+const isLocal = (id: string | null) => !!id && id.startsWith(LOCAL);
+/** No response at all: offline, or the server unreachable (not a refusal). */
+const unreachable = (err: unknown) => !(err as AxiosError)?.response;
 
 /**
  * Session engine — every transition in the focus loop lives here so the
@@ -40,29 +49,41 @@ function startPhase(phase: 'focus' | 'break' | 'longBreak', minutes: number) {
   patch({ phase, phaseSeconds: seconds, deadline: Date.now() + seconds * 1000 });
 }
 
-/** Begin a focus block: register it with the server, then start the clock. */
-export async function beginFocus(taskText: string | null) {
+/**
+ * Begin a focus block: register it with the server, then start the clock.
+ * `oneOff` runs a single block of that many minutes (a new keeper's first
+ * seed, a gentle restart) without touching the saved timer settings.
+ */
+export async function beginFocus(taskText: string | null, oneOff?: number) {
   const s = store();
   if (s.phase === 'starting' || s.phase === 'focus') return;
-  const { focus } = getDurations({ variant: s.variant, customFocus: s.customFocus, customBreak: s.customBreak });
+  const focus = oneOff ?? getDurations({ variant: s.variant, customFocus: s.customFocus, customBreak: s.customBreak }).focus;
   const task = taskText?.trim() || null;
 
-  patch({ phase: 'starting', taskText: task, focusMinutes: focus, witheredAt: null, hiddenMs: 0, hiddenSince: null });
+  const clientSessionId = crypto.randomUUID();
+  patch({ phase: 'starting', taskText: task, focusMinutes: focus, witheredAt: null, hiddenMs: 0, hiddenSince: null, clientSessionId, localStart: null });
   try {
     const res = await sessionApi.start({
-      variant: s.variant,
+      variant: oneOff ? 'custom' : s.variant,
       focusMinutes: focus,
       taskText: task,
-      clientSessionId: crypto.randomUUID(),
+      clientSessionId,
       species: s.species,
     });
     patch({ sessionId: res.sessionId });
     startPhase('focus', focus);
     if (task) preferencesApi.update({ lastTaskText: task }).catch(() => undefined);
   } catch (err) {
+    if (unreachable(err)) {
+      // Offline: focus anyway. The block is logged when the connection is back.
+      patch({ sessionId: LOCAL + clientSessionId, localStart: Date.now() });
+      startPhase('focus', focus);
+      toast('You’re offline. Focus anyway: this session syncs when you’re back.', { icon: '📡' });
+      return;
+    }
     console.error('Failed to start session', err);
     patch({ phase: 'idle', deadline: null });
-    toast.error('Could not start the session. Check your connection and try again.');
+    toast.error('Could not start the session. Try again.');
   }
 }
 
@@ -126,6 +147,11 @@ export async function submitSession(taskStatus: 'completed' | 'carried' | 'none'
   const prevStreak = queryClient.getQueryData<StreakData>(['stats', 'streak'])?.currentStreak ?? 0;
   patch({ phase: 'submitting' });
 
+  if (isLocal(s.sessionId)) {
+    finishOffline(s, taskStatus, before, prevStreak);
+    return;
+  }
+
   try {
     const res = await sessionApi.complete(s.sessionId, taskStatus);
 
@@ -183,12 +209,58 @@ export async function submitSession(taskStatus: 'completed' | 'carried' | 'none'
   }
 }
 
+/**
+ * A block that ran offline: queue it for the server and show the growth it
+ * will count for, worked out the same way the server will.
+ */
+function finishOffline(s: ReturnType<typeof store>, taskStatus: 'completed' | 'carried' | 'none', before: DailyTree | undefined, prevStreak: number) {
+  const start = s.localStart ?? Date.now() - s.focusMinutes * 60_000;
+  queueSession({
+    clientSessionId: s.clientSessionId ?? crypto.randomUUID(),
+    variant: s.variant,
+    focusMinutes: s.focusMinutes,
+    taskText: s.taskText,
+    taskStatus,
+    species: s.species,
+    startedAt: new Date(start).toISOString(),
+    completedAt: new Date().toISOString(),
+  });
+  void flushOutbox().then(n => n && refreshForest());
+  noteFocusSession(useAuthStore.getState().user?.id ?? 'guest');
+
+  const delta = growthPreview(s.focusMinutes);
+  const was = before?.stageProgress ?? 0;
+  const now = Math.round((was + delta) * 100) / 100;
+  const completedInSet = s.completedInSet + 1;
+  const longBreak = completedInSet >= SESSIONS_PER_SET;
+  const { shortBreak, longBreak: longMinutes } = getDurations({ variant: s.variant, customFocus: s.customFocus, customBreak: s.customBreak });
+  patch({
+    lastResult: {
+      before: { stage: before?.stage ?? 0, glowLevel: before?.glowLevel ?? 0, stageProgress: was },
+      after: { stage: Math.min(4, Math.floor(now)), glowLevel: before?.glowLevel ?? 0, stageProgress: now },
+      delta,
+      taskStatus,
+      taskText: s.taskText,
+      streak: prevStreak,
+      streakIncreased: false,
+      focusMinutes: s.focusMinutes,
+      species: s.species,
+    },
+    carryForwardTask: taskStatus === 'carried' ? s.taskText : null,
+    sessionId: null,
+    localStart: null,
+    completedInSet: longBreak ? 0 : completedInSet,
+  });
+  startPhase(longBreak ? 'longBreak' : 'break', longBreak ? longMinutes : shortBreak);
+  toast('Saved on this device. It syncs when you’re back online.', { icon: '📡' });
+}
+
 /** Give up on the current focus block. The server marks it abandoned. */
 export async function abandonSession(reason: 'user' | 'withered' = 'user') {
   const s = store();
   const id = s.sessionId;
-  patch({ ...idle(), completedInSet: 0, witheredAt: reason === 'withered' ? Date.now() : null });
-  if (id) {
+  patch({ ...idle(), completedInSet: 0, witheredAt: reason === 'withered' ? Date.now() : null, localStart: null });
+  if (id && !isLocal(id)) {
     try {
       await sessionApi.abandon(id);
     } catch (err) {

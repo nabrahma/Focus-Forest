@@ -454,15 +454,50 @@ export class WorldRenderer {
     this.dirty = true;
   }
 
+  /** Battery under a fifth and not charging: draw less often. */
+  private lowPower = false;
+  private watchingBattery = false;
+
+  private watchBattery() {
+    if (this.watchingBattery) return;
+    this.watchingBattery = true;
+    type Battery = EventTarget & { level: number; charging: boolean };
+    const nav = navigator as Navigator & { getBattery?: () => Promise<Battery> };
+    nav
+      .getBattery?.()
+      .then(b => {
+        const update = () => (this.lowPower = !b.charging && b.level <= 0.2);
+        update();
+        b.addEventListener('levelchange', update);
+        b.addEventListener('chargingchange', update);
+        this.cleanup.push(() => {
+          b.removeEventListener('levelchange', update);
+          b.removeEventListener('chargingchange', update);
+        });
+      })
+      .catch(() => undefined);
+  }
+
+  /**
+   * Milliseconds between frames. ~30 fps is plenty for pixel art; while you
+   * focus the island is only a backdrop (~20 fps), and on a low battery ~15.
+   * Input still draws at once (dirty), and a hidden tab draws nothing at all,
+   * since the browser stops animation frames there.
+   */
+  private frameBudget() {
+    return Math.max(this.liveDate ? 50 : 32, this.lowPower ? 66 : 32);
+  }
+
   start() {
     if (this.running) return;
     this.running = true;
+    this.watchBattery();
     this.last = performance.now();
     const loop = (t: number) => {
       if (!this.running) return;
       this.raf = requestAnimationFrame(loop);
       const dt = t - this.last;
-      if (dt < 32 && !this.dirty) return; // ~30 fps is plenty for pixel art
+      if (dt < this.frameBudget() && !this.dirty) return;
       this.last = t;
       this.tick(Math.min(dt, 100) / 1000, t / 1000);
     };

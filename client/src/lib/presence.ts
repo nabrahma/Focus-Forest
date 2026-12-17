@@ -53,9 +53,39 @@ export const alertsAllowed = () => alertsSupported() && Notification.permission 
 /** Ask once, at a moment that makes sense ("chime when the next one ends?"). */
 export async function askForAlerts() {
   if (!alertsSupported()) return false;
-  if (Notification.permission === 'granted') return true;
   if (Notification.permission === 'denied') return false;
-  return (await Notification.requestPermission()) === 'granted';
+  const ok = Notification.permission === 'granted' || (await Notification.requestPermission()) === 'granted';
+  if (ok) void subscribePush();
+  return ok;
+}
+
+const b64 = (s: string) => {
+  const pad = '='.repeat((4 - (s.length % 4)) % 4);
+  const raw = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, c => c.charCodeAt(0));
+};
+
+/**
+ * Let the server ring this device when a session ends, even with the screen
+ * locked and the page asleep (Web Push). Quietly does nothing where push
+ * isn't available: no service worker, no server key, or a guest island.
+ */
+export async function subscribePush() {
+  try {
+    if (!alertsAllowed() || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    const { isGuest } = await import('./guest');
+    if (isGuest()) return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) return;
+    const { pushApi } = await import('../api');
+    const key = await pushApi.key();
+    if (!key) return;
+    const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) }));
+    const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
+    await pushApi.subscribe(json);
+  } catch {
+    /* the in-page chime still works */
+  }
 }
 
 /** A phase ended: a chime, a buzz, and a notification if you're elsewhere. */

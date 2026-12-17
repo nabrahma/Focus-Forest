@@ -19,7 +19,8 @@ import { useStory } from '../story/useStory';
 import StoryDialog from '../story/StoryDialog';
 import Sign from '../components/pixel/Sign';
 import MioPortrait from '../story/MioPortrait';
-import { BOOKS, CHAPTERS, type Chapter, type Line } from '../story/story';
+import { BOOKS, CHAPTERS, CHAPTER_GIFTS, LETTERS, pagesFound, type Chapter, type Line } from '../story/story';
+import { ISLETS, ISLET_LORE, lifeOf } from '../world/islets';
 import { emptyLayout, expansionsOf } from '../../../src/shared/island';
 import Sprite from '../components/pixel/Sprite';
 import { Awning, Clip, Tail } from '../components/pixel/Decor';
@@ -198,6 +199,7 @@ function StoryTab({ story, onPlay }: { story: ReturnType<typeof useStory>; onPla
           {story.line.text}
         </div>
       </div>
+      <StoryExtras seen={story.save.seen} grown={story.progress.grownDays} />
       <ol className="space-y-2">
         {CHAPTERS.map(c => {
           const state = story.stateOf(c);
@@ -225,12 +227,68 @@ function StoryTab({ story, onPlay }: { story: ReturnType<typeof useStory>; onPla
                   {state === 'after-session' && <span className="block text-[12px] text-cobalt">Goal reached · finish a focus session to hear it</span>}
                   {state === 'locked' && <span className="block text-[12px] text-ink-muted">{c.unlock}</span>}
                 </span>
+                {CHAPTER_GIFTS[c.id] && state !== 'read' && (
+                  <span className="ff-chip !h-6 shrink-0" title="What reading it gives">
+                    +{CHAPTER_GIFTS[c.id].leaves}
+                    {CHAPTER_GIFTS[c.id].keepsake && ' · gift'}
+                  </span>
+                )}
                 {isNew ? <span className="ff-chip bg-lime !h-6 ff-bob">New</span> : open ? <span className="font-mono text-[11px] text-cobalt">Replay ▸</span> : <Lock size={14} />}
               </button>
             </li>
           );
         })}
       </ol>
+    </div>
+  );
+}
+
+/** The world around the chapters: the sky waking, the twelve pages, the letters. */
+function StoryExtras({ seen, grown }: { seen: string[]; grown: number }) {
+  const [open, setOpen] = useState<'sky' | 'mail' | null>(null);
+  const awake = ISLETS.filter(s => lifeOf(s, seen.length) > 0);
+  const letters = LETTERS.filter(l => l.days <= grown);
+  const pages = pagesFound(seen);
+  return (
+    <div className="mb-4 space-y-2">
+      <div className="grid grid-cols-3 gap-2">
+        <button type="button" onClick={() => setOpen(open === 'sky' ? null : 'sky')} className={cx('border-[3px] border-ink px-2 py-2 text-left', open === 'sky' ? 'bg-lime' : 'bg-white/60 hover:bg-lime-light')}>
+          <span className="block ff-label">Sky</span>
+          <span className="ff-num text-[20px] text-cobalt">{awake.length}</span>
+          <span className="text-[13px] text-ink-muted"> / {ISLETS.length} awake</span>
+        </button>
+        <div className="border-[3px] border-ink bg-white/60 px-2 py-2">
+          <span className="block ff-label">Pages</span>
+          <span className="ff-num text-[20px] text-cobalt">{pages}</span>
+          <span className="text-[13px] text-ink-muted"> / 12 found</span>
+        </div>
+        <button type="button" onClick={() => setOpen(open === 'mail' ? null : 'mail')} className={cx('border-[3px] border-ink px-2 py-2 text-left', open === 'mail' ? 'bg-lime' : 'bg-white/60 hover:bg-lime-light')}>
+          <span className="block ff-label">Mailbox</span>
+          <span className="ff-num text-[20px] text-cobalt">{letters.length}</span>
+          <span className="text-[13px] text-ink-muted"> letters</span>
+        </button>
+      </div>
+      {open === 'sky' && (
+        <ul className="border-[3px] border-ink bg-paper-2 p-3 space-y-2 max-h-[260px] overflow-y-auto ff-scroll">
+          {awake.length === 0 && <li className="text-[14px] text-ink-muted">Every island out there is still grey. The story wakes them.</li>}
+          {awake.map(s => (
+            <li key={s.id} className="text-[14px] leading-snug">
+              <b className="font-normal text-cobalt">{ISLET_LORE[s.id]?.[0] ?? s.id}</b> · {ISLET_LORE[s.id]?.[1]}
+            </li>
+          ))}
+        </ul>
+      )}
+      {open === 'mail' && (
+        <ul className="border-[3px] border-ink bg-paper-2 p-3 space-y-3 max-h-[300px] overflow-y-auto ff-scroll">
+          {letters.length === 0 && <li className="text-[14px] text-ink-muted">Nothing yet. Letters start arriving after a dozen days grown.</li>}
+          {[...letters].reverse().map(l => (
+            <li key={l.id}>
+              <div className="ff-label text-cobalt">{l.from} · day {l.days}</div>
+              <p className="text-[15px] leading-snug mt-1">{l.text}</p>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

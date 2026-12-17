@@ -276,3 +276,87 @@ export function drawFence(axis: 'x' | 'y'): Buf {
   post(7);
   return done(b);
 }
+
+// ── Keepsakes ────────────────────────────────────────────────────────────────
+// Things the story leaves on the island, one per chapter that gives one.
+// Never sold in the shop: Mio hands them over.
+
+const PAPER_WHITE = PAPER_BOX(C.WHITE, C.PAPER, C.PAPER2);
+
+/** Grandma's rocking chair (chapter 2): cobalt frame, curved rockers, a paper cushion. */
+export function drawChair(): Buf {
+  const b = new Buf(24, 30);
+  const m = new Iso(b, 12, 22);
+  // rockers: a low arc along X on each side
+  for (const y of [-2.6, 2]) for (let x = -5; x <= 5; x += 1) m.box(x, y, 0.6 + (x * x) / 40, x + 1, y + 0.6, 1.4 + (x * x) / 40, DARK);
+  for (const x of [-3.5, 3]) for (const y of [-2.6, 2]) m.box(x, y, 1, x + 0.8, y + 0.6, 5, TIMBER);
+  m.box(-4, -2.8, 5, 4, 2.8, 6, TIMBER);
+  m.box(-3.6, -2.4, 6, 3.6, 2.4, 6.8, PAPER_WHITE); // cushion
+  // the back: two posts and slats, leaning a little
+  for (const y of [-2.6, 2]) m.box(-4, y, 6, -3.2, y + 0.6, 14, TIMBER);
+  for (const z of [8, 10.5, 13]) m.box(-4, -2.4, z, -3.4, 2.4, z + 1, LACQUER);
+  return done(b);
+}
+
+/** A mailbox on a post (chapter 13): letters and cranes arrive here. */
+export function drawMailbox(): Buf {
+  const b = new Buf(20, 34);
+  const m = new Iso(b, 10, 26);
+  m.box(-1.5, -1.5, 0, 1.5, 1.5, 1, STONE);
+  m.box(-0.6, -0.6, 1, 0.6, 0.6, 9, TIMBER);
+  m.box(-3.5, -2.2, 9, 3.5, 2.2, 13, { top: C.COBL, left: C.COB, right: C.COBD });
+  // rounded lid and the little flag (up: there's mail)
+  m.box(-3.5, -2, 13, 3.5, 2, 14, PAPER_BOX(C.COBL, C.COBL, C.COB));
+  m.box(3.5, 1.4, 10, 4, 1.9, 17, PAPER_BOX(C.PAPER, C.PAPER, C.PAPER2));
+  m.box(3.5, 1.4, 15, 4, 3.8, 17, PAPER_BOX(C.LIMEL, C.LIME, C.LIMED));
+  m.dot(-3.6, 0, 11, C.INK); // the slot
+  return done(b);
+}
+
+/** A paper crane on a stone (chapter 8): Sora's, folded wrong on the left wing. */
+export function drawCrane(): Buf {
+  const b = new Buf(26, 28);
+  const m = new Iso(b, 13, 21);
+  m.box(-3, -3, 0, 3, 3, 2, STONE);
+  m.box(-2, -2, 2, 2, 2, 3, STONE);
+  // body: a folded diamond, wings spread on Y, neck and tail up on X
+  m.poly([[0, 0, 4], [-4.5, 0, 6], [0, 0, 7.5]], C.WHITE);
+  m.poly([[0, 0, 4], [4, 0, 6.5], [0, 0, 7.5]], C.PAPER);
+  m.poly([[-4.5, 0, 6], [-6, 0, 10], [-5, 0, 6.5]], C.PAPER2); // neck
+  m.poly([[4, 0, 6.5], [6, 0, 9.5], [4.8, 0, 6.8]], C.PAPER2); // tail
+  m.poly([[0, 0, 7.5], [-1, -6, 8.5], [1.5, 0, 6.8]], C.WHITE); // right wing
+  m.poly([[0, 0, 7.5], [0.5, 5, 10], [1.5, 0, 6.8]], C.PAPER3); // left wing, bent the wrong way
+  return done(b);
+}
+
+/** The Driftfolk's patchwork flag on a pole (chapter 14). */
+export function drawFlag(): Buf {
+  const b = new Buf(26, 46);
+  const m = new Iso(b, 9, 38);
+  m.box(-1.5, -1.5, 0, 1.5, 1.5, 1, STONE);
+  m.box(-0.5, -0.5, 1, 0.5, 0.5, 24, PAPER_BOX(C.PAPER, C.PAPER2, C.PAPER3));
+  // patches: cobalt, lime, paper, sewn into one flag along X
+  const patch = (x: number, z: number) => ((Math.floor(x / 3) + Math.floor(z / 3)) % 3 === 0 ? C.COB : (Math.floor(x / 3) + Math.floor(z / 3)) % 3 === 1 ? C.LIME : C.PAPER);
+  m.faceY(0, 0.5, 11, 15, 23, (x, _y, z) => (Math.abs(z - 19) < 0.4 ? C.INK : patch(x, z)));
+  m.dot(0, 0, 25, C.LIMEL);
+  return done(b);
+}
+
+/** A shoot of the Heartwood in a ring of stones (chapter 23): it glows. */
+export function drawSapling(): Buf {
+  const b = new Buf(28, 34);
+  const m = new Iso(b, 14, 26);
+  for (let a = 0; a < 8; a++) {
+    const x = Math.cos((a / 8) * Math.PI * 2) * 4.5;
+    const y = Math.sin((a / 8) * Math.PI * 2) * 4.5;
+    m.box(x - 0.9, y - 0.9, 0, x + 0.9, y + 0.9, 1.6, STONE);
+  }
+  m.box(-0.4, -0.4, 0, 0.4, 0.4, 9, PAPER_BOX(C.PAPER, C.PAPER2, C.PAPER3));
+  // three bright leaves and a glow at the tip
+  m.poly([[0, 0, 6], [-3.5, 0, 8.5], [0, 0, 8]], C.LIME);
+  m.poly([[0, 0, 7.5], [0, -3.5, 10], [0, 0, 9.5]], C.LIMEL);
+  m.poly([[0, 0, 8.5], [3, 0, 11], [0, 0, 10.5]], C.LIMED);
+  m.dot(0, 0, 11, C.WHITE);
+  m.dot(0, 0, 12, C.LIMEL);
+  return done(b);
+}

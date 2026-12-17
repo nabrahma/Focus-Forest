@@ -6,18 +6,20 @@ import toast from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../stores/authStore';
 import { useSessionStore } from '../stores/sessionStore';
-import { useMyIsland, useStatsSummary, useStreak, useTreeCalendar } from '../hooks/useForestData';
+import { useMyIsland, useSessions, useStatsSummary, useStreak, useTreeCalendar } from '../hooks/useForestData';
 import { Link } from 'react-router-dom';
 import Sprite from '../components/pixel/Sprite';
 import { drawNavIcon } from '../world/icons';
 import { Leaves } from '../components/island/BuildPanel';
-import { Avatar, Band, Button, Spinner, Stat, Toggle } from '../components/ui';
+import { Avatar, Band, Button, Modal, Spinner, Stat, Toggle } from '../components/ui';
+import { authApi } from '../api';
 import DayCard, { RARITIES, rarityOf } from '../components/pixel/DayCard';
 import { useDayNumber } from '../components/garden/DayModal';
-import { localDateOf, monthName, parseDateStr } from '../lib/forest';
+import { addDays, formatMinutes, localDateOf, mondayOf, monthName, parseDateStr, todayStr, weekDates, weekdayShort } from '../lib/forest';
 import { openGrowthGuide } from '../components/garden/GrowthGuide';
 import { alertsSupported, askForAlerts } from '../lib/presence';
 import { setReadable, useReadable } from '../lib/readable';
+import { isGuest } from '../lib/guest';
 import { Clip, Screws, Tape } from '../components/pixel/Decor';
 
 /**
@@ -30,7 +32,10 @@ export default function MePage() {
       <div className="grid gap-5 md:h-full md:grid-cols-[minmax(0,330px)_minmax(0,1fr)_auto] md:items-start md:content-center">
         <Identity />
         <Settings />
-        <Showcase />
+        <div className="flex flex-col gap-5 md:overflow-y-auto md:max-h-[calc(100dvh-var(--ff-top)-var(--ff-bottom)-40px)]">
+          <WeekMirror />
+          <Showcase />
+        </div>
       </div>
     </div>
   );
@@ -144,9 +149,15 @@ function Identity() {
         ) : (
           <span />
         )}
-        <Button variant="secondary" size="sm" icon={<LogOut size={14} />} onClick={() => useAuthStore.getState().logout()}>
-          Log out
-        </Button>
+        {isGuest() ? (
+          <Link to="/signup" className="ff-btn ff-btn-primary ff-btn-sm">
+            Save your island
+          </Link>
+        ) : (
+          <Button variant="secondary" size="sm" icon={<LogOut size={14} />} onClick={() => useAuthStore.getState().logout()}>
+            Log out
+          </Button>
+        )}
       </div>
     </section>
   );
@@ -186,7 +197,7 @@ function Settings() {
   };
 
   return (
-    <section className="ff-panel relative px-6 pt-5 pb-5 sm:py-4 min-h-0 md:overflow-y-auto">
+    <section className="ff-panel relative px-6 pt-5 pb-5 sm:py-4 min-h-0 md:overflow-y-auto md:max-h-[calc(100dvh-var(--ff-top)-var(--ff-bottom)-40px)]">
       <Screws />
       <div className="flex items-center justify-between">
         <h2 className="ff-h2">Settings</h2>
@@ -242,8 +253,93 @@ function Settings() {
         <Row title="Timezone" body="Your tree resets at local midnight. Follows this device.">
           <span className="ff-chip">{tz}</span>
         </Row>
+        <YourData />
       </div>
     </section>
+  );
+}
+
+/** Download everything, or delete it. A guest can only start over: their island never left this browser. */
+function YourData() {
+  const guest = isGuest();
+  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  const download = async () => {
+    setBusy(true);
+    try {
+      const blob = await authApi.exportData();
+      const url = URL.createObjectURL(blob);
+      const a = Object.assign(document.createElement('a'), { href: url, download: `focusforest-${new Date().toISOString().slice(0, 10)}.json` });
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      toast.error('Could not prepare your data. Try again in a minute.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    setDeleting(true);
+    try {
+      await useAuthStore.getState().deleteAccount();
+    } catch {
+      toast.error('Could not delete the account. Nothing was removed; try again.');
+      setDeleting(false);
+    }
+  };
+
+  const word = guest ? 'START OVER' : 'DELETE';
+  return (
+    <>
+      {!guest && (
+        <Row title="Download my data" body="Your sessions, trees, island and settings, as one JSON file.">
+          <Button size="sm" variant="secondary" loading={busy} icon={<Download size={14} />} onClick={() => void download()}>
+            Download
+          </Button>
+        </Row>
+      )}
+      <Row
+        title={guest ? 'Start over' : 'Delete account'}
+        body={guest ? 'Clear this island from this browser and begin again on day one.' : 'Removes your account, sessions, trees and island for good. Squads you lead pass to another member.'}
+      >
+        <Button size="sm" variant="secondary" className="!text-[#B3261E]" onClick={() => (setTyped(''), setConfirming(true))}>
+          {guest ? 'Start over' : 'Delete'}
+        </Button>
+      </Row>
+      <Modal
+        open={confirming}
+        onClose={() => !deleting && setConfirming(false)}
+        eyebrow={guest ? 'Start over' : 'Delete account'}
+        title={guest ? 'Clear this island?' : 'Delete everything?'}
+        width={420}
+        footer={
+          <div className="flex gap-3 justify-end">
+            <Button variant="secondary" onClick={() => setConfirming(false)} disabled={deleting}>
+              Keep it
+            </Button>
+            <Button className="!bg-[#B3261E] !text-paper" loading={deleting} disabled={typed.trim().toUpperCase() !== word} onClick={() => void remove()}>
+              {guest ? 'Start over' : 'Delete forever'}
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-[15px] leading-snug">
+          {guest
+            ? 'Every tree, leaf and chapter on this guest island goes. This cannot be undone.'
+            : 'Your account, every session, tree, leaf and chapter go, now and for good. Download your data first if you want a copy.'}
+        </p>
+        <label className="block mt-4">
+          <span className="ff-label">Type {word} to confirm</span>
+          <input className="ff-input mt-2" value={typed} onChange={e => setTyped(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+        </label>
+      </Modal>
+    </>
   );
 }
 
@@ -256,6 +352,93 @@ function Row({ title, body, children }: { title: string; body: string; children:
       </div>
       <div className="shrink-0">{children}</div>
     </div>
+  );
+}
+
+/**
+ * This week, held up against your own last week and nobody else's. A lighter
+ * week is said plainly and without blame: rest is part of it.
+ */
+function WeekMirror() {
+  const today = todayStr();
+  const monday = mondayOf(today);
+  const lastMonday = addDays(monday, -7);
+  const { data } = useSessions({ startDate: lastMonday, endDate: today, limit: 200 });
+  const week = useMemo(() => {
+    const days = weekDates(monday);
+    const minutes = new Map<string, number>(days.map(d => [d, 0]));
+    let sessions = 0;
+    let blooms = 0;
+    let last = 0;
+    let lastSoFar = 0; // last week up to the same weekday, for a fair comparison
+    const dow = days.indexOf(today);
+    for (const x of data?.sessions ?? []) {
+      if (x.state === 'abandoned' || !x.focusMinutes) continue;
+      const day = localDateOf(x.createdAt);
+      if (day >= monday) {
+        minutes.set(day, (minutes.get(day) ?? 0) + x.focusMinutes);
+        sessions++;
+        if (x.taskStatus === 'completed') blooms++;
+      } else if (day >= lastMonday) {
+        last += x.focusMinutes;
+        if (day <= addDays(lastMonday, dow)) lastSoFar += x.focusMinutes;
+      }
+    }
+    const total = [...minutes.values()].reduce((a, b) => a + b, 0);
+    const best = [...minutes.entries()].reduce((a, b) => (b[1] > a[1] ? b : a));
+    return { days, minutes, total, sessions, blooms, last, lastSoFar, best, active: [...minutes.values()].filter(m => m > 0).length };
+  }, [data, monday, lastMonday, today]);
+
+  if (!data) return null;
+  const peak = Math.max(30, ...week.minutes.values());
+  const diff = week.total - week.lastSoFar;
+  const line =
+    week.last === 0 && week.total === 0
+      ? 'A new week. One session starts it.'
+      : week.last === 0
+        ? 'Your first week on the board. Everything here is new growth.'
+        : diff >= 10
+          ? `${formatMinutes(diff)} more than this point last week.`
+          : diff <= -10
+            ? 'A lighter week so far. Rest days count as part of growing.'
+            : 'About the same as this point last week. Steady.';
+
+  return (
+    <section className="ff-panel relative px-4 pt-4 pb-4 w-full md:w-[384px]">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="ff-label">This week</h2>
+        <span className="font-mono text-[11px] text-ink-muted">vs your last week</span>
+      </div>
+      <div className="flex items-end justify-between gap-4 mt-3">
+        <div className="ff-title !text-[30px] leading-none text-cobalt">{formatMinutes(week.total)}</div>
+        <div className="flex items-end gap-1 h-12" aria-hidden>
+          {week.days.map(d => {
+            const m = week.minutes.get(d) ?? 0;
+            return (
+              <div key={d} className="flex flex-col items-center gap-1">
+                <div
+                  className={`w-4 border-2 border-ink ${d === today ? 'bg-lime' : m ? 'bg-cobalt' : 'bg-paper'}`}
+                  style={{ height: `${Math.max(4, Math.round((m / peak) * 36))}px` }}
+                />
+                <span className="font-mono text-[11px] leading-none text-ink-muted">{weekdayShort(d)[0]}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="font-mono text-[12px] text-ink-muted mt-2">
+        {week.active} {week.active === 1 ? 'day' : 'days'} · {week.sessions} {week.sessions === 1 ? 'session' : 'sessions'} · {week.blooms} {week.blooms === 1 ? 'bloom' : 'blooms'}
+      </div>
+      <p className="text-[14px] leading-snug mt-3 pt-3 border-t-2 border-ink/15">
+        {line}
+        {week.best[1] > 0 && (
+          <span className="text-ink-muted">
+            {' '}
+            Best day: {weekdayShort(week.best[0])}, {formatMinutes(week.best[1])}.
+          </span>
+        )}
+      </p>
+    </section>
   );
 }
 

@@ -9,6 +9,7 @@
  * - GET /api/v1/stats/streak - Returns streak information for the authenticated user
  */
 
+import { prisma } from "../lib/prisma";
 import { Router, Request, Response } from "express";
 import { requireAuth } from "../middleware/auth";
 import { apiError } from "../lib/apiError";
@@ -76,5 +77,19 @@ router.get(
     }
   }
 );
+
+// ---------------------------------------------------------------------------
+// GET /api/v1/stats/live
+// How many keepers are focusing right now, everywhere. Counted at most every
+// 30 seconds, so a million open timers cost one query a half-minute.
+// ---------------------------------------------------------------------------
+let live = { at: 0, focusing: 0 };
+router.get("/live", requireAuth, async (_req: Request, res: Response): Promise<void> => {
+  if (Date.now() - live.at > 30_000) {
+    const focusing = await prisma.session.count({ where: { state: "active", expectedEndAt: { gt: new Date() } } });
+    live = { at: Date.now(), focusing };
+  }
+  res.json({ focusing: live.focusing });
+});
 
 export default router;

@@ -14,6 +14,10 @@ model User {
   name              String
   avatarUrl         String?            @map("avatar_url")
   utcOffset         Int                @default(0) @map("utc_offset")
+  /// IANA zone; utcOffset is derived from it (daylight saving included).
+  timeZone          String?            @map("time_zone")
+  /// When travel last moved this keeper's day (limited, so streaks can't be gamed).
+  offsetChangedAt   DateTime?          @map("offset_changed_at")
   phone             String?            @unique
   auth_provider     String?            @default("email")
   isPrivate         Boolean            @default(false) @map("is_private")
@@ -77,6 +81,11 @@ model Session {
   startedAt       DateTime?     @map("started_at")
   expectedEndAt   DateTime?     @map("expected_end_at")
   abandonedAt     DateTime?     @map("abandoned_at")
+  /// Logged after the fact (offline, or a guest's sessions saved into a new
+  /// account) rather than seen live by the server. Kept for audit.
+  offline         Boolean       @default(false)
+  /// When the "session complete" push went out (see jobs/sessionPush).
+  notifiedAt      DateTime?     @map("notified_at")
   createdAt       DateTime      @default(now()) @map("created_at")
   user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 

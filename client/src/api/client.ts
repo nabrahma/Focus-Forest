@@ -2,6 +2,7 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '../stores/authStore';
 import { DEV_MODE_AVAILABLE, isDevMode } from '../dev/devMode';
+import { isGuest } from '../lib/guest';
 
 // PRD 3.1: the JWT lives in an httpOnly cookie set by the API, never in
 // localStorage. The client reaches the API same-origin in every environment
@@ -23,6 +24,8 @@ const apiClient = axios.create({
  * Dev mode: answer every request from the in-browser mock backend instead of
  * the network. The mock is loaded lazily so it never ships in the main chunk.
  */
+const realAdapter = apiClient.defaults.adapter;
+
 export function installDevAdapter() {
   if (!DEV_MODE_AVAILABLE) return;
   apiClient.defaults.adapter = async config => {
@@ -30,7 +33,26 @@ export function installDevAdapter() {
     return devAdapter(config);
   };
 }
+
+/**
+ * A guest (no account yet): the same in-browser backend in its "guest"
+ * flavour — available in every build, nothing leaves the browser.
+ */
+export function installGuestAdapter() {
+  apiClient.defaults.adapter = async config => {
+    const { devAdapter, selectGuestBackend } = await import('../dev/mockBackend');
+    selectGuestBackend();
+    return devAdapter(config);
+  };
+}
+
+/** Back to the real API (a guest making or signing in to an account). */
+export function switchToRealApi() {
+  apiClient.defaults.adapter = realAdapter;
+}
+
 if (isDevMode()) installDevAdapter();
+else if (isGuest()) installGuestAdapter();
 
 apiClient.interceptors.request.use(
   (config) => {

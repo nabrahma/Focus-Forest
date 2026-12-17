@@ -33,9 +33,31 @@
   ],
   "shortcuts": [
     {
-      "name": "Focus",
-      "short_name": "Focus",
-      "url": "/",
+      "name": "Start a 25-minute session",
+      "short_name": "Classic 25",
+      "url": "/?start=25",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Start a 50-minute deep work session",
+      "short_name": "Deep 50",
+      "url": "/?start=50",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Start a 15-minute sprint",
+      "short_name": "Sprint 15",
+      "url": "/?start=15",
       "icons": [
         {
           "src": "/icon-192.png",

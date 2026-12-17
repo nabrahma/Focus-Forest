@@ -20,6 +20,9 @@ import timerRouter from "./routes/timer";
 import userPreferencesRouter from "./routes/userPreferences";
 import islandRouter from "./routes/island";
 import { startMidnightCron, runMidnightReset } from "./jobs/midnightReset";
+import { startSessionPush } from "./jobs/sessionPush";
+import pushRouter from "./routes/push";
+import telemetryRouter from "./routes/telemetry";
 import { apiError } from "./lib/apiError";
 
 const app = express();
@@ -144,6 +147,8 @@ app.use("/api/v1/leaderboard", leaderboardRouter);
 app.use("/api/v1/timer", timerRouter);
 app.use("/api/v1/user", userPreferencesRouter);
 app.use("/api/v1/island", islandRouter);
+app.use("/api/v1/push", pushRouter);
+app.use("/api/v1/telemetry", telemetryRouter);
 
 // Express Monolith: serve the built React app.
 // __dirname is <repo>/dist at runtime (tsc outDir), so the client build sits at
@@ -191,6 +196,7 @@ const server = app.listen(PORT, () => {
   console.log(`Environment: ${process.env.NODE_ENV ?? "development"}`);
 });
 const midnightCron = startMidnightCron();
+const sessionPush = startSessionPush();
 
 // Graceful shutdown: hosts send SIGTERM on every deploy. Stop taking work,
 // let in-flight requests finish, then close queues and connections so no job
@@ -205,6 +211,7 @@ async function shutdown(signal: string): Promise<void> {
   setTimeout(() => process.exit(1), 10_000).unref();
 
   midnightCron.stop();
+  sessionPush.stop();
   await new Promise<void>((resolve) => server.close(() => resolve()));
   await Promise.allSettled([leaderboardWorker?.close(), leaderboardQueue?.close()]);
   await Promise.allSettled([redisConnection?.quit(), prisma.$disconnect()]);

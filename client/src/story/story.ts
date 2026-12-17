@@ -33,6 +33,8 @@
  * at a time, each one a reward for sitting down to focus, never a binge.
  */
 import type { MioFace } from '../world/art';
+import { CHAPTER_DAYS, CHAPTER_GIFTS } from '../../../src/shared/story';
+export { CHAPTER_GIFTS };
 
 export type Speaker = 'mio' | 'narrator' | 'journal' | 'sora' | 'wren' | 'murmur';
 
@@ -58,22 +60,22 @@ export const CHAPTERS: Chapter[] = [
     id: 'prologue',
     n: 0,
     title: 'The last island',
-    need: {},
-    unlock: 'From the start',
+    need: { grownDays: CHAPTER_DAYS['prologue'] },
+    unlock: 'Finish your first session',
     lines: [
       { who: 'narrator', text: 'Above the clouds there were once a hundred floating islands. Their forests held them up.' },
       { who: 'narrator', text: 'Then people stopped paying attention to them. The forests thinned, and one by one the islands went grey and sank into the white.' },
-      { who: 'mio', face: 'surprised', text: '…Hello? Someone’s there. I can feel you, like warmth coming up through the ground.' },
+      { who: 'mio', face: 'surprised', text: '…Did you feel that? The ground went warm while you were working. Like sun coming up through the soil.' },
       { who: 'mio', face: 'calm', text: 'I’m Mio. This is the last island still alive. All those grey ones out there died a long time ago. At least, that’s what everyone says. Trees here don’t drink water.' },
       { who: 'journal', text: '“Trees on Amagi drink attention. Time given fully, without looking away.”' },
-      { who: 'mio', face: 'determined', text: 'I can never sit still long enough for them. But you can. Focus with me for five seconds, and watch.' },
+      { who: 'mio', face: 'determined', text: 'I can never sit still long enough for them. But you can. You just did. Look at your seed.' },
     ],
   },
   {
     id: 'first-sprout',
     n: 1,
     title: 'Rain from nowhere',
-    need: { grownDays: 1 },
+    need: { grownDays: CHAPTER_DAYS['first-sprout'] },
     unlock: 'Grow your first tree',
     lines: [
       { who: 'mio', face: 'surprised', text: 'It— it moved. The soil cracked open while you were working. I saw it!' },
@@ -89,7 +91,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'journal',
     n: 2,
     title: 'Grandma’s journal',
-    need: { grownDays: 3 },
+    need: { grownDays: CHAPTER_DAYS['journal'] },
     unlock: 'Grow 3 days',
     lines: [
       { who: 'mio', face: 'calm', text: 'I read more of Grandma’s journal last night, by the window.' },
@@ -104,7 +106,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'lantern',
     n: 3,
     title: 'A light that stays',
-    need: { grownDays: 4 },
+    need: { grownDays: CHAPTER_DAYS['lantern'] },
     unlock: 'Grow 4 days',
     lines: [
       { who: 'narrator', text: 'Mio has Grandma’s journal open at a page of stone lanterns, drawn with great care.' },
@@ -117,7 +119,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'pond',
     n: 4,
     title: 'Sora’s reflection',
-    need: { grownDays: 5 },
+    need: { grownDays: CHAPTER_DAYS['pond'] },
     unlock: 'Grow 5 days',
     lines: [
       { who: 'narrator', text: 'Roots run deep enough now to find water. Wherever you dig a pond, it fills, still as glass.' },
@@ -131,7 +133,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'gate',
     n: 5,
     title: 'The gate in the clouds',
-    need: { grownDays: 7 },
+    need: { grownDays: CHAPTER_DAYS['gate'] },
     unlock: 'Grow 7 days',
     lines: [
       { who: 'narrator', text: 'The last pages of the journal show a gate at the end of a path, facing the open sky.' },
@@ -145,7 +147,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'quiet',
     n: 6,
     title: 'What the Quiet took',
-    need: { grownDays: 10 },
+    need: { grownDays: CHAPTER_DAYS['quiet'] },
     unlock: 'Grow 10 days',
     lines: [
       { who: 'mio', face: 'calm', text: 'Can I tell you how it happened? I’ve never said it out loud.' },
@@ -159,7 +161,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'answer',
     n: 7,
     title: 'Someone answers',
-    need: { grownDays: 20 },
+    need: { grownDays: CHAPTER_DAYS['answer'] },
     unlock: 'Grow 20 days',
     lines: [
       { who: 'narrator', text: 'Twenty days. Mio lights every lantern on the island at once. Far off in the clouds, very faint, another light blinks back.' },
@@ -172,7 +174,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'crane',
     n: 8,
     title: 'A paper crane',
-    need: { grownDays: 30 },
+    need: { grownDays: CHAPTER_DAYS['crane'] },
     unlock: 'Grow 30 days',
     lines: [
       { who: 'narrator', text: 'On the thirtieth morning, something white tumbles out of the clouds and lands in the pond. A paper crane, soaked through.' },
@@ -186,7 +188,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'next',
     n: 9,
     title: 'Toward the next island',
-    need: { grownDays: 50 },
+    need: { grownDays: CHAPTER_DAYS['next'] },
     unlock: 'Grow 50 days',
     lines: [
       { who: 'mio', face: 'calm', text: 'Fifty days. I counted them twice in the journal to be sure.' },
@@ -201,7 +203,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'torn-pages',
     n: 10,
     title: 'The torn pages',
-    need: { grownDays: 60 },
+    need: { grownDays: CHAPTER_DAYS['torn-pages'] },
     unlock: 'Grow 60 days',
     lines: [
       { who: 'narrator', text: 'Sixty days. A storm rattles the shutters, and Grandma’s journal lies open on the floor, at a page that isn’t there.' },
@@ -216,7 +218,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'murmur',
     n: 11,
     title: 'The voice that says wait',
-    need: { grownDays: 65 },
+    need: { grownDays: CHAPTER_DAYS['murmur'] },
     unlock: 'Grow 65 days',
     lines: [
       { who: 'narrator', text: 'That night the fog rolls in thicker than Mio has ever seen it, and it is not silent.' },
@@ -232,7 +234,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'lamplighters',
     n: 12,
     title: 'The Lamplighters',
-    need: { grownDays: 75 },
+    need: { grownDays: CHAPTER_DAYS['lamplighters'] },
     unlock: 'Grow 75 days',
     lines: [
       { who: 'narrator', text: 'The far light has blinked every night for weeks. Tonight Mio cracks it with Grandma’s lantern chart. It’s words.' },
@@ -246,7 +248,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'homecoming',
     n: 13,
     title: 'One tree short of the cabin',
-    need: { grownDays: 90 },
+    need: { grownDays: CHAPTER_DAYS['homecoming'] },
     unlock: 'Grow 90 days',
     lines: [
       { who: 'narrator', text: 'Ninety days. A glider with sails sewn from old flour sacks skids across the meadow and stops one tree short of the cabin.' },
@@ -260,7 +262,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'driftfolk',
     n: 14,
     title: 'The Driftfolk',
-    need: { grownDays: 105 },
+    need: { grownDays: CHAPTER_DAYS['driftfolk'] },
     unlock: 'Grow 105 days',
     lines: [
       { who: 'narrator', text: 'At dawn a fleet of gliders circles the island, sails patched from the flags of a hundred islands.' },
@@ -274,7 +276,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'buried',
     n: 15,
     title: 'What Grandma buried',
-    need: { grownDays: 120 },
+    need: { grownDays: CHAPTER_DAYS['buried'] },
     unlock: 'Grow 120 days',
     lines: [
       { who: 'narrator', text: 'A hundred and twenty days. The cabin floor has been warm all winter. Mio and Sora finally pull up the boards and dig.' },
@@ -288,7 +290,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'wardens',
     n: 16,
     title: 'The Nine Rootwardens',
-    need: { grownDays: 150 },
+    need: { grownDays: CHAPTER_DAYS['wardens'] },
     unlock: 'Grow 150 days',
     lines: [
       { who: 'narrator', text: 'A hundred and fifty days. With Teru’s lights and Wren’s divers, three more torn pages come home. Read together, they tell the oldest story on Amagi.' },
@@ -305,7 +307,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'oath',
     n: 17,
     title: 'One thing, wholly',
-    need: { grownDays: 165 },
+    need: { grownDays: CHAPTER_DAYS['oath'] },
     unlock: 'Grow 165 days',
     lines: [
       { who: 'narrator', text: 'Mio wakes you before dawn and leads you down to the root. Teru’s light is blinking. So are eleven others.' },
@@ -319,7 +321,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'fog',
     n: 18,
     title: 'The fog wall',
-    need: { grownDays: 180 },
+    need: { grownDays: CHAPTER_DAYS['fog'] },
     unlock: 'Grow 180 days',
     lines: [
       { who: 'narrator', text: 'Half a year. The Murmur stops whispering. It comes as a wall of fog, rolling over the woken islands one by one, and where it passes the lanterns gutter out.' },
@@ -334,7 +336,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'mio-roots',
     n: 19,
     title: 'Mio’s roots',
-    need: { grownDays: 210 },
+    need: { grownDays: CHAPTER_DAYS['mio-roots'] },
     unlock: 'Grow 210 days',
     lines: [
       { who: 'narrator', text: 'Two hundred and ten days. The last of Grandma’s own pages surfaces from a drowned library. Mio reads it alone first. Then she brings it to you.' },
@@ -349,7 +351,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'map',
     n: 20,
     title: 'The twelfth page',
-    need: { grownDays: 240 },
+    need: { grownDays: CHAPTER_DAYS['map'] },
     unlock: 'Grow 240 days',
     lines: [
       { who: 'narrator', text: 'Two hundred and forty days. Wren’s divers pull the twelfth page from the deepest wreck yet. It’s a map drawn in root-ink, and the ink moves.' },
@@ -363,7 +365,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'long-night',
     n: 21,
     title: 'The longest night',
-    need: { grownDays: 270 },
+    need: { grownDays: CHAPTER_DAYS['long-night'] },
     unlock: 'Grow 270 days',
     lines: [
       { who: 'narrator', text: 'The Murmur has been silent for weeks. Then, on the longest night of the year, it speaks to you alone.' },
@@ -378,7 +380,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'voyage',
     n: 22,
     title: 'Into the White',
-    need: { grownDays: 300 },
+    need: { grownDays: CHAPTER_DAYS['voyage'] },
     unlock: 'Grow 300 days',
     lines: [
       { who: 'narrator', text: 'Three hundred days. The woken islands start to move, slowly, as if pulled, drifting into a line that points at the heart of the White.' },
@@ -392,7 +394,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'stillpoint',
     n: 23,
     title: 'The Stillpoint',
-    need: { grownDays: 365 },
+    need: { grownDays: CHAPTER_DAYS['stillpoint'] },
     unlock: 'Grow 365 days',
     lines: [
       { who: 'narrator', text: 'One year. At the centre of the White there is no wind at all. The bridge of islands ends at a stump wider than a city, grey as ash. On it sits an old man made of fog.' },
@@ -436,7 +438,7 @@ export function chaptersReached(p: StoryProgress) {
 
 // The save (seen chapters, tutorial, the focus gate) lives in ./save so the
 // session engine can open the gate without loading the whole script.
-export { STORY_EVENT, loadSave, markSeen, markTutorialDone, noteFocusSession, type StorySave } from './save';
+export { STORY_EVENT, loadSave, markSeen, noteFocusSession, type StorySave } from './save';
 import type { StorySave } from './save';
 
 export type ChapterState = 'read' | 'ready' | 'after-session' | 'locked';
@@ -450,7 +452,8 @@ export function chapterState(c: Chapter, p: StoryProgress, save: StorySave): Cha
   if (save.seen.includes(c.id)) return 'read';
   const next = CHAPTERS.find(x => !save.seen.includes(x.id));
   if (!chapterUnlocked(c, p) || next?.id !== c.id) return 'locked';
-  return c.n === 0 || save.focusSinceRead > 0 ? 'ready' : 'after-session';
+  // the prologue too: it's the reward for a new keeper's first session
+  return save.focusSinceRead > 0 || (c.n === 0 && p.grownDays > 0) ? 'ready' : 'after-session';
 }
 
 // ── What Mio says right now ──────────────────────────────────────────────────
@@ -462,6 +465,10 @@ export interface MoodInput {
   wiltedYesterday: boolean;
   /** Whole days since the last day with focus (0 = yesterday or today). */
   daysAway: number;
+  /** Never focused yet: the very first visit. */
+  firstDay: boolean;
+  /** What the keeper is working on (carried over, or last named). */
+  task?: string | null;
   focusing: boolean;
   /** The next chapter will wake one of the grey islands a little. */
   stirring: boolean;
@@ -476,6 +483,8 @@ export function mioLine(m: MoodInput, salt = 0): Line {
       { who: 'mio', face: 'smile', text: 'I can feel the roots drinking. Keep going.' },
       { who: 'mio', face: 'determined', text: 'Shh. I’m being very quiet. Very, very quiet.' },
     ]);
+  if (m.firstDay)
+    return { who: 'mio', face: 'smile', text: 'Hi! I’m Mio. Focus for five minutes and this seed grows. I’ll water it, promise.' };
   // Coming back is the whole oath: never a word about what was missed.
   if (m.daysAway >= 3 && m.todaySessions === 0)
     return pick([
@@ -491,6 +500,12 @@ export function mioLine(m: MoodInput, salt = 0): Line {
     return pick([
       { who: 'mio', face: 'joy', text: 'Look at it! A whole tree, in one day. The island feels steadier already.' },
       { who: 'mio', face: 'smile', text: 'Today’s tree is done. Anything more makes it bloom — no pressure!' },
+    ]);
+  // she notices what you're actually working on
+  if (m.task && salt % 3 === 1)
+    return pick([
+      { who: 'mio', face: 'calm', text: `Still on “${m.task}”? One session at a time. I’ll keep the soil warm.` },
+      { who: 'mio', face: 'determined', text: `“${m.task}”, huh. The trees don’t mind what it is, only that you stay with it.` },
     ]);
   if (m.todaySessions > 0)
     return pick([
@@ -529,19 +544,37 @@ export const STAGE_CHEERS: Record<number, Line> = {
   4: { who: 'mio', face: 'joy', text: 'A full tree!! You did it!' },
 };
 
-/** The tutorial, around the hold-to-focus demo. */
-export const TUTORIAL = {
-  hint: { who: 'mio', face: 'determined', text: 'Press and hold. That’s you, focusing. Let go and it stops.' } as Line,
-  paused: { who: 'mio', face: 'surprised', text: 'It stopped! See? It only grows while you’re here.' } as Line,
-  growing: { who: 'mio', face: 'joy', text: 'It’s drinking it in… keep holding!' } as Line,
-  outro: [
-    { who: 'mio', face: 'joy', text: 'A sapling! From five seconds of you!' },
-    { who: 'mio', face: 'calm', text: 'That was sped up, though. For real, every 25 minutes of focus grows the tree one stage: seed, sprout, sapling, young tree, full tree.' },
-    { who: 'mio', face: 'determined', text: 'And it only grows while you stay. Leave the app mid-session and it stops drinking.' },
-    { who: 'mio', face: 'smile', text: 'Four sessions make a full tree for the day, and every tree holds the island up a little more.' },
-    { who: 'mio', face: 'calm', text: 'Here, Grandma’s cheat sheet. It’s all on there if you forget. Now, shall we plant a real one?' },
-  ] as Line[],
-};
+/**
+ * Letters that arrive between chapters, so the long stretches late in the
+ * story are never silent. Each opens by days grown.
+ */
+export interface Letter {
+  id: string;
+  days: number;
+  from: string;
+  text: string;
+}
+
+export const LETTERS: Letter[] = [
+  { id: 'l-sora-1', days: 12, from: 'Sora', text: 'Mio. Found an island with a bakery still standing. No flour, no baker, but the ovens are warm. Somebody was here not long ago. Keep the lantern lit. — S.' },
+  { id: 'l-hiyo-1', days: 15, from: 'A loose page of Grandma’s', text: '“Some days the tree barely grows. Plant it anyway. A small tree is a tree; a skipped day is only a skipped day.”' },
+  { id: 'l-sora-2', days: 25, from: 'Sora', text: 'The Driftfolk let me fly with them. They say the clouds below are thicker this year. I think it’s the opposite. I think they’re lifting. — S.' },
+  { id: 'l-teru-1', days: 40, from: 'Teru, in lantern code', text: 'SAW. YOUR. LIGHT. AGAIN. KEEP. IT. STEADY. NOT. BRIGHT.' },
+  { id: 'l-hiyo-2', days: 55, from: 'A loose page of Grandma’s', text: '“Rest the seventh day. The roots do their best work while you sleep.”' },
+  { id: 'l-wren-1', days: 70, from: 'Captain Wren', text: 'Your brother talks about you too much. We dove a wreck yesterday: a whole library, waterlogged. Some pages are dry. I’m saving them for you.' },
+  { id: 'l-sora-3', days: 85, from: 'Sora', text: 'Nearly there. The glider’s held together with string and stubbornness. Put the kettle on. — S.' },
+  { id: 'l-teru-2', days: 100, from: 'Teru, in lantern code', text: 'NINE. LIGHTS. NOW. YOU. STARTED. THAT.' },
+  { id: 'l-hiyo-3', days: 135, from: 'A loose page of Grandma’s', text: '“Ves was the kindest of us. That is what made him dangerous: he could not bear to watch anyone try and fail.”' },
+  { id: 'l-wren-2', days: 195, from: 'Captain Wren', text: 'The fog came for my fleet last night and stopped at your lights. I don’t say thank you often. This is one of those times.' },
+  { id: 'l-sora-4', days: 225, from: 'Sora', text: 'Mio, whatever you are, you’re still the girl who ate all the plums and blamed the wind. — S.' },
+  { id: 'l-teru-3', days: 255, from: 'Teru, in lantern code', text: 'OLD. EYES. TIRED. BUT. I. WILL. SEE. THE. STILLPOINT. LIGHT. THE. WAY.' },
+  { id: 'l-hiyo-4', days: 285, from: 'A loose page of Grandma’s', text: '“If you find him, child, don’t fight him. Sit with him. Nobody ever has.”' },
+  { id: 'l-sora-5', days: 330, from: 'Sora', text: 'Thirty-five days to the centre. Every island is pulling the same way now. It feels like the whole sky is holding its breath. — S.' },
+];
+
+/** The twelve torn pages: how many have come home after each chapter. */
+export const PAGES_FOUND: Record<string, number> = { driftfolk: 1, wardens: 4, 'mio-roots': 11, map: 12 };
+export const pagesFound = (seen: readonly string[]) => Math.max(0, ...seen.map(id => PAGES_FOUND[id] ?? 0));
 
 export const SPEAKER_NAMES: Record<Speaker, { name: string }> = {
   mio: { name: 'Mio' },

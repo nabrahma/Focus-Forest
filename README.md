@@ -26,27 +26,33 @@ You sit down, start the timer and work. Each session grows today's tree. Each da
 - [Run it locally](#run-it-locally)
 - [Tests](#tests)
 - [Deploying](#deploying)
+- [Privacy](#privacy)
 
 ## How it plays
 
 ### Focus and grow
 
-- **Pick a length:** Sprint 15 min, Classic 25, Deep Work 50, Flow 90, or a custom length. Breaks follow on their own, with a long one after every 4 sessions.
+- **Just start:** no account needed. The first visit opens a guest island in your browser, and your first session is a 5-minute seed. **Save your island** makes an account later and brings everything along.
+- **Pick a length:** Sprint 15 min, Classic 25, Deep Work 50, Flow 90, or a custom length. A break follows each session (a long one after every 4); the next session waits for you unless you turn on **Keep going after breaks**.
 - **Grow a tree:** a full tree needs 4 growth, and 25 focused minutes make 1. A tree goes through 5 stages, from seed to full tree.
 - **Name your task:** write what you're working on before you start. If you mark it done at the end, your tree blooms. Growth itself only ever pays for focused time, so there's nothing to gain from fibbing.
-- **Stay honest:** a session you give up doesn't count. With **Deep Focus** on, leaving the tab for 10 seconds or more wilts the session. Growth you already have is never taken away.
-- **Days and streaks:** a new seed starts at your local midnight. Any finished session counts the day, and days in a row make your streak.
+- **Stay honest, not anxious:** a session you give up doesn't count. **Deep Focus** is optional: with it on, a session wilts only if you spend more than a fifth of it in other apps or tabs. The screen stays awake while you focus, and a chime, a buzz and a notification mark the end of a session or a break. Growth you already have is never taken away.
+- **Park a thought:** a stray idea mid-session goes in a little list you see at the end, so it stops nagging without breaking focus.
+- **Days, streaks and rest days:** a new seed starts at your local midnight, in your own time zone. Any finished session counts the day. You bank a rest day for every 7 days in a row (up to 2, and you start with 1): a missed day spends one instead of breaking your streak, and its plot grows moss and flowers instead of a dead tree.
+- **Offline:** lose the connection mid-session and the timer carries on; the session is kept on the device and sent when you're back.
+- **Shortcuts:** the installed app offers Classic, Deep, Sprint and Forest from its icon, and `/?start=25&task=Essay` starts a session from a link.
 
 ### The island
 
 - **Your forest is your island.** It holds every tree you have ever grown, in five species: oak, pine, birch, palm and maple. Today's tree is marked with a **TODAY** flag, and Mio walks about watering it.
-- **Leaves:** each day's tree pays 1 leaf per stage, or 10 for a full tree plus 1 per blossom. Spending leaves never costs you trees.
-- **Build mode:** spend leaves on paths, ponds, fences, flowers, lanterns, benches, a wishing well or a sky gate. Drag trees and decorations wherever you like. More land comes in rings you buy with leaves, up to 8 of them.
+- **Leaves:** each day's tree pays 1, 3, 5, 7 or 10 leaves by stage, plus 1 per bloom, and every chapter of the story pays more. Five chapters also leave a keepsake on your island: Grandma's chair, Sora's paper crane, a mailbox, a Driftfolk flag and a Heartwood shoot. Spending leaves never costs you trees.
+- **Build mode:** spend leaves on paths, ponds, fences, flowers, lanterns, benches, a wishing well or a sky gate. Drag trees and decorations wherever you like. More land comes in rings you buy with leaves, up to 16 of them.
 - **Visits:** walk around a friend's island and leave a like. The week's best islands top the **Islands** board.
 
 ### The story
 
-- **Chapters:** Mio tells her story one chapter at a time. A chapter opens when you reach its goal (days grown, a streak) **and** have finished a session since the last one, so the story is a reward for focusing, never a binge.
+- **Chapters:** Mio tells her story one chapter at a time. A chapter opens when you've grown enough days **and** finished a session since the last one, so the story is a reward for focusing, never a binge. No chapter asks for a streak, and only the prologue plays by itself: the rest wait until you ask Mio.
+- **Extras:** the Story tab keeps the torn pages you've found, letters in Mio's mailbox and the names of the islands you've woken.
 - **Three books, a year long:**
   - **I, The last island:** Mio, Grandma's journal and the Long Quiet.
   - **II, The Murmur:** twelve torn pages, a voice in the fog that always says "later", the Lamplighters, the Driftfolk and the Nine Rootwardens.
@@ -56,8 +62,10 @@ You sit down, start the timer and work. Each session grows today's tree. Each da
 
 ### Together
 
-- **Ranks:** friends and global boards rank you by full trees grown.
-- **Squads:** groups of up to 5 grow side by side.
+- **Leagues:** each week you race 25 keepers at your level, from Seed to Heartwood. Points are the stages your trees reach, so a day tops out at 4 and nobody can grind past you. The top 5 move up, the bottom 5 move down.
+- **Ranks:** friends and global boards rank you by full trees grown. New accounts start private.
+- **Squads:** groups of up to 5 grow side by side, toward a shared Heartwood each week.
+- **Keepers focusing now:** a quiet count of everyone mid-session, so you're never focusing alone.
 - **Share cards:** each day's tree becomes a collectible card you can share.
 
 ## Screens
@@ -69,7 +77,7 @@ You sit down, start the timer and work. Each session grows today's tree. Each da
 | ![Mio introduces herself at the start of the story](docs/screens/story.png) | ![A focus session: today's sapling on its own small island](docs/screens/session.png) |
 | **The story:** Mio's chapters, one at a time | **Focusing:** a quiet view with just today's tree |
 | ![The Islands board, ranked by likes](docs/screens/ranks.png) | ![The Me page: stats, settings and the rarest card](docs/screens/me.png) |
-| **Ranks:** friends, global, islands and squads | **Me:** stats, settings and your rarest card |
+| **Ranks:** league, friends, global, islands and squads | **Me:** stats, settings and your rarest card |
 
 On a phone the panels stack under the island, and navigation moves to a bar at the bottom:
 
@@ -81,7 +89,9 @@ On a phone the panels stack under the island, and navigation moves to a bar at t
 
 ## Try it without an account
 
-On the login page, choose **Enter dev mode**. It runs the whole app against a mock backend inside your browser, with about five months of sample data and made-up friends. Nothing is sent to a server.
+Just open the app: a first visit starts a guest island in your browser, with nothing sent to a server. **Save your island** (or signing in) moves its sessions, story and buildings into an account. Guest sessions up to 14 days old come along; the server checks each one the same way it checks offline sessions.
+
+For a full demo instead, choose **Enter dev mode** on the login page. It runs the whole app against a mock backend inside your browser, with about five months of sample data and made-up friends. Nothing is sent to a server.
 
 Once you're in, the **DEV** button in the header can:
 
@@ -162,6 +172,7 @@ Every variable is described in [`.env.example`](.env.example). The main ones:
 | `COOKIE_SECRET` | yes | Signs the session cookies |
 | `APP_URL` | yes | Allowed CORS origins, comma-separated |
 | `REDIS_URL`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | no | Background queues and the leaderboard cache |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | no | Web Push, so a finished session notifies a closed tab or a phone. Make a pair with `npx web-push generate-vapid-keys`. Without them the app still chimes in an open tab. |
 | `VITE_API_BASE_URL` | no | Set this only if the API is on another origin |
 
 ### Scripts
@@ -193,9 +204,17 @@ CI runs on every push to `main` and on every pull request. It runs the typecheck
 
 ## Deploying
 
-- **API on Render:** [`render.yaml`](render.yaml) builds with `npm ci && npm run build` and checks `/health`.
+- **API on Render:** [`render.yaml`](render.yaml) builds with `npm ci && npm run build`, applies any new migrations with `npm run db:migrate`, and checks `/health`.
 - **Client on Vercel:** [`client/vercel.json`](client/vercel.json) rewrites `/api/*` to the API, so the browser stays on one origin.
-- **Migrations are not run on deploy.** After a release that adds one, run `npm run db:migrate` with `DATABASE_URL` and `DIRECT_URL` pointing at the production database.
+- **Migrations run on deploy.** They are additive; `migrate deploy` only runs the ones not yet applied. To run them by hand, use `npm run db:migrate` with `DATABASE_URL` and `DIRECT_URL` pointing at the production database.
+- **Crash reports** from the app land in the API log as one JSON line each (`"type":"client_error"`), with no account, no IP and no query strings.
+
+## Privacy
+
+- New accounts are private and need you to be 13 or over.
+- **Me → Download my data** gives you everything as one JSON file (`GET /api/v1/auth/export`).
+- **Me → Delete account** removes the sign-in and every row of yours (`DELETE /api/v1/auth/account`). A squad you lead passes to its longest-standing member.
+- A guest island never leaves the browser until you save it; **Start over** clears it.
 
 The client is an installable PWA: it has a web manifest, icons and a service worker in `client/public/`.
 

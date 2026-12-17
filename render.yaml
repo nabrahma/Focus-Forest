@@ -2,10 +2,21 @@ services:
   - type: web
     name: focusforest-backend
     runtime: node
-    # build:backend already runs `prisma generate`.
-    buildCommand: npm ci && npm run build
+    # build:backend already runs `prisma generate`. Migrations apply on every
+    # deploy (Render passes the service's env vars, DATABASE_URL and DIRECT_URL,
+    # to the build); `migrate deploy` only runs the ones not yet applied.
+    buildCommand: npm ci && npm run build && npm run db:migrate
     startCommand: npm start
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
+      # Web Push for "session complete" on a closed tab (optional; without
+      # these the app still chimes in an open tab). Make a pair with
+      # `npx web-push generate-vapid-keys`.
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false

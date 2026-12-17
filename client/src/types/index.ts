@@ -189,11 +189,52 @@ export interface Paged<T> {
 }
 
 // ── Preferences ───────────────────────────────────────────────────────────────
+export interface LeagueData {
+  league: string;
+  tier: number;
+  weekStart: string;
+  endsAt: string;
+  promote: number;
+  relegate: number;
+  entries: { rank: number; userId: string; name: string; avatarUrl: string | null; points: number; isCurrentUser: boolean }[];
+}
+
+export interface StorySaveData {
+  seen: string[];
+  tutorialDone: boolean;
+  focusSinceRead: number;
+  choices?: Record<string, string>;
+}
+
 export interface UserPreferences {
   selectedVariant: SessionVariant;
   alwaysUseVariant: boolean;
   leafCount: number;
   lastTaskText: string | null;
+  /** Mio's story, saved with the account so it follows you to every device. */
+  story?: StorySaveData | null;
+}
+
+/** A session logged after the fact (offline, or a guest saving their island). */
+export interface BackfillSession {
+  clientSessionId: string;
+  variant: SessionVariant;
+  focusMinutes: number;
+  taskText: string | null;
+  taskStatus: 'completed' | 'carried' | 'none';
+  species?: string | null;
+  startedAt: string;
+  completedAt: string;
+}
+
+export interface ActiveSession {
+  id: string;
+  variant: SessionVariant;
+  focusMinutes: number;
+  taskText: string | null;
+  startedAt: string;
+  expectedEndAt: string;
+  species: string | null;
 }
 
 // ── Island building (rules in src/shared/island.ts, at the repo root) ──

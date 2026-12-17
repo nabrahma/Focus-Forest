@@ -51,7 +51,9 @@ before(async () => {
     http.createServer((req, res) => {
       const id = req.headers.authorization?.replace("Bearer ", "") ?? "";
       res.setHeader("content-type", "application/json");
-      if (req.url?.startsWith("/auth/v1/user") && id) {
+      if (req.method === "DELETE" && req.url?.startsWith("/auth/v1/admin/users/")) {
+        res.end("{}");
+      } else if (req.url?.startsWith("/auth/v1/user") && id) {
         res.end(JSON.stringify({ id, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() }));
       } else {
         res.statusCode = 401;
@@ -77,6 +79,8 @@ before(async () => {
   app.use("/api/v1/groups", (await import("../src/routes/groups")).default);
   app.use("/api/v1/leaderboard", (await import("../src/routes/leaderboard")).default);
   app.use("/api/v1/island", (await import("../src/routes/island")).default);
+  app.use("/api/v1/user", (await import("../src/routes/userPreferences")).default);
+  app.use("/api/v1/telemetry", (await import("../src/routes/telemetry")).default);
   app.use((_req: unknown, res: { status: (n: number) => { json: (b: unknown) => void } }) =>
     res.status(404).json({ error: { code: "NOT_FOUND" } })
   );
@@ -230,6 +234,103 @@ test("summary stats match the sessions table", { skip }, async () => {
   assert.equal(today.body.stage, 3);
 });
 
+test("backfill takes plausible offline sessions and turns doubtful ones away", { skip }, async () => {
+  const u = await makeUser();
+  const now = Date.now();
+  const item = (startMinAgo: number, lengthMin: number, focusMinutes = 25, extra: Record<string, unknown> = {}) => ({
+    clientSessionId: randomUUID(), variant: "classic", focusMinutes, taskText: null, taskStatus: "none",
+    startedAt: new Date(now - startMinAgo * 60_000).toISOString(),
+    completedAt: new Date(now - (startMinAgo - lengthMin) * 60_000).toISOString(),
+    ...extra,
+  });
+  const good = item(120, 25);
+  const short = item(80, 10);                 // ran 10 of 25 minutes
+  const overlap = item(110, 25);              // inside the good one
+  const old = item(80 * 60, 25);              // 80 hours ago
+  const future = item(10, 40);                // "ends" in the future
+  const res = await api("POST", "/sessions/backfill", u, { sessions: [good, short, overlap, old, future] });
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.accepted, [good.clientSessionId]);
+  const reasons = Object.fromEntries(res.body.rejected.map((r: { clientSessionId: string; reason: string }) => [r.clientSessionId, r.reason]));
+  assert.equal(reasons[short.clientSessionId], "TOO_SHORT");
+  assert.equal(reasons[overlap.clientSessionId], "OVERLAP");
+  assert.equal(reasons[old.clientSessionId], "TOO_OLD");
+  assert.equal(reasons[future.clientSessionId], "IN_FUTURE");
+
+  // retrying the same batch is harmless
+  const again = await api("POST", "/sessions/backfill", u, { sessions: [good] });
+  assert.deepEqual(again.body.accepted, []);
+  const row = await prisma.session.findFirstOrThrow({ where: { clientSessionId: good.clientSessionId } });
+  assert.equal(row.offline, true);
+  assert.equal(row.stageProgress, 1);
+});
+
+test("another device can see the session running now", { skip }, async () => {
+  const u = await makeUser();
+  assert.equal((await api("GET", "/sessions/active", u)).body.session, null);
+  const { body } = await api("POST", "/sessions/start", u, startBody(25));
+  const active = await api("GET", "/sessions/active", u);
+  assert.equal(active.body.session.id, body.sessionId);
+  assert.equal(active.body.session.focusMinutes, 25);
+});
+
+test("the story save merges across devices and never loses a chapter", { skip }, async () => {
+  const u = await makeUser();
+  await api("PATCH", "/user/preferences", u, { story: { seen: ["prologue", "first-sprout"], tutorialDone: true, focusSinceRead: 0 } });
+  const res = await api("PATCH", "/user/preferences", u, { story: { seen: ["prologue", "journal"], tutorialDone: false, focusSinceRead: 2 } });
+  assert.deepEqual([...res.body.story.seen].sort(), ["first-sprout", "journal", "prologue"]);
+  assert.equal(res.body.story.tutorialDone, true);
+  const got = await api("GET", "/user/preferences", u);
+  assert.equal(got.body.story.seen.length, 3);
+});
+
+test("the story pays leaves and leaves keepsakes, but only for days really grown", { skip }, async () => {
+  const u = await makeUser();
+  for (const n of [1, 2, 3]) {
+    await prisma.dailyTree.create({ data: { userId: u, date: new Date(Date.UTC(2026, 3, n)), stage: 1, totalSessions: 1 } });
+  }
+  // "read" the crane chapter too: it needs 30 days, so it must not pay
+  await prisma.user.update({ where: { id: u }, data: { preferences: { story: { seen: ["prologue", "journal", "crane"], tutorialDone: true, focusSinceRead: 0 } } } });
+  const me = await api("GET", "/island/me", u);
+  assert.equal(me.status, 200);
+  assert.equal(me.body.leaves.earned, 3 * 3 + 5 + 8); // three sprouts + prologue + journal
+  const chair = me.body.layout.items.find((i: { item: string }) => i.item === "chair");
+  assert.ok(chair, "the journal's keepsake is waiting");
+  assert.equal(chair.at, null);
+  assert.ok(!me.body.layout.items.some((i: { item: string }) => i.item === "crane"));
+
+  assert.equal((await api("POST", "/island/me/buy", u, { item: "chair" })).status, 409);
+  assert.notEqual((await api("POST", "/island/me/sell", u, { uid: chair.uid })).status, 200);
+});
+
+test("weekly league: a fair race, a day tops out at 4, last week sets the league", { skip }, async () => {
+  const { getLeague, mondayOf } = await import("../src/services/leagueService");
+  const now = new Date();
+  const mon = mondayOf(now);
+  const a = await makeUser({ name: "Ada" });
+  const b = await makeUser({ name: "Bo" });
+  // this week: Ada grew 2 full days, Bo one long day (a day can't count past 4)
+  await prisma.dailyTree.create({ data: { userId: a, date: mon, stage: 4, totalSessions: 4 } });
+  await prisma.dailyTree.create({ data: { userId: a, date: new Date(mon.getTime() + 86400_000), stage: 4, totalSessions: 4 } });
+  await prisma.dailyTree.create({ data: { userId: b, date: mon, stage: 4, totalSessions: 9 } });
+  const league = await getLeague(a, now);
+  assert.equal(league.league, "Seed"); // nothing last week
+  const me = league.entries.find((e) => e.isCurrentUser)!;
+  assert.equal(me.points, 8);
+  const bo = league.entries.find((e) => e.userId === b);
+  if (bo) assert.equal(bo.points, 4);
+  assert.ok(league.entries.length <= 25);
+  assert.ok(Date.parse(league.endsAt) > now.getTime());
+});
+
+test("live: counts keepers focusing right now", { skip }, async () => {
+  const u = await makeUser();
+  await api("POST", "/sessions/start", u, startBody(25));
+  const res = await api("GET", "/stats/live", u);
+  assert.equal(res.status, 200);
+  assert.ok(res.body.focusing >= 1);
+});
+
 // ---------------------------------------------------------------------------
 // Groups
 // ---------------------------------------------------------------------------
@@ -359,15 +460,15 @@ async function grow(userId: string, days: [number, number][]) {
 
 test("island: leaves come from trees, buying spends them, selling refunds half", { skip }, async () => {
   const me = await makeUser();
-  await grow(me, [[4, 4], [4, 0], [2, 0]]); // 14 + 10 + 2 = 26 leaves
+  await grow(me, [[4, 4], [4, 0], [2, 0]]); // 14 + 10 + 5 = 29 leaves
   const first = await api("GET", "/island/me", me);
   assert.equal(first.status, 200);
-  assert.deepEqual(first.body.leaves, { earned: 26, spent: 0, balance: 26 });
+  assert.deepEqual(first.body.leaves, { earned: 29, spent: 0, balance: 29 });
   assert.deepEqual(first.body.layout.items.map((i: Json) => i.item).sort(), ["path", "path", "sign"]); // starter kit
 
   const bench = await api("POST", "/island/me/buy", me, { item: "bench" });
   assert.equal(bench.status, 201);
-  assert.equal(bench.body.island.leaves.balance, 6);
+  assert.equal(bench.body.island.leaves.balance, 9);
   assert.equal(bench.body.island.layout.items.find((i: Json) => i.uid === bench.body.uid).at, null);
 
   const broke = await api("POST", "/island/me/buy", me, { item: "lantern" });
@@ -376,7 +477,7 @@ test("island: leaves come from trees, buying spends them, selling refunds half",
   assert.equal((await api("POST", "/island/me/buy", me, { item: "castle" })).status, 400);
 
   const sold = await api("POST", "/island/me/sell", me, { uid: bench.body.uid });
-  assert.equal(sold.body.leaves.balance, 16); // 20 back at half: 10
+  assert.equal(sold.body.leaves.balance, 19); // 20 back at half: 10
 });
 
 test("island: purchases racing each other never overspend", { skip }, async () => {
@@ -542,4 +643,105 @@ test("avatarUrl only accepts our own storage URLs", { skip }, async () => {
   const good = `${process.env.SUPABASE_URL}/storage/v1/object/public/avatars/${u}?t=1`;
   assert.equal((await api("PATCH", "/auth/profile", u, { avatarUrl: good })).status, 200);
   assert.equal((await api("PATCH", "/auth/profile", u, { avatarUrl: null })).status, 200);
+});
+
+// ---------------------------------------------------------------------------
+// Time zones, your data, crash reports
+// ---------------------------------------------------------------------------
+
+test("time zones: daylight saving follows freely, a move waits 20 hours", { skip }, async () => {
+  const { offsetOf } = await import("../src/lib/timezone");
+  const u = await makeUser({ utcOffset: 0 });
+
+  const first = await api("PATCH", "/auth/profile", u, { timeZone: "Asia/Kolkata" });
+  assert.equal(first.status, 200);
+  let row = await prisma.user.findUniqueOrThrow({ where: { id: u } });
+  assert.equal(row.timeZone, "Asia/Kolkata");
+  assert.equal(row.utcOffset, 330);
+
+  // a second move inside 20 hours is ignored, zone and offset both
+  await api("PATCH", "/auth/profile", u, { timeZone: "America/New_York" });
+  row = await prisma.user.findUniqueOrThrow({ where: { id: u } });
+  assert.equal(row.timeZone, "Asia/Kolkata");
+  assert.equal(row.utcOffset, 330);
+  // ...and asking again cannot sneak it through as "the same zone"
+  await api("PATCH", "/auth/profile", u, { timeZone: "America/New_York" });
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: u } })).utcOffset, 330);
+
+  // a raw offset is held to the same wait
+  await api("PATCH", "/auth/profile", u, { utcOffset: 60 });
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: u } })).utcOffset, 330);
+
+  // the same zone again is always fine; an unknown zone is refused
+  assert.equal((await api("PATCH", "/auth/profile", u, { timeZone: "Asia/Kolkata" })).status, 200);
+  assert.equal((await api("PATCH", "/auth/profile", u, { timeZone: "Mars/Olympus" })).status, 400);
+
+  // after the wait, the move goes through
+  await prisma.user.update({ where: { id: u }, data: { offsetChangedAt: new Date(Date.now() - 21 * 3600_000) } });
+  await api("PATCH", "/auth/profile", u, { timeZone: "America/New_York" });
+  row = await prisma.user.findUniqueOrThrow({ where: { id: u } });
+  assert.equal(row.timeZone, "America/New_York");
+  assert.equal(row.utcOffset, offsetOf("America/New_York"));
+});
+
+test("export hands back everything of yours and nobody else's", { skip }, async () => {
+  const u = await makeUser({ name: "Keeper" });
+  const other = await makeUser();
+  await api("POST", "/sessions/start", u, startBody());
+  await api("POST", "/sessions/start", other, startBody());
+
+  assert.equal((await api("GET", "/auth/export")).status, 401);
+  const res = await api("GET", "/auth/export", u);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.user.id, u);
+  assert.equal(res.body.user.name, "Keeper");
+  assert.equal(res.body.sessions.length, 1);
+  assert.ok(res.body.sessions.every((x: Json) => x.userId === u));
+  assert.ok(res.body.exportedAt);
+});
+
+test("deleting an account removes its rows and hands its squad on", { skip }, async () => {
+  const u = await makeUser();
+  const friend = await makeUser();
+  await api("POST", "/sessions/start", u, startBody());
+  const { body: group } = await api("POST", "/groups", u, { name: "Grove" });
+  const groupId = group.id;
+  await api("POST", "/groups/join", friend, { inviteCode: group.inviteCode });
+
+  assert.equal((await api("DELETE", "/auth/account", u, {})).status, 400); // must type DELETE
+  assert.ok(await prisma.user.findUnique({ where: { id: u } }));
+
+  const res = await api("DELETE", "/auth/account", u, { confirm: "DELETE" });
+  assert.equal(res.status, 200);
+  assert.equal(await prisma.user.findUnique({ where: { id: u } }), null);
+  assert.equal(await prisma.session.count({ where: { userId: u } }), 0);
+  const g = await prisma.group.findUniqueOrThrow({ where: { id: groupId } });
+  assert.equal(g.adminUserId, friend);
+  assert.equal(await prisma.groupMember.count({ where: { groupId } }), 1);
+});
+
+test("crash reports: anonymous, checked, and rate-limited", { skip }, async () => {
+  const { allowReport } = await import("../src/routes/telemetry");
+  const warn = console.warn;
+  const logged: string[] = [];
+  console.warn = (line: string) => void logged.push(line);
+  try {
+    const ok = await api("POST", "/telemetry/error", undefined, {
+      message: "TypeError: x is undefined",
+      url: "https://focusforest.app/forest?task=secret#t",
+      kind: "error",
+    });
+    assert.equal(ok.status, 204);
+    const line = JSON.parse(logged.at(-1)!);
+    assert.equal(line.page, "/forest"); // the query and hash never reach the log
+    assert.ok(!JSON.stringify(line).includes("secret"));
+    assert.equal((await api("POST", "/telemetry/error", undefined, { message: "" })).status, 400);
+  } finally {
+    console.warn = warn;
+  }
+  const t = 1_000_000;
+  for (let i = 0; i < 20; i++) assert.equal(allowReport("203.0.113.9", t), true);
+  assert.equal(allowReport("203.0.113.9", t), false);
+  assert.equal(allowReport("198.51.100.7", t), true); // others still get through
+  assert.equal(allowReport("203.0.113.9", t + 11 * 60_000), true); // and the window passes
 });

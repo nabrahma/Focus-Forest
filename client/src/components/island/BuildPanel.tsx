@@ -64,7 +64,7 @@ export function IslandCard({ mine, onBuild }: { mine: MyIsland | undefined; onBu
         Build your island
       </button>
       <p className="text-[12px] text-ink-muted leading-snug">
-        Every tree pays leaves: one per stage, and {LEAVES_FULL_TREE} for a full tree, plus one per bloom. Spend them on landmarks, paths, ponds and
+        Every tree pays leaves: from 1 for a seed to {LEAVES_FULL_TREE} for a full tree, plus one per bloom, and the story pays more. Spend them on landmarks, paths, ponds and
         fences, and move your trees where you like. Friends can visit and like your island.
       </p>
     </div>
@@ -133,7 +133,7 @@ export function BuildPanel({
       <section>
         <div className="ff-label mb-2">Shop</div>
         <ul className="grid grid-cols-2 gap-2">
-          {CATALOG.map(c => {
+          {CATALOG.filter(c => !c.keepsake).map(c => {
             const have = owned.get(c.id) ?? 0;
             const full = have >= c.max;
             const short = balance < c.cost;
@@ -218,9 +218,11 @@ export function CarryBar({ carry, onStore, onSell, onCancel, busy }: { carry: Ca
             <Button size="sm" variant="secondary" onClick={onStore} disabled={busy}>
               Store
             </Button>
-            <Button size="sm" variant="secondary" onClick={() => onSell(carry.kind === 'item' ? carry.uid : '')} disabled={busy}>
-              Sell <Leaves n={Math.floor(item.cost / 2)} size="sm" />
-            </Button>
+            {!item.keepsake && (
+              <Button size="sm" variant="secondary" onClick={() => onSell(carry.kind === 'item' ? carry.uid : '')} disabled={busy}>
+                Sell <Leaves n={Math.floor(item.cost / 2)} size="sm" />
+              </Button>
+            )}
           </>
         )}
         <Button size="sm" variant="ghost" onClick={onCancel}>

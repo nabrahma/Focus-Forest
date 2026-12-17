@@ -19,6 +19,7 @@ import {
   starterItems,
   treeSpecies,
 } from '../../../src/shared/island';
+import { storyKeepsakes, storyLeaves } from '../../../src/shared/story';
 
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Reply = { status: number; data: Json };
@@ -128,7 +129,10 @@ const neighbourLikes = (id: string, isl: MockIslandState) => (hashStr(id + 'like
 function mine(d: Json) {
   const isl = ensure(d);
   const trees = myTrees(d);
-  const earned = trees.reduce((a: number, t: Json) => a + leavesForDay(t.stage, t.glowLevel), 0);
+  const seen: string[] = d.prefs?.story?.seen ?? [];
+  const earned = trees.reduce((a: number, t: Json) => a + leavesForDay(t.stage, t.glowLevel), 0) + storyLeaves(seen, trees.length);
+  // the story's keepsakes wait in storage
+  for (const k of storyKeepsakes(seen, trees.length)) if (!isl.layout.items.some(i => i.item === k)) isl.layout.items.push({ uid: `k-${k}`, item: k, at: null });
   return {
     layout: isl.layout,
     leaves: { earned, spent: isl.spent, balance: earned - isl.spent },
