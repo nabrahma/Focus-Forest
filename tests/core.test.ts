@@ -143,21 +143,26 @@ test("island: size only changes by expanding", () => {
   assert.equal(Island.expansionsOf({ ...l, expand: 99 }), Island.MAX_EXPANSIONS);
 });
 
-test("database URL: Prisma-only parameters become pool settings, TLS stays on for remote hosts", () => {
-  const remote = poolConfig("postgresql://u:p@aws-0-x.pooler.supabase.com:6543/postgres?pgbouncer=true&connection_limit=3&pool_timeout=20", "");
-  assert.equal(remote.connectionString, "postgresql://u:p@aws-0-x.pooler.supabase.com:6543/postgres");
-  assert.equal(remote.max, 3);
-  assert.equal(remote.connectionTimeoutMillis, 20_000);
-  assert.deepEqual(remote.ssl, { rejectUnauthorized: false });
+test("database URL: Prisma-only parameters become pool settings, TLS is verified for remote hosts", () => {
+  const neon = poolConfig("postgresql://u:p@ep-x-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require&connection_limit=3&pool_timeout=20", "");
+  assert.equal(neon.connectionString, "postgresql://u:p@ep-x-pooler.eu-central-1.aws.neon.tech/neondb");
+  assert.equal(neon.max, 3);
+  assert.equal(neon.connectionTimeoutMillis, 20_000);
+  assert.equal(neon.enableChannelBinding, true);
+  assert.deepEqual(neon.ssl, { rejectUnauthorized: true });
+
+  // No sslmode on a remote host still means TLS, checked.
+  assert.deepEqual(poolConfig("postgresql://u:p@db.example.com/x", "").ssl, { rejectUnauthorized: true });
 
   const local = poolConfig("postgresql://postgres:test@localhost:55432/ff", "");
   assert.equal(local.ssl, false);
   assert.equal(local.max, undefined);
+  assert.equal(local.enableChannelBinding, undefined);
   assert.equal(local.connectionTimeoutMillis, 10_000);
 
   assert.equal(poolConfig("postgresql://u:p@db.example.com/x?sslmode=disable", "").ssl, false);
-  assert.deepEqual(poolConfig("postgresql://u:p@db.example.com/x?sslmode=verify-full", "").ssl, { rejectUnauthorized: true });
-  assert.deepEqual(poolConfig("postgresql://u:p@localhost/x?sslmode=require", "").ssl, { rejectUnauthorized: false });
-  // A CA certificate (newlines escaped, as env vars often hold them) turns on verification.
+  assert.deepEqual(poolConfig("postgresql://u:p@db.example.com/x?sslmode=no-verify", "").ssl, { rejectUnauthorized: false });
+  assert.deepEqual(poolConfig("postgresql://u:p@localhost/x?sslmode=require", "").ssl, { rejectUnauthorized: true });
+  // A CA certificate (newlines escaped, as env vars often hold them) is checked against.
   assert.deepEqual(poolConfig("postgresql://u:p@db.example.com/x", "-----BEGIN-----\\nabc\\n-----END-----").ssl, { ca: "-----BEGIN-----\nabc\n-----END-----", rejectUnauthorized: true });
 });

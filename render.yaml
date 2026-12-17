@@ -2,6 +2,7 @@ services:
   - type: web
     name: focusforest-backend
     runtime: node
+    plan: free
     # build:backend already runs `prisma generate`. Migrations apply on every
     # deploy (Render passes the service's env vars, DATABASE_URL and DIRECT_URL,
     # to the build); `migrate deploy` only runs the ones not yet applied.
@@ -11,10 +12,22 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      # Optional: the database CA (PEM, \n for newlines) to verify its TLS
-      # certificate. Without it the connection is encrypted but unverified.
-      - key: DATABASE_CA_CERT
+      # Neon: the pooled connection string ("-pooler" host) and the direct one
+      # (for migrations). Render asks for these when the Blueprint is created.
+      - key: DATABASE_URL
         sync: false
+      - key: DIRECT_URL
+        sync: false
+      # The Vercel app's URL (CORS and sign-in origin check), e.g.
+      # https://focus-forest.vercel.app — comma-separate more than one.
+      - key: APP_URL
+        sync: false
+      # Made once by Render. BETTER_AUTH_SECRET signs session cookies:
+      # changing it signs everyone out.
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      - key: COOKIE_SECRET
+        generateValue: true
       # Web Push for "session complete" on a closed tab (optional; without
       # these the app still chimes in an open tab). Make a pair with
       # `npx web-push generate-vapid-keys`.

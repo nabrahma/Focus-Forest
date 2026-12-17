@@ -1,18 +1,21 @@
 import type { PoolConfig } from "pg";
 
-// Parameters Prisma's own engine read from the URL; node-postgres doesn't know them.
-const PRISMA_ONLY = ["pgbouncer", "connection_limit", "pool_timeout", "connect_timeout", "socket_timeout", "statement_cache_size", "schema", "sslmode", "sslaccept", "sslcert", "sslidentity", "sslpassword"];
+// URL parameters node-postgres doesn't read itself: Prisma 5's engine options,
+// and the libpq ones handled below.
+const HANDLED_HERE = ["pgbouncer", "connection_limit", "pool_timeout", "connect_timeout", "socket_timeout", "statement_cache_size", "schema", "sslmode", "sslaccept", "sslcert", "sslidentity", "sslpassword", "channel_binding"];
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 /**
  * DATABASE_URL as node-postgres pool settings (Prisma 7 talks to Postgres
- * through the pg driver), keeping how Prisma 5's engine treated the same URL:
+ * through the pg driver).
  *
- * - TLS: the engine encrypted by default (sslmode=prefer) without checking
- *   the certificate, and Supabase's is signed by Supabase's own CA. pg would
- *   connect in plain text, so remote hosts get TLS here too. Set
- *   DATABASE_CA_CERT (Supabase → Database → SSL, the PEM text) to also verify
- *   the server; sslmode=disable or sslmode=verify-full in the URL still work.
+ * - TLS: on for every remote host, and the server's certificate is checked
+ *   (Neon's is publicly trusted). For a host whose certificate comes from its
+ *   own CA, set DATABASE_CA_CERT (the PEM text) to check against that CA, or
+ *   add sslmode=no-verify to encrypt without checking. sslmode=disable turns
+ *   TLS off; local hosts have it off unless the URL asks.
+ * - channel_binding=require (in Neon's URLs) binds the password exchange to
+ *   that TLS connection, so a man in the middle can't relay it.
  * - connection_limit and pool_timeout become the pool's size and wait.
  */
 export function poolConfig(url: string, caCert = process.env.DATABASE_CA_CERT): PoolConfig {
@@ -21,17 +24,19 @@ export function poolConfig(url: string, caCert = process.env.DATABASE_CA_CERT): 
   const limit = Number(p.get("connection_limit"));
   const wait = Number(p.get("pool_timeout"));
   const sslmode = p.get("sslmode");
-  for (const k of PRISMA_ONLY) p.delete(k);
+  const channelBinding = p.get("channel_binding") === "require";
+  for (const k of HANDLED_HERE) p.delete(k);
 
   let ssl: PoolConfig["ssl"];
   if (sslmode === "disable" || (!sslmode && LOCAL_HOSTS.has(u.hostname))) ssl = false;
   else if (caCert) ssl = { ca: caCert.replace(/\\n/g, "\n"), rejectUnauthorized: true };
-  else if (sslmode === "verify-full" || sslmode === "verify-ca") ssl = { rejectUnauthorized: true };
-  else ssl = { rejectUnauthorized: false };
+  else if (sslmode === "no-verify") ssl = { rejectUnauthorized: false };
+  else ssl = { rejectUnauthorized: true };
 
   return {
     connectionString: u.toString(),
     ssl,
+    ...(channelBinding ? { enableChannelBinding: true } : {}),
     ...(limit > 0 ? { max: limit } : {}),
     connectionTimeoutMillis: wait > 0 ? wait * 1000 : 10_000,
   };

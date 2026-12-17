@@ -28,16 +28,15 @@ In scope:
 
 Out of scope:
 
-- issues in Supabase, Render, Vercel or Upstash themselves (report those to them);
+- issues in Neon, Render, Vercel, Upstash or Better Auth themselves (report those to them);
 - denial of service by sheer volume;
 - reports from automated scanners with no working proof.
 
 ## How FocusForest protects data
 
 **Auth**
-- Supabase Auth handles sign-in.
+- Sign-in runs in the API on Better Auth: passwords are hashed with scrypt and never stored or logged, sessions are rows in Postgres behind an httpOnly, SameSite=Lax cookie, and logging out or deleting the account ends them at once.
 - Session tokens live in `httpOnly`, `secure`, `sameSite` cookies.
-- With Redis configured, logging out also revokes the token at once.
 
 **Input and requests**
 - Every request body is validated with Zod.

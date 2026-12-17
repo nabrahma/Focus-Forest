@@ -111,8 +111,9 @@ flowchart LR
     UI --> FM["Amagi FM<br/>Web Audio synth"]
   end
   UI -- "/api/v1" --> API["Express 5 API"]
-  API --> DB[("PostgreSQL<br/>Supabase + Prisma")]
-  API --> AUTH["Supabase Auth"]
+  API --> AUTH["Better Auth<br/>sign-in, sessions"]
+  AUTH --> DB
+  API --> DB[("PostgreSQL<br/>Neon + Prisma")]
   API -. optional .-> REDIS[("Redis<br/>queues and leaderboard cache")]
   CRON["Midnight job"] --> DB
 ```
@@ -123,7 +124,8 @@ flowchart LR
 | **Art** | Everything is drawn in code on a palette-indexed pixel buffer: the island, trees, Mio, the clouds, the icons and the logo. The isometric renderer, Mio's pathfinding and the sky all live in `client/src/world/`. |
 | **Audio** | Amagi FM synthesises chords, drums and vinyl crackle live with Web Audio. It uses no audio files, and the wall clock decides what plays, so everyone hears the same broadcast. |
 | **API** | Express 5, TypeScript, Zod validation, Helmet, rate limiting |
-| **Data** | PostgreSQL on Supabase, through Prisma. Supabase Auth handles sign-in. |
+| **Data** | PostgreSQL (Neon in production, any Postgres locally), through Prisma 7. |
+| **Sign-in** | [Better Auth](https://better-auth.com), open source, running inside the API: email and password, hashed with scrypt, and sessions stored in Postgres in an httpOnly cookie. Logging out or deleting the account ends sessions at once. No third-party auth service. |
 | **Jobs** | A cron finalises each user's day at their local midnight. BullMQ and Upstash Redis are optional: without Redis the API still runs and the leaderboard reads straight from Postgres. |
 | **Shared rules** | `src/shared/island.ts` holds the island economy (prices, leaves, expansions, score). The API, the client and the dev mock all use the same file. |
 
@@ -148,13 +150,15 @@ docs/screens/        the screenshots in this README
 
 ## Run it locally
 
-You need **Node 22 or newer** and a **PostgreSQL** database. A free Supabase project works, and so does a local Postgres in Docker.
+You need **Node 22 or newer** and a **PostgreSQL** database: a local one in Docker, or a free [Neon](https://neon.com) project.
 
 ```bash
 git clone https://github.com/nabrahma/Focus-Forest.git
 cd Focus-Forest
 npm install                 # installs the API and, as a workspace, the client
-cp .env.example .env        # then fill in your own values
+docker run -d --name ff-pg -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=ff -p 5432:5432 postgres:16-alpine
+cp .env.example .env        # then set DATABASE_URL and DIRECT_URL to
+                            # postgresql://postgres:dev@localhost:5432/ff
 npm run db:migrate          # apply the database migrations
 npm run dev                 # API on :3000, client on localhost:5173
 ```
@@ -168,9 +172,10 @@ Every variable is described in [`.env.example`](.env.example). The main ones:
 | Variable | Needed | What it's for |
 | --- | --- | --- |
 | `DATABASE_URL`, `DIRECT_URL` | yes | Postgres: pooled connection and direct connection (for migrations) |
-| `DATABASE_CA_CERT` | no | The database's CA certificate (PEM). Set it to verify the server's TLS certificate; without it, remote connections are encrypted but not verified |
-| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | yes | Supabase Auth |
-| `COOKIE_SECRET` | yes | Signs the session cookies |
+| `DATABASE_CA_CERT` | no | Only for a database whose certificate comes from its own CA (Neon's doesn't). Remote connections always use TLS and check the certificate |
+| `BETTER_AUTH_SECRET` | in production | Signs session cookies. Make one with `openssl rand -base64 32`; changing it signs everyone out |
+| `BETTER_AUTH_URL` | no | The API's public URL; defaults to the first `APP_URL` |
+| `COOKIE_SECRET` | yes | Signs the API's other cookies |
 | `APP_URL` | yes | Allowed CORS origins, comma-separated |
 | `REDIS_URL`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | no | Background queues and the leaderboard cache |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | no | Web Push, so a finished session notifies a closed tab or a phone. Make a pair with `npx web-push generate-vapid-keys`. Without them the app still chimes in an open tab. |
@@ -205,7 +210,8 @@ CI runs on every push to `main` and on every pull request. It runs the typecheck
 
 ## Deploying
 
-- **API on Render:** [`render.yaml`](render.yaml) builds with `npm ci && npm run build`, applies any new migrations with `npm run db:migrate`, and checks `/health`.
+- **API on Render:** [`render.yaml`](render.yaml) builds with `npm ci && npm run build`, applies any new migrations with `npm run db:migrate`, and checks `/health`. It makes `BETTER_AUTH_SECRET` itself on first deploy.
+- **Database on Neon:** set `DATABASE_URL` to Neon's pooled connection string and `DIRECT_URL` to the direct one. The pooler takes many connections at once, so a burst of signups is fine; the unique email decides any race.
 - **Client on Vercel:** [`client/vercel.json`](client/vercel.json) rewrites `/api/*` to the API, so the browser stays on one origin.
 - **Migrations run on deploy.** They are additive; `migrate deploy` only runs the ones not yet applied. To run them by hand, use `npm run db:migrate` with `DATABASE_URL` and `DIRECT_URL` pointing at the production database.
 - **Crash reports** from the app land in the API log as one JSON line each (`"type":"client_error"`), with no account, no IP and no query strings.
@@ -214,7 +220,7 @@ CI runs on every push to `main` and on every pull request. It runs the typecheck
 
 - New accounts are private and need you to be 13 or over.
 - **Me → Download my data** gives you everything as one JSON file (`GET /api/v1/auth/export`).
-- **Me → Delete account** removes the sign-in and every row of yours (`DELETE /api/v1/auth/account`). A squad you lead passes to its longest-standing member.
+- **Me → Delete account** removes the sign-in, your sessions, your picture and every row of yours (`DELETE /api/v1/auth/account`). A squad you lead passes to its longest-standing member.
 - A guest island never leaves the browser until you save it; **Start over** clears it.
 - Found a security problem? Please report it privately, as [SECURITY.md](SECURITY.md) explains.
 

@@ -13,7 +13,7 @@ export const isRedisConfigured = Boolean(process.env.REDIS_URL);
  * few attempts — as this used to — left the connection closed for good after
  * any outage longer than a minute: logout revocation and the queue stayed dead
  * until the next restart. Callers on the request path must check
- * `isRedisReady()` first (see tokenBlocklist), because BullMQ requires
+ * `isRedisReady()` first (see routes/auth.ts), because BullMQ requires
  * maxRetriesPerRequest: null, which makes commands wait while disconnected.
  */
 export const redisConnection = isRedisConfigured

@@ -1,56 +1,39 @@
 import { Router, Request, Response } from "express";
 import { z } from "zod";
 import multer from "multer";
-import { supabaseAdmin, supabaseAnon } from "../lib/supabase";
+import { fromNodeHeaders } from "better-auth/node";
+import { auth } from "../lib/auth";
 import { removeMember } from "../services/groupService";
-import { prisma } from "../lib/prisma";
-import { requireAuth } from "../middleware/auth";
+import { prisma, isUniqueViolation } from "../lib/prisma";
+import { requireAuth, forwardCookies } from "../middleware/auth";
 import { validate } from "../middleware/validate";
 import { apiError } from "../lib/apiError";
 import { rateLimit } from "express-rate-limit";
 import { leaderboardQueue, isRedisReady } from "../lib/queue";
-import { revokeToken } from "../lib/tokenBlocklist";
 import { ZONE_CHANGE_MS, isZone, offsetOf } from "../lib/timezone";
 import { updateSoloLeaderboard } from "../services/leaderboardService";
 
 const router = Router();
 
 // ---------------------------------------------------------------------------
-// Session cookies — PRD 3.1: JWTs live in httpOnly cookies, never localStorage.
-//
-// One definition for every route so login, OAuth and logout cannot drift apart.
-// sameSite is "lax" rather than "strict": the client always reaches the API
-// same-origin (Vite proxy in dev, the Express monolith / Vercel rewrite in
-// production), and "strict" would drop the cookie on the OAuth redirect back
-// from Google. clearCookie must be given the *same* attributes or the browser
-// keeps the original cookie.
+// Sign-in runs on Better Auth (src/lib/auth.ts) inside this API. These routes
+// keep the API's own shape and call it on the server; the session lives in an
+// httpOnly cookie, never in localStorage (PRD 3.1).
 // ---------------------------------------------------------------------------
-const ACCESS_TOKEN_MAX_AGE = 60 * 60 * 1000; // 1 hour — matches Supabase
-const REFRESH_TOKEN_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days
 
-const cookieBaseOptions = () => ({
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "lax" as const,
-  path: "/",
-});
-
-function setSessionCookies(res: Response, accessToken: string, refreshToken: string): void {
-  res.cookie("sb-access-token", accessToken, {
-    ...cookieBaseOptions(),
-    maxAge: ACCESS_TOKEN_MAX_AGE,
-  });
-  res.cookie("sb-refresh-token", refreshToken, {
-    ...cookieBaseOptions(),
-    maxAge: REFRESH_TOKEN_MAX_AGE,
-  });
+/** Expire every Better Auth cookie, with the attributes they were set with. */
+async function clearAuthCookies(res: Response): Promise<void> {
+  const { authCookies } = await auth.$context;
+  for (const c of [authCookies.sessionToken, authCookies.sessionData, authCookies.dontRememberToken]) {
+    res.clearCookie(c.name, { ...c.attributes, maxAge: undefined, expires: undefined } as Parameters<Response["clearCookie"]>[1]);
+  }
 }
 
-function clearSessionCookies(res: Response): void {
-  res.clearCookie("sb-access-token", cookieBaseOptions());
-  res.clearCookie("sb-refresh-token", cookieBaseOptions());
+/** Better Auth's errors carry an HTTP status and a code; anything else is unexpected. */
+function authErrorCode(err: unknown): string | undefined {
+  const e = err as { body?: { code?: string } } | null;
+  return e?.body?.code;
 }
-
 
 /** 503 when the database is unreachable, 500 otherwise — in the standard envelope. */
 function sendServerError(res: Response, err: unknown): void {
@@ -79,98 +62,66 @@ const signupLimiter = rateLimit({
 });
 
 const signupSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(8, "Password must be at least 8 characters"),
-  name: z.string().min(1).max(50),
+  email: z.string().email().max(254),
+  password: z.string().min(8, "Password must be at least 8 characters").max(128),
+  name: z.string().trim().min(1).max(50),
   utcOffset: z.number().int().min(-720).max(840).default(0),
   timeZone: z.string().max(64).refine(isZone, "Unknown time zone").optional(),
   // FocusForest is for 13 and over (COPPA / GDPR-K); the signup form asks.
   over13: z.literal(true, { message: "You need to be 13 or older to make an account." }),
 });
 
-// Google OAuth and phone OTP routes were removed: the client has both turned
-// off, and leaving them live exposed an SMS-sending endpoint (cost abuse) and
-// logged phone numbers and emails. Restore them from git history alongside a
-// client flow when those sign-in methods are actually shipped.
+const publicUser = (u: { id: string; email: string; name: string; avatarUrl: string | null; utcOffset: number }) => ({
+  id: u.id,
+  email: u.email,
+  name: u.name,
+  avatarUrl: u.avatarUrl,
+  utcOffset: u.utcOffset,
+});
+
+const emailTaken = (res: Response) =>
+  res.status(409).json(apiError("EMAIL_TAKEN", "An account with this email already exists."));
 
 router.post(
   "/signup",
   signupLimiter,
   validate(signupSchema),
   async (req: Request, res: Response): Promise<void> => {
+    const { email, password, name, utcOffset, timeZone } = req.body as z.infer<typeof signupSchema>;
     try {
-      const { email, password, name, utcOffset, timeZone } = req.body as z.infer<typeof signupSchema>;
-
-      const { data, error } = await supabaseAdmin.auth.admin.createUser({
-        email,
-        password,
-        email_confirm: true,
-      });
-
-      if (error) {
-        if (error.message.toLowerCase().includes("already") || error.status === 422) {
-          res.status(409).json(apiError("EMAIL_TAKEN", "An account with this email already exists."));
-          return;
-        }
-        res.status(500).json(apiError("INTERNAL_ERROR", "Failed to create account. Please try again."));
-        return;
-      }
-
-      const authUser = data.user;
-
-      // Without this rollback a failed insert left an auth account with no
-      // profile: every retry then hit EMAIL_TAKEN and login hit "profile not
-      // found", locking the address out for good.
-      let user;
-      try {
-        user = await prisma.user.create({
-          data: {
-            id: authUser.id,
-            email,
-            name,
-            utcOffset: timeZone ? offsetOf(timeZone) : utcOffset,
-            timeZone: timeZone ?? null,
-            // private by default: your name joins the public boards only if you choose
-            isPrivate: true,
-          },
-        });
-      } catch (createErr) {
-        await supabaseAdmin.auth.admin.deleteUser(authUser.id).catch((e) =>
-          console.error("Signup rollback failed:", e)
-        );
-        throw createErr;
-      }
-
-      const { data: session, error: loginError } = await supabaseAnon.auth.signInWithPassword({
-        email,
-        password,
-      });
-
-      if (loginError || !session.session) {
-        res.status(201).json({
-          user: {
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            avatarUrl: user.avatarUrl,
-            utcOffset: user.utcOffset,
-          },
-        });
-        return;
-      }
-
-      setSessionCookies(res, session.session.access_token, session.session.refresh_token);
-
-      res.status(201).json({
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          avatarUrl: user.avatarUrl,
-          utcOffset: user.utcOffset,
+      const { headers, response } = await auth.api.signUpEmail({
+        body: {
+          email,
+          password,
+          name,
+          utcOffset: timeZone ? offsetOf(timeZone) : utcOffset,
+          timeZone: timeZone ?? undefined,
+          // private by default: your name joins the public boards only if you choose
+          isPrivate: true,
         },
+        headers: fromNodeHeaders(req.headers),
+        returnHeaders: true,
       });
-    } catch (err: any) {
+      forwardCookies(res, headers);
+      const user = await prisma.user.findUniqueOrThrow({ where: { id: response.user.id } });
+      res.status(201).json({ user: publicUser(user) });
+    } catch (err) {
+      const code = authErrorCode(err);
+      // Two signups for one address at the same moment: the database's unique
+      // email decides, and the loser hears the same as any taken address.
+      // (Better Auth reports that unique violation as FAILED_TO_CREATE_USER,
+      // so check whether the address now has an account.)
+      const raced =
+        code === "FAILED_TO_CREATE_USER" &&
+        (await prisma.user.count({ where: { email: email.toLowerCase() } }).catch(() => 0)) > 0;
+      if (code?.startsWith("USER_ALREADY_EXISTS") || raced || isUniqueViolation(err)) {
+        emailTaken(res);
+        return;
+      }
+      if (code === "PASSWORD_TOO_SHORT" || code === "PASSWORD_TOO_LONG" || code === "INVALID_EMAIL") {
+        res.status(400).json(apiError("VALIDATION_ERROR", "Check your email and password."));
+        return;
+      }
       console.error("Signup Error:", err);
       sendServerError(res, err);
     }
@@ -178,8 +129,8 @@ router.post(
 );
 
 const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
+  email: z.string().email().max(254),
+  password: z.string().min(1).max(128),
 });
 
 router.post(
@@ -187,39 +138,25 @@ router.post(
   loginLimiter,
   validate(loginSchema),
   async (req: Request, res: Response): Promise<void> => {
+    const { email, password } = req.body as z.infer<typeof loginSchema>;
     try {
-      const { email, password } = req.body as z.infer<typeof loginSchema>;
-
-      const { data, error } = await supabaseAnon.auth.signInWithPassword({
-        email,
-        password,
+      const { headers, response } = await auth.api.signInEmail({
+        body: { email, password },
+        headers: fromNodeHeaders(req.headers),
+        returnHeaders: true,
       });
-
-      if (error || !data.session) {
+      const user = await prisma.user.findUnique({ where: { id: response.user.id } });
+      if (!user) {
         res.status(401).json(apiError("INVALID_CREDENTIALS", "Incorrect email or password."));
         return;
       }
-
-      const user = await prisma.user.findUnique({
-        where: { id: data.user.id },
-      });
-
-      if (!user) {
-        res.status(401).json(apiError("UNAUTHORIZED", "User profile not found."));
+      forwardCookies(res, headers);
+      res.status(200).json({ user: publicUser(user) });
+    } catch (err) {
+      if (authErrorCode(err) === "INVALID_EMAIL_OR_PASSWORD") {
+        res.status(401).json(apiError("INVALID_CREDENTIALS", "Incorrect email or password."));
         return;
       }
-
-      setSessionCookies(res, data.session.access_token, data.session.refresh_token);
-
-      res.status(200).json({
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          avatarUrl: user.avatarUrl,
-        },
-      });
-    } catch (err: any) {
       console.error("Login Error:", err);
       sendServerError(res, err);
     }
@@ -228,76 +165,43 @@ router.post(
 
 // ---------------------------------------------------------------------------
 // POST /auth/refresh
-// Exchanges the sb-refresh-token cookie for a fresh access token.
-//
-// Supabase access tokens expire after an hour. Without this the cookie simply
-// went stale and the user was bounced to the login screen mid-session, with a
-// perfectly valid refresh token sitting unused in a second cookie.
+// The client calls this after a 401 before giving up. A session lasts 30 days
+// and is extended while in use, so this only confirms (and extends) a live
+// one; an ended session stays ended.
 // ---------------------------------------------------------------------------
-router.post(
-  "/refresh",
-  async (req: Request, res: Response): Promise<void> => {
-    try {
-      const refreshToken = req.cookies?.["sb-refresh-token"];
-
-      if (!refreshToken) {
-        res.status(401).json(apiError("UNAUTHORIZED", "No refresh token."));
-        return;
-      }
-
-      const { data, error } = await supabaseAnon.auth.refreshSession({
-        refresh_token: refreshToken,
-      });
-
-      if (error || !data.session || !data.user) {
-        clearSessionCookies(res);
-        res.status(401).json(apiError("UNAUTHORIZED", "Session expired. Please log in again."));
-        return;
-      }
-
-      setSessionCookies(res, data.session.access_token, data.session.refresh_token);
-
-      const user = await prisma.user.findUnique({ where: { id: data.user.id } });
-
-      if (!user) {
-        clearSessionCookies(res);
-        res.status(401).json(apiError("UNAUTHORIZED", "User profile not found."));
-        return;
-      }
-
-      res.status(200).json({
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          avatarUrl: user.avatarUrl,
-          utcOffset: user.utcOffset,
-        },
-      });
-    } catch (err) {
-      console.error("Refresh Error:", err);
-      res.status(500).json(apiError("INTERNAL_ERROR", "An unexpected error occurred."));
+router.post("/refresh", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { headers, response: session } = await auth.api.getSession({
+      headers: fromNodeHeaders(req.headers),
+      query: { disableCookieCache: true },
+      returnHeaders: true,
+    });
+    forwardCookies(res, headers);
+    const user = session && (await prisma.user.findUnique({ where: { id: session.user.id } }));
+    if (!user) {
+      await clearAuthCookies(res);
+      res.status(401).json(apiError("UNAUTHORIZED", "Session expired. Please log in again."));
+      return;
     }
+    res.status(200).json({ user: publicUser(user) });
+  } catch (err) {
+    console.error("Refresh Error:", err);
+    sendServerError(res, err);
   }
-);
+});
 
-router.post(
-  "/logout",
-  requireAuth,
-  async (req: Request, res: Response): Promise<void> => {
-    try {
-      const token = req.cookies["sb-access-token"] || req.headers.authorization?.slice(7);
-      if (token) await revokeToken(token);
-      
-      clearSessionCookies(res);
-
-      res.status(200).json({ message: "Logged out" });
-    } catch (err: any) {
-      console.error("Logout Error:", err);
-      sendServerError(res, err);
-    }
+// Ends this session (its row is deleted, so the cookie is dead everywhere) and
+// clears the cookie. Works with an already-expired session too.
+router.post("/logout", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { headers } = await auth.api.signOut({ headers: fromNodeHeaders(req.headers), returnHeaders: true });
+    forwardCookies(res, headers);
+  } catch {
+    // no session to end
   }
-);
+  await clearAuthCookies(res);
+  res.status(200).json({ message: "Logged out" });
+});
 
 router.get(
   "/me",
@@ -332,16 +236,19 @@ router.get(
   }
 );
 
-const AVATAR_URL_PREFIX = `${process.env.SUPABASE_URL}/storage/v1/object/public/avatars/`;
+/** Where a user's uploaded picture is served (versioned, so it can be cached for good). */
+const AVATAR_PATH = "/api/v1/auth/avatar/";
+const avatarUrlFor = (userId: string) => `${AVATAR_PATH}${userId}?v=${Date.now()}`;
 
 const updateProfileSchema = z.object({
   name: z.string().min(1).max(50).optional(),
-  // Only images in our own avatars bucket (what POST /avatar returns), or null
-  // to clear. An arbitrary URL would be rendered to every group member and on
-  // the leaderboard — a tracking pixel at minimum.
+  // Only a picture uploaded through POST /avatar (checked to be your own in
+  // the route), or null to clear. An arbitrary URL would be rendered to every
+  // group member and on the leaderboard — a tracking pixel at minimum.
   avatarUrl: z
     .string()
-    .refine((url) => url.startsWith(AVATAR_URL_PREFIX), "Upload avatars through /auth/avatar.")
+    .max(200)
+    .refine((url) => url.startsWith(AVATAR_PATH), "Upload avatars through /auth/avatar.")
     .nullable()
     .optional(),
   isPrivate: z.boolean().optional(),
@@ -379,6 +286,12 @@ router.patch(
       // in the same zone always follows), otherwise the raw offset. A move to
       // a different zone or offset (travel) is honoured at most once every
       // 20 hours, so nobody can hop zones to save a streak or grow two days.
+      if (updates.avatarUrl && !updates.avatarUrl.startsWith(`${AVATAR_PATH}${userId}?`)) {
+        res.status(400).json(apiError("VALIDATION_ERROR", "Upload avatars through /auth/avatar."));
+        return;
+      }
+      if (updates.avatarUrl === null) await prisma.avatar.deleteMany({ where: { userId } });
+
       const { timeZone, utcOffset, ...rest } = updates;
       const data: Record<string, unknown> = { ...rest };
       const wanted = timeZone ? offsetOf(timeZone) : utcOffset;
@@ -446,66 +359,51 @@ const avatarUpload = multer({
   }
 });
 
-let avatarBucketReady: Promise<void> | null = null;
-
-/** Creates the public avatars bucket on first upload; cached for the process. */
-function ensureAvatarBucket(): Promise<void> {
-  avatarBucketReady ??= (async () => {
-    const { data: buckets } = await supabaseAdmin.storage.listBuckets();
-    if (!buckets?.some((b) => b.name === "avatars")) {
-      await supabaseAdmin.storage.createBucket("avatars", { public: true });
-    }
-  })().catch((err) => {
-    avatarBucketReady = null; // retry on the next upload
-    throw err;
-  });
-  return avatarBucketReady;
-}
-
-router.post('/avatar', requireAuth, avatarUpload.single('avatar'), async (req: Request, res: Response, next: any) => {
+router.post('/avatar', requireAuth, avatarUpload.single('avatar'), async (req: Request, res: Response) => {
   try {
     const userId = req.userId!;
     const file = req.file;
-
     if (!file) {
       res.status(400).json(apiError('NO_FILE', 'No image file provided.'));
       return;
     }
-
-    await ensureAvatarBucket();
-
-    const filePath = `${userId}`;
-
-    await supabaseAdmin.storage.from('avatars').remove([filePath]);
-
-    const { error: uploadError } = await supabaseAdmin.storage
-      .from('avatars')
-      .upload(filePath, file.buffer, {
-        contentType: file.mimetype,
-        upsert: true
-      });
-
-    if (uploadError) {
-      console.error('Supabase upload error:', uploadError);
-      res.status(500).json(apiError('UPLOAD_FAILED', 'Failed to upload avatar.'));
-      return;
-    }
-
-    const { data: urlData } = supabaseAdmin.storage
-      .from('avatars')
-      .getPublicUrl(filePath);
-
-    const publicUrl = `${urlData.publicUrl}?t=${Date.now()}`;
-
-    await prisma.user.update({
-      where: { id: userId },
-      data: { avatarUrl: publicUrl }
+    await prisma.avatar.upsert({
+      where: { userId },
+      create: { userId, data: new Uint8Array(file.buffer), contentType: file.mimetype },
+      update: { data: new Uint8Array(file.buffer), contentType: file.mimetype },
     });
-
-    res.status(200).json({ status: 'success', data: { avatar_url: publicUrl } });
+    const url = avatarUrlFor(userId);
+    await prisma.user.update({ where: { id: userId }, data: { avatarUrl: url } });
+    res.status(200).json({ status: 'success', data: { avatar_url: url } });
   } catch (err) {
     console.error('Avatar upload error:', err);
-    res.status(500).json(apiError('INTERNAL_ERROR', 'An unexpected error occurred.'));
+    sendServerError(res, err);
+  }
+});
+
+// GET /api/v1/auth/avatar/:userId — public, like the picture on a board. The
+// stored type is one of the three image types multer allowed; nosniff (helmet)
+// and a sandboxing CSP keep a mislabelled file from being run as a page.
+router.get('/avatar/:userId', async (req: Request, res: Response) => {
+  const userId = String(req.params.userId);
+  if (!/^[0-9a-f-]{36}$/i.test(userId)) {
+    res.status(404).end();
+    return;
+  }
+  try {
+    const avatar = await prisma.avatar.findUnique({ where: { userId } });
+    if (!avatar) {
+      res.status(404).end();
+      return;
+    }
+    res.setHeader('Content-Type', avatar.contentType);
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    // The URL carries ?v=<upload time>, so a new picture gets a new URL.
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.end(Buffer.from(avatar.data));
+  } catch (err) {
+    console.error('Avatar read error:', err);
+    res.status(503).end();
   }
 });
 
@@ -552,7 +450,7 @@ router.get("/export", requireAuth, async (req: Request, res: Response): Promise<
 // ---------------------------------------------------------------------------
 // DELETE /api/v1/auth/account   body: { confirm: "DELETE" }
 // Gone for good: squads are left properly first (an admin hands the squad on,
-// a last member closes it), then the sign-in and every row of yours.
+// a last member closes it), then the account and every row of yours.
 // ---------------------------------------------------------------------------
 router.delete("/account", requireAuth, async (req: Request, res: Response): Promise<void> => {
   if (req.body?.confirm !== "DELETE") {
@@ -563,10 +461,10 @@ router.delete("/account", requireAuth, async (req: Request, res: Response): Prom
   try {
     const memberships = await prisma.groupMember.findMany({ where: { userId }, select: { groupId: true } });
     for (const m of memberships) await removeMember(m.groupId, userId, userId);
-    const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
-    if (error && !/not.?found/i.test(error.message)) throw error;
-    await prisma.user.delete({ where: { id: userId } }).catch(() => undefined);
-    clearSessionCookies(res);
+    // Cascades to every row of yours, sign-in included: password hash,
+    // sessions (signed out everywhere at once) and picture.
+    await prisma.user.delete({ where: { id: userId } });
+    await clearAuthCookies(res);
     res.status(200).json({ ok: true });
   } catch (err) {
     console.error("Account deletion failed:", err);

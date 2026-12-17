@@ -4,7 +4,7 @@ import { useAuthStore } from '../stores/authStore';
 import { DEV_MODE_AVAILABLE, isDevMode } from '../dev/devMode';
 import { isGuest } from '../lib/guest';
 
-// PRD 3.1: the JWT lives in an httpOnly cookie set by the API, never in
+// PRD 3.1: the session lives in an httpOnly cookie set by the API, never in
 // localStorage. The client reaches the API same-origin in every environment
 // (Vite proxy in dev, the Express monolith / Vercel rewrite in production), so
 // `withCredentials` is all that is needed to carry it.

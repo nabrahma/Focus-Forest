@@ -6,8 +6,10 @@
  * e.g. with `docker run --rm -e POSTGRES_PASSWORD=test -e POSTGRES_DB=ff -p 55432:5432 postgres:16-alpine`
  * and `npx prisma migrate deploy` against it first.
  *
- * Supabase Auth is replaced by a tiny local server that treats the bearer token
- * as the user id, so no request leaves the machine.
+ * Sign-in is the real Better Auth against the same database. makeUser() gives
+ * each test user a session whose token is the user id, so `api(..., userId)`
+ * sends "Bearer <userId>"; the auth tests below sign up and log in for real.
+ * No request leaves the machine.
  */
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -26,11 +28,10 @@ if (TEST_DB) {
   process.env.REDIS_URL = "";
   process.env.UPSTASH_REDIS_REST_URL = "";
   process.env.UPSTASH_REDIS_REST_TOKEN = "";
-  process.env.SUPABASE_ANON_KEY = "test-anon";
-  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service";
 }
 
 type Json = Record<string, any>;
+let base = "";
 let api: (method: string, path: string, userId?: string, body?: unknown) => Promise<{ status: number; body: Json }>;
 let prisma: typeof import("../src/lib/prisma").prisma;
 let runMidnightReset: typeof import("../src/jobs/midnightReset").runMidnightReset;
@@ -45,27 +46,6 @@ function listen(server: http.Server): Promise<string> {
 
 before(async () => {
   if (skip) return;
-
-  // Fake Supabase Auth: GET /auth/v1/user with "Bearer <userId>".
-  const supabaseUrl = await listen(
-    http.createServer((req, res) => {
-      const id = req.headers.authorization?.replace("Bearer ", "") ?? "";
-      res.setHeader("content-type", "application/json");
-      if (req.method === "DELETE" && req.url?.startsWith("/auth/v1/admin/users/")) {
-        res.end("{}");
-      } else if (req.method === "GET" && req.url?.startsWith("/auth/v1/admin/users/")) {
-        // supabase-js looks the user up before deleting it.
-        const uid = req.url.slice("/auth/v1/admin/users/".length);
-        res.end(JSON.stringify({ id: uid, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() }));
-      } else if (req.url?.startsWith("/auth/v1/user") && id) {
-        res.end(JSON.stringify({ id, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() }));
-      } else {
-        res.statusCode = 401;
-        res.end(JSON.stringify({ message: "invalid token" }));
-      }
-    })
-  );
-  process.env.SUPABASE_URL = supabaseUrl;
 
   const express = (await import("express")).default;
   const cookieParser = (await import("cookie-parser")).default;
@@ -88,7 +68,7 @@ before(async () => {
   app.use((_req: unknown, res: { status: (n: number) => { json: (b: unknown) => void } }) =>
     res.status(404).json({ error: { code: "NOT_FOUND" } })
   );
-  const base = await listen(http.createServer(app));
+  base = await listen(http.createServer(app));
 
   api = async (method, path, userId, body) => {
     const res = await fetch(`${base}/api/v1${path}`, {
@@ -112,7 +92,7 @@ after(async () => {
 beforeEach(async () => {
   if (skip) return;
   await prisma.$executeRawUnsafe(
-    `TRUNCATE "users", "sessions", "daily_trees", "streaks", "groups", "group_members", "islands", "island_likes" CASCADE`
+    `TRUNCATE "users", "sessions", "daily_trees", "streaks", "groups", "group_members", "islands", "island_likes", "auth_sessions", "auth_accounts", "auth_verifications", "avatars" CASCADE`
   );
 });
 
@@ -121,6 +101,8 @@ async function makeUser(overrides: Partial<{ name: string; utcOffset: number; is
   await prisma.user.create({
     data: { id, email: `${id}@test.dev`, name: overrides.name ?? `user-${id.slice(0, 4)}`, ...overrides },
   });
+  // A live session whose token is the id: requests authenticate as "Bearer <id>".
+  await prisma.authSession.create({ data: { token: id, userId: id, expiresAt: new Date(Date.now() + 86_400_000) } });
   return id;
 }
 
@@ -638,15 +620,95 @@ test("a missed day spends a banked rest day instead of breaking the streak", { s
 // Profile
 // ---------------------------------------------------------------------------
 
-test("avatarUrl only accepts our own storage URLs", { skip }, async () => {
+test("avatars: uploaded into Postgres, served publicly, and only your own can be set", { skip }, async () => {
   const u = await makeUser();
-  const bad = await api("PATCH", "/auth/profile", u, { avatarUrl: "https://evil.example/pixel.gif" });
-  assert.equal(bad.status, 400);
-  assert.equal(bad.body.error.code, "VALIDATION_ERROR");
+  const other = await makeUser();
+  const png = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000000", "hex");
+  const form = new FormData();
+  form.append("avatar", new Blob([png], { type: "image/png" }), "me.png");
+  const up = await fetch(`${base}/api/v1/auth/avatar`, { method: "POST", headers: { authorization: `Bearer ${u}` }, body: form });
+  assert.equal(up.status, 200);
+  const url: string = (await up.json()).data.avatar_url;
+  assert.match(url, new RegExp(`^/api/v1/auth/avatar/${u}\\?v=\\d+$`));
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: u } })).avatarUrl, url);
 
-  const good = `${process.env.SUPABASE_URL}/storage/v1/object/public/avatars/${u}?t=1`;
-  assert.equal((await api("PATCH", "/auth/profile", u, { avatarUrl: good })).status, 200);
+  const got = await fetch(base + url);
+  assert.equal(got.status, 200);
+  assert.equal(got.headers.get("content-type"), "image/png");
+  assert.match(got.headers.get("content-security-policy") ?? "", /sandbox/);
+  assert.deepEqual(Buffer.from(await got.arrayBuffer()), png);
+  assert.equal((await fetch(`${base}/api/v1/auth/avatar/${other}`)).status, 404);
+
+  const evil = await api("PATCH", "/auth/profile", u, { avatarUrl: "https://evil.example/pixel.gif" });
+  assert.equal(evil.status, 400);
+  assert.equal(evil.body.error.code, "VALIDATION_ERROR");
+  assert.equal((await api("PATCH", "/auth/profile", other, { avatarUrl: url })).status, 400); // not theirs
+  assert.equal((await api("PATCH", "/auth/profile", u, { avatarUrl: url })).status, 200);
   assert.equal((await api("PATCH", "/auth/profile", u, { avatarUrl: null })).status, 200);
+  assert.equal(await prisma.avatar.count({ where: { userId: u } }), 0);
+});
+
+// ---------------------------------------------------------------------------
+// Sign-in (Better Auth): real signups, cookies, logout, races
+// ---------------------------------------------------------------------------
+
+const signupBody = (email: string) => ({ email, password: "correct-horse-1", name: "Keeper", timeZone: "Asia/Kolkata", over13: true });
+
+async function raw(method: string, path: string, opts: { cookie?: string; body?: unknown } = {}) {
+  const res = await fetch(`${base}/api/v1${path}`, {
+    method,
+    headers: { ...(opts.cookie ? { cookie: opts.cookie } : {}), ...(opts.body !== undefined ? { "content-type": "application/json" } : {}) },
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+  });
+  const text = await res.text();
+  const cookies = res.headers.getSetCookie();
+  return { status: res.status, body: text ? JSON.parse(text) : {}, cookies, cookie: cookies.find((c) => /session_token=[^;]+/.test(c))?.split(";")[0] };
+}
+
+test("sign-in: signup, cookie session, refresh, logout ends it, login again", { skip }, async () => {
+  const up = await raw("POST", "/auth/signup", { body: signupBody("Mio.Keeper@Example.com") });
+  assert.equal(up.status, 201);
+  assert.equal(up.body.user.email, "mio.keeper@example.com");
+  assert.equal(up.body.user.utcOffset, 330);
+  assert.ok(up.cookie, "signup sets the session cookie");
+  assert.ok(up.cookies.some((c) => /HttpOnly/i.test(c) && /SameSite=Lax/i.test(c)));
+  const row = await prisma.user.findUniqueOrThrow({ where: { id: up.body.user.id } });
+  assert.equal(row.isPrivate, true);
+  assert.equal(row.timeZone, "Asia/Kolkata");
+  const account = await prisma.authAccount.findFirstOrThrow({ where: { userId: row.id } });
+  assert.ok(account.password && !account.password.includes("correct-horse-1"), "only a hash is stored");
+
+  assert.equal((await raw("GET", "/auth/me", { cookie: up.cookie })).status, 200);
+  assert.equal((await raw("POST", "/auth/refresh", { cookie: up.cookie })).status, 200);
+  assert.equal((await raw("POST", "/auth/logout", { cookie: up.cookie })).status, 200);
+  assert.equal((await raw("GET", "/auth/me", { cookie: up.cookie })).status, 401, "a logged-out cookie is dead");
+  assert.equal((await raw("POST", "/auth/refresh", { cookie: up.cookie })).status, 401);
+
+  const wrong = await raw("POST", "/auth/login", { body: { email: "mio.keeper@example.com", password: "not-the-password" } });
+  assert.equal(wrong.status, 401);
+  assert.equal(wrong.body.error.code, "INVALID_CREDENTIALS");
+  const back = await raw("POST", "/auth/login", { body: { email: "MIO.KEEPER@example.com", password: "correct-horse-1" } });
+  assert.equal(back.status, 200);
+  assert.equal(back.body.user.id, row.id);
+  assert.equal((await raw("GET", "/auth/me", { cookie: back.cookie })).status, 200);
+
+  const again = await raw("POST", "/auth/signup", { body: signupBody("mio.keeper@example.com") });
+  assert.equal(again.status, 409);
+  assert.equal(again.body.error.code, "EMAIL_TAKEN");
+});
+
+test("sign-in: many signups at once — distinct emails all succeed, one email wins once", { skip }, async () => {
+  const distinct = await Promise.all(Array.from({ length: 6 }, (_, i) => raw("POST", "/auth/signup", { body: signupBody(`rush${i}@example.com`) })));
+  assert.deepEqual(distinct.map((r) => r.status), [201, 201, 201, 201, 201, 201]);
+  assert.equal(new Set(distinct.map((r) => r.body.user.id)).size, 6);
+
+  const same = await Promise.all(Array.from({ length: 5 }, () => raw("POST", "/auth/signup", { body: signupBody("race@example.com") })));
+  const statuses = same.map((r) => r.status).sort();
+  assert.deepEqual(statuses, [201, 409, 409, 409, 409]);
+  // exactly one account, with its password row: no half-made user is left behind
+  const users = await prisma.user.findMany({ where: { email: "race@example.com" }, include: { authAccounts: true } });
+  assert.equal(users.length, 1);
+  assert.equal(users[0].authAccounts.length, 1);
 });
 
 // ---------------------------------------------------------------------------
@@ -718,6 +780,9 @@ test("deleting an account removes its rows and hands its squad on", { skip }, as
   const res = await api("DELETE", "/auth/account", u, { confirm: "DELETE" });
   assert.equal(res.status, 200);
   assert.equal(await prisma.user.findUnique({ where: { id: u } }), null);
+  // signed out everywhere: its sessions went with it
+  assert.equal(await prisma.authSession.count({ where: { userId: u } }), 0);
+  assert.equal((await api("GET", "/auth/me", u)).status, 401);
   assert.equal(await prisma.session.count({ where: { userId: u } }), 0);
   const g = await prisma.group.findUniqueOrThrow({ where: { id: groupId } });
   assert.equal(g.adminUserId, friend);

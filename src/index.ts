@@ -34,7 +34,7 @@ const isProduction = process.env.NODE_ENV === "production";
 
 // Security headers. The CSP matches what the SPA actually loads: its own
 // bundles, Google Fonts, inline style attributes (framer-motion / GSAP), and
-// avatar images from Supabase storage or the OAuth provider.
+// avatar images, which this API serves itself.
 app.use(
   helmet({
     contentSecurityPolicy: {
@@ -43,7 +43,7 @@ app.use(
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
-        imgSrc: ["'self'", "data:", "blob:", "https:"],
+        imgSrc: ["'self'", "data:", "blob:"],
         connectSrc: ["'self'"],
         objectSrc: ["'none'"],
         frameAncestors: ["'none'"],
