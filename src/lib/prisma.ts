@@ -6,7 +6,7 @@ export function isUniqueViolation(err: unknown): boolean {
 }
 
 // Singleton pattern: reuse the same Prisma Client instance in development
-// to avoid exhausting DB connections during hot-reload with ts-node-dev.
+// to avoid exhausting DB connections during hot-reload with node --watch.
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
 
 export const prisma =

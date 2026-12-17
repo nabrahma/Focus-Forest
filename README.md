@@ -148,7 +148,7 @@ docs/screens/        the screenshots in this README
 
 ## Run it locally
 
-You need **Node 20 or newer** (CI uses 22) and a **PostgreSQL** database. A free Supabase project works, and so does a local Postgres in Docker.
+You need **Node 22 or newer** and a **PostgreSQL** database. A free Supabase project works, and so does a local Postgres in Docker.
 
 ```bash
 git clone https://github.com/nabrahma/Focus-Forest.git

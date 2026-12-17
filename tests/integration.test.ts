@@ -53,6 +53,10 @@ before(async () => {
       res.setHeader("content-type", "application/json");
       if (req.method === "DELETE" && req.url?.startsWith("/auth/v1/admin/users/")) {
         res.end("{}");
+      } else if (req.method === "GET" && req.url?.startsWith("/auth/v1/admin/users/")) {
+        // supabase-js looks the user up before deleting it.
+        const uid = req.url.slice("/auth/v1/admin/users/".length);
+        res.end(JSON.stringify({ id: uid, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() }));
       } else if (req.url?.startsWith("/auth/v1/user") && id) {
         res.end(JSON.stringify({ id, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() }));
       } else {
