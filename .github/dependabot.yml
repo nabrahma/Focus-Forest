@@ -1,21 +1,25 @@
-# Weekly dependency updates. Security fixes open on their own as soon as an
-# advisory lands (Dependabot security updates, enabled in the repo settings).
+# Dependency updates, kept to as few branches as possible: one grouped pull
+# request a month for npm and one for GitHub Actions. Security fixes still open
+# on their own as soon as an advisory lands (Dependabot security updates, in the
+# repo settings).
+#
+# npm is watched from the root only: the client is an npm workspace, so the root
+# package-lock.json is the one CI installs from. After merging an update that
+# touches client/package.json, refresh client/package-lock.json too (Vercel
+# installs the client from it).
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
-    schedule: { interval: weekly, day: monday }
-    open-pull-requests-limit: 5
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
     groups:
-      minor-and-patch:
-        update-types: [minor, patch]
-  - package-ecosystem: npm
-    directory: /client
-    schedule: { interval: weekly, day: monday }
-    open-pull-requests-limit: 5
-    groups:
-      minor-and-patch:
-        update-types: [minor, patch]
+      all-npm:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+    groups:
+      all-actions:
+        patterns: ["*"]
