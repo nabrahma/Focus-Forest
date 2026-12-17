@@ -168,6 +168,7 @@ Every variable is described in [`.env.example`](.env.example). The main ones:
 | Variable | Needed | What it's for |
 | --- | --- | --- |
 | `DATABASE_URL`, `DIRECT_URL` | yes | Postgres: pooled connection and direct connection (for migrations) |
+| `DATABASE_CA_CERT` | no | The database's CA certificate (PEM). Set it to verify the server's TLS certificate; without it, remote connections are encrypted but not verified |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | yes | Supabase Auth |
 | `COOKIE_SECRET` | yes | Signs the session cookies |
 | `APP_URL` | yes | Allowed CORS origins, comma-separated |

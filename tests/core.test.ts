@@ -6,6 +6,7 @@ import { isLocalMidnight, CRON_INTERVAL_MINUTES } from "../src/jobs/midnightRese
 import { localDateKey } from "../src/services/treeService";
 import { isoWeekId } from "../src/services/statsService";
 import * as Island from "../src/shared/island";
+import { poolConfig } from "../src/lib/poolConfig";
 
 const progress = (focusMinutes: number, taskStatus: "completed" | "carried" | "none") =>
   computeStageProgress({ focusMinutes, taskStatus }).stageProgress;
@@ -140,4 +141,23 @@ test("island: size only changes by expanding", () => {
   assert.equal(Island.layoutProblem(l, [], new Set(), 2), null);
   assert.match(Island.layoutProblem({ ...l, expand: 5 }, [], new Set(), 2)!, /expanding/);
   assert.equal(Island.expansionsOf({ ...l, expand: 99 }), Island.MAX_EXPANSIONS);
+});
+
+test("database URL: Prisma-only parameters become pool settings, TLS stays on for remote hosts", () => {
+  const remote = poolConfig("postgresql://u:p@aws-0-x.pooler.supabase.com:6543/postgres?pgbouncer=true&connection_limit=3&pool_timeout=20", "");
+  assert.equal(remote.connectionString, "postgresql://u:p@aws-0-x.pooler.supabase.com:6543/postgres");
+  assert.equal(remote.max, 3);
+  assert.equal(remote.connectionTimeoutMillis, 20_000);
+  assert.deepEqual(remote.ssl, { rejectUnauthorized: false });
+
+  const local = poolConfig("postgresql://postgres:test@localhost:55432/ff", "");
+  assert.equal(local.ssl, false);
+  assert.equal(local.max, undefined);
+  assert.equal(local.connectionTimeoutMillis, 10_000);
+
+  assert.equal(poolConfig("postgresql://u:p@db.example.com/x?sslmode=disable", "").ssl, false);
+  assert.deepEqual(poolConfig("postgresql://u:p@db.example.com/x?sslmode=verify-full", "").ssl, { rejectUnauthorized: true });
+  assert.deepEqual(poolConfig("postgresql://u:p@localhost/x?sslmode=require", "").ssl, { rejectUnauthorized: false });
+  // A CA certificate (newlines escaped, as env vars often hold them) turns on verification.
+  assert.deepEqual(poolConfig("postgresql://u:p@db.example.com/x", "-----BEGIN-----\\nabc\\n-----END-----").ssl, { ca: "-----BEGIN-----\nabc\n-----END-----", rejectUnauthorized: true });
 });

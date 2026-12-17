@@ -11,6 +11,10 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      # Optional: the database CA (PEM, \n for newlines) to verify its TLS
+      # certificate. Without it the connection is encrypted but unverified.
+      - key: DATABASE_CA_CERT
+        sync: false
       # Web Push for "session complete" on a closed tab (optional; without
       # these the app still chimes in an open tab). Make a pair with
       # `npx web-push generate-vapid-keys`.
