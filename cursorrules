@@ -18,7 +18,9 @@ This formula runs SERVER-SIDE ONLY. Never put it on the client.
   80% of its focus time elapse before POST /sessions/:id/complete. Never add an
   endpoint that accepts a finished session from the client.
 - One active session per user; starting another abandons the old one.
-- JWTs live in httpOnly cookies, never localStorage.
+- Sign-in is Better Auth inside the API (`src/lib/auth.ts`): sessions are rows in
+  `auth_sessions` behind an httpOnly cookie, never localStorage. No JWTs. Its own
+  HTTP routes are not mounted; `src/routes/auth.ts` calls `auth.api.*`.
 - Every request body is validated with Zod (`validate()` middleware).
 - Every error response uses `apiError()` — `{ error: { code, message } }`.
 - Concurrency: enforce limits with conditional updates / unique indexes inside a
@@ -29,12 +31,11 @@ This formula runs SERVER-SIDE ONLY. Never put it on the client.
 - Use Prisma for DB access; raw SQL only via tagged `$queryRaw` templates.
 
 ## Stack
-- Node.js 20+, Express 5, TypeScript 5, Zod 4
-- Prisma 5 → Supabase PostgreSQL; Supabase Auth
-- Redis (optional): ioredis for BullMQ + token blocklist, Upstash REST for the
-  leaderboard cache
+- Node.js 22+, Express 5, TypeScript 5, Zod 4
+- Prisma 7 (pg driver adapter) → PostgreSQL, Neon in production; Better Auth
+- Redis (optional): ioredis for BullMQ, Upstash REST for the leaderboard cache
 - node-cron (midnight job)
-- Client: React 18, React Router 7, TanStack Query, Zustand, Tailwind,
+- Client: React 19, React Router 7, TanStack Query, Zustand 5, Tailwind 4,
   framer-motion, GSAP
 
 ## Tests
@@ -45,4 +46,4 @@ This formula runs SERVER-SIDE ONLY. Never put it on the client.
 
 ## API
 Base `/api/v1`. Everything requires auth except `/auth/signup`, `/auth/login`,
-`/auth/refresh`.
+`/auth/refresh`, `/auth/logout`, `GET /auth/avatar/:userId`.

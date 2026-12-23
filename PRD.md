@@ -2,6 +2,8 @@
 
 Product Requirements Document
 
+> This is the original plan, kept for reference. Supabase has since been replaced: the database is PostgreSQL on Neon and sign-in is Better Auth inside the API. See the [README](README.md) for how the app is built now.
+
 **Collaborative Study Focus Platform**
 
 | **Version** | 1.0            |

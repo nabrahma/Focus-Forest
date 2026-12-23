@@ -1,5 +1,5 @@
 -- FocusForest — Initial Database Migration
--- Run this in: Supabase Dashboard → SQL Editor → New Query → Paste → Run
+-- Kept for reference only; `npm run db:migrate` applies the real migrations.
 -- Generated from: prisma/schema.prisma
 
 -- CreateEnum
